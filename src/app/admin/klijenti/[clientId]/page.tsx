@@ -30,6 +30,7 @@ import {
 } from "~/lib/authorization/scopes";
 import { getAllServices } from "~/lib/getAllServices";
 import { getDashboardPageContext } from "~/lib/location/context";
+import { adminPath } from "~/lib/admin/routes";
 import { prisma } from "~/lib/prisma";
 
 type PageProps = { params: Promise<{ clientId: string }> };
@@ -46,6 +47,10 @@ const statusLabels: Record<string, string> = {
 
 export default async function ClientProfilePage({ params }: PageProps) {
   const context = await getDashboardPageContext();
+  const adminBase = adminPath(
+    context.business.slug,
+    context.activeLocation?.slug ?? "all",
+  );
   const businessId = context.business.id;
   const locationId = context.activeLocation?.id;
   const permissionResource = { businessId, locationId };
@@ -122,7 +127,7 @@ export default async function ClientProfilePage({ params }: PageProps) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-12">
       <Button variant="ghost" size="sm" asChild className="-ml-2">
-        <Link href="/admin/klijenti">
+        <Link href={`${adminBase}/klijenti`}>
           <ArrowLeft />
           Svi klijenti
         </Link>

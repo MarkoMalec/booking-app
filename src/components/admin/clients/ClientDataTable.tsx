@@ -47,6 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 type ClientRow = {
   id: string;
@@ -78,6 +79,7 @@ export function ClientDataTable({
   direction: "asc" | "desc";
 }) {
   const router = useRouter();
+  const scopedAdminPath = useAdminPath();
   const pathname = usePathname();
   const currentParams = useSearchParams();
   const [query, setQuery] = useState(search);
@@ -119,7 +121,7 @@ export function ClientDataTable({
         ),
         cell: ({ row }) => (
           <Link
-            href={`/admin/klijenti/${row.original.id}`}
+            href={scopedAdminPath(`klijenti/${row.original.id}`)}
             className="font-medium hover:underline"
           >
             {row.original.name}
@@ -196,7 +198,7 @@ export function ClientDataTable({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem asChild>
-                <Link href={`/admin/klijenti/${row.original.id}`}>
+                <Link href={scopedAdminPath(`klijenti/${row.original.id}`)}>
                   <ExternalLink />
                   Otvori profil
                 </Link>
@@ -206,7 +208,7 @@ export function ClientDataTable({
         ),
       }),
     ],
-    [direction, navigate, sort],
+    [direction, navigate, scopedAdminPath, sort],
   );
   const sorting: SortingState = [{ id: sort, desc: direction === "desc" }];
   const table = useReactTable({

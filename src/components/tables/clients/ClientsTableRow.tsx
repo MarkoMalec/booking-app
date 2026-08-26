@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useRef } from "react";
 import EditUserDialog from "~/components/users/EditUserDialog";
 // import DeleteUserDialog from "../DeleteUserDialog";
@@ -10,21 +12,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { MoreHorizontal, Copy, UserCircle, Table } from "lucide-react";
+import { MoreHorizontal, Copy, UserCircle } from "lucide-react";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Button } from "../../ui/button";
 
-import { ServiceWorker } from "~/lib/types/types";
-import { User } from "@prisma/client";
+import type { User } from "@prisma/client";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import toast from "react-hot-toast";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 type UsersTableRowProps = {
   client: User;
-  onCheck: (userId: string | any) => void;
-  onUncheck: (userId: string | any) => void;
-  isSelected: any;
+  onCheck: (userId: string) => void;
+  onUncheck: (userId: string) => void;
+  isSelected: boolean;
 };
 
 const ClientsTableRow = ({
@@ -33,6 +35,7 @@ const ClientsTableRow = ({
   onUncheck,
   isSelected,
 }: UsersTableRowProps) => {
+  const scopedAdminPath = useAdminPath();
   const checkboxRef = useRef<HTMLButtonElement>(null);
 
   const simulateCheckboxClick = () => {
@@ -44,7 +47,7 @@ const ClientsTableRow = ({
 
   const copyUserEmail = () => {
     if (client.email) {
-      navigator.clipboard.writeText(client.email);
+      void navigator.clipboard.writeText(client.email);
       toast.success("Email kopiran!");
     } else {
       toast.error("Djelatnik nema email adresu.");
@@ -67,7 +70,7 @@ const ClientsTableRow = ({
       </TableCell>
       <TableCell>
         <Avatar>
-          <AvatarImage src={client.image ? client.image : undefined} />
+          <AvatarImage src={client.image ?? undefined} />
           <AvatarFallback>CN</AvatarFallback>
         </Avatar>
       </TableCell>
@@ -81,7 +84,11 @@ const ClientsTableRow = ({
           onClick={copyUserEmail}
         />
       </TableCell>
-      <TableCell><Link className="underline" href={`tel:${client.phone}`}>{client.phone ? client.phone : "-"}</Link></TableCell>
+      <TableCell>
+        <Link className="underline" href={`tel:${client.phone}`}>
+          {client.phone ?? "-"}
+        </Link>
+      </TableCell>
       <TableCell className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -106,7 +113,7 @@ const ClientsTableRow = ({
               <UserCircle size="20" />
               <Link
                 prefetch={true}
-                href={`/admin/djelatnici/${client.id}`}
+                href={scopedAdminPath(`djelatnici/${client.id}`)}
               >
                 Profil
               </Link>

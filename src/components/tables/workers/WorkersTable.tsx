@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { CalendarClock, ChevronRight, Mail, Scissors } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import type { WorkerListItem } from "~/lib/getAllWorkers";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 export default function WorkersTable({
   workers,
@@ -12,6 +15,7 @@ export default function WorkersTable({
   workers: WorkerListItem[];
   canManage: boolean;
 }) {
+  const scopedAdminPath = useAdminPath();
   if (workers.length === 0) {
     return (
       <Card className="border-dashed">
@@ -34,7 +38,7 @@ export default function WorkersTable({
           .join("")
           .slice(0, 2)
           .toUpperCase();
-        const href = `/admin/djelatnici/${worker.user.id}`;
+        const href = scopedAdminPath(`djelatnici/${worker.user.id}`);
         return (
           <Card
             key={worker.id}

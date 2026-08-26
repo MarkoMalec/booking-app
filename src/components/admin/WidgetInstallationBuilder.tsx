@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 type WidgetLocation = {
   id: string;
@@ -68,6 +69,7 @@ export function WidgetInstallationBuilder({
   businessSlug: string;
   locations: WidgetLocation[];
 }) {
+  const scopedAdminPath = useAdminPath();
   const [bookingOrigin, setBookingOrigin] = useState("");
   const [lockLocation, setLockLocation] = useState(false);
   const [locationSlug, setLocationSlug] = useState(locations[0]?.slug ?? "");
@@ -159,7 +161,7 @@ export function WidgetInstallationBuilder({
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link href="/admin/postavke/booking">
+          <Link href={scopedAdminPath("postavke/booking")}>
             Uredi izgled forme
             <ExternalLink className="size-4" />
           </Link>
@@ -176,7 +178,7 @@ export function WidgetInstallationBuilder({
             </p>
           </div>
           <Button asChild variant="outline" className="bg-white">
-            <Link href="/admin/lokacije">Otvori lokacije</Link>
+            <Link href={scopedAdminPath("lokacije")}>Otvori lokacije</Link>
           </Button>
         </div>
       )}

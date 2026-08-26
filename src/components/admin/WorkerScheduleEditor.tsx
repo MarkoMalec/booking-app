@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -178,6 +179,7 @@ export function WorkerScheduleEditor({
   initialWorker: WorkerScheduleValue;
   plannerManaged?: boolean;
 }) {
+  const scopedAdminPath = useAdminPath();
   const [worker, setWorker] = useState(() => cloneSchedule(initialWorker));
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     JSON.stringify(initialWorker),
@@ -330,7 +332,7 @@ export function WorkerScheduleEditor({
               </div>
             </div>
             <Button asChild>
-              <Link href={`/admin/smjene?workerId=${worker.id}`}>
+              <Link href={`${scopedAdminPath("smjene")}?workerId=${worker.id}`}>
                 Otvori planer <ArrowRight />
               </Link>
             </Button>

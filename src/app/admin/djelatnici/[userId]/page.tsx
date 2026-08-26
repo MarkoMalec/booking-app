@@ -15,6 +15,7 @@ import { WorkerLocationAssignments } from "~/components/admin/WorkerLocationAssi
 import { prisma } from "~/lib/prisma";
 import { canViewAppointment, hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { adminPath } from "~/lib/admin/routes";
 
 export default async function WorkerPage({
   params,
@@ -37,7 +38,11 @@ export default async function WorkerPage({
   );
   if (!user?.workerProfile) notFound();
   const profile = user.workerProfile;
-  const base = `/admin/djelatnici/${userId}`;
+  const adminBase = adminPath(
+    context.business.slug,
+    context.activeLocation?.slug ?? "all",
+  );
+  const base = `${adminBase}/djelatnici/${userId}`;
   const timezone = context.activeLocation?.timezone ?? "Europe/Zagreb";
   const locations =
     context.actor.businessRole === "OWNER"
@@ -74,7 +79,7 @@ export default async function WorkerPage({
           icon={Clock3}
           label="Sljedeći termini"
           value={String(visibleAppointments.length)}
-          href="/admin/termini/kalendar"
+          href={`${adminBase}/termini/kalendar`}
         />
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">

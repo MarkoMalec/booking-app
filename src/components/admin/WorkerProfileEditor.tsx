@@ -21,6 +21,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 type WorkerProfileValue = {
   name: string;
@@ -44,6 +45,7 @@ export function WorkerProfileEditor({
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const router = useRouter();
+  const scopedAdminPath = useAdminPath();
   const save = async () => {
     setSaving(true);
     try {
@@ -82,7 +84,7 @@ export function WorkerProfileEditor({
       if (!response.ok)
         throw new Error(body.error ?? "Uklanjanje nije uspjelo.");
       toast.success("Djelatnik je uklonjen s lokacije.");
-      router.push("/admin/djelatnici");
+      router.push(scopedAdminPath("djelatnici"));
       router.refresh();
     } catch (error) {
       toast.error(

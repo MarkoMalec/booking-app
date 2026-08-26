@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import {
   BriefcaseBusiness,
   CalendarClock,
@@ -28,24 +29,11 @@ import {
   SidebarHeader,
 } from "~/components/ui/sidebar";
 
-const everydayNavigation = [
-  {
-    title: "Pregled",
-    url: "/admin",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Kalendar",
-    url: "/admin/termini/kalendar",
-    icon: CalendarDays,
-  },
-];
-
 export function AppSidebar({
   user,
+  businessSlug,
   businessName,
   locations,
-  activeLocationId,
   canUseAllLocations,
   canManageTeam,
   canManageSchedules,
@@ -59,9 +47,9 @@ export function AppSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name?: string | null; email?: string | null; image?: string | null };
+  businessSlug: string;
   businessName?: string;
   locations: Array<{ id: string; name: string; slug: string }>;
-  activeLocationId: string | null;
   canUseAllLocations: boolean;
   canManageTeam: boolean;
   canManageSchedules: boolean;
@@ -73,27 +61,49 @@ export function AppSidebar({
   canManagePermissions: boolean;
   canManageTransfers: boolean;
 }) {
+  const pathname = usePathname();
+  const routeLocationSlug = pathname.split("/").filter(Boolean)[2];
+  const locationSlug =
+    routeLocationSlug &&
+    (routeLocationSlug === "all" ||
+      locations.some((location) => location.slug === routeLocationSlug))
+      ? routeLocationSlug
+      : (locations[0]?.slug ?? "all");
+  const base = `/admin/${encodeURIComponent(businessSlug)}/${encodeURIComponent(locationSlug)}`;
+  const url = (path = "") => `${base}${path}`;
+  const everydayNavigation = [
+    {
+      title: "Pregled",
+      url: base,
+      icon: LayoutDashboard,
+    },
+    {
+      title: "Kalendar",
+      url: url("/termini/kalendar"),
+      icon: CalendarDays,
+    },
+  ];
   const workspaceItems = [
     ...everydayNavigation,
     ...(canManageSchedules
       ? [
           {
             title: "Planer smjena",
-            url: "/admin/smjene",
+            url: url("/smjene"),
             icon: CalendarClock,
           },
           {
             title: "Odsutnosti",
-            url: "/admin/odsutnosti",
+            url: url("/odsutnosti"),
             icon: CalendarOff,
             items: [
               {
                 title: "Godišnji odmori",
-                url: "/admin/odsutnosti?type=VACATION",
+                url: url("/odsutnosti?type=VACATION"),
               },
               {
                 title: "Bolovanja",
-                url: "/admin/odsutnosti?type=SICKNESS",
+                url: url("/odsutnosti?type=SICKNESS"),
               },
             ],
           },
@@ -103,7 +113,7 @@ export function AppSidebar({
       ? [
           {
             title: "Klijenti",
-            url: "/admin/klijenti",
+            url: url("/klijenti"),
             icon: ContactRound,
           },
         ]
@@ -114,7 +124,7 @@ export function AppSidebar({
       ? [
           {
             title: "Djelatnici",
-            url: "/admin/djelatnici",
+            url: url("/djelatnici"),
             icon: UsersRound,
           },
         ]
@@ -123,7 +133,7 @@ export function AppSidebar({
       ? [
           {
             title: "Transferi djelatnika",
-            url: "/admin/transferi",
+            url: url("/transferi"),
             icon: Repeat2,
           },
         ]
@@ -132,7 +142,7 @@ export function AppSidebar({
       ? [
           {
             title: "Uloge i ovlasti",
-            url: "/admin/ovlasti",
+            url: url("/ovlasti"),
             icon: KeyRound,
           },
         ]
@@ -143,7 +153,7 @@ export function AppSidebar({
       ? [
           {
             title: "Lokacije",
-            url: "/admin/lokacije",
+            url: url("/lokacije"),
             icon: MapPinned,
           },
         ]
@@ -152,7 +162,7 @@ export function AppSidebar({
       ? [
           {
             title: "Usluge i kategorije",
-            url: "/admin/postavke/salon/usluge",
+            url: url("/postavke/salon/usluge"),
             icon: Scissors,
           },
         ]
@@ -161,7 +171,7 @@ export function AppSidebar({
       ? [
           {
             title: "Radno vrijeme",
-            url: "/admin/postavke/salon/raspored",
+            url: url("/postavke/salon/raspored"),
             icon: CalendarClock,
           },
         ]
@@ -170,7 +180,7 @@ export function AppSidebar({
       ? [
           {
             title: "Podaci o poslovanju",
-            url: "/admin/postavke/salon",
+            url: url("/postavke/salon"),
             icon: BriefcaseBusiness,
           },
         ]
@@ -180,12 +190,12 @@ export function AppSidebar({
     ? [
         {
           title: "Izgled forme",
-          url: "/admin/postavke/booking",
+          url: url("/postavke/booking"),
           icon: Palette,
         },
         {
           title: "Instalacija widgeta",
-          url: "/admin/postavke/widget",
+          url: url("/postavke/widget"),
           icon: Code2,
         },
       ]
@@ -200,9 +210,9 @@ export function AppSidebar({
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
         <LocationSwitcher
+          businessSlug={businessSlug}
           businessName={businessName ?? "Poslovanje"}
           locations={locations}
-          activeLocationId={activeLocationId}
           canUseAll={canUseAllLocations}
         />
       </SidebarHeader>
@@ -221,7 +231,7 @@ export function AppSidebar({
             items={[
               {
                 title: "Sve postavke",
-                url: "/admin/postavke",
+                url: url("/postavke"),
                 icon: Settings2,
               },
             ]}

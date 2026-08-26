@@ -20,6 +20,7 @@ import {
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS, type Permission } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
+import { adminPath } from "~/lib/admin/routes";
 
 type SettingsSection = {
   title: string;
@@ -36,7 +37,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
       {
         title: "Izgled booking forme",
         description: "Boje, obrubi, tipografija i prikaz javne rezervacije.",
-        href: "/admin/postavke/booking",
+        href: "postavke/booking",
         icon: Palette,
         access: "OWNER",
       },
@@ -44,7 +45,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "Instalacija booking widgeta",
         description:
           "Podesite prikaz i kopirajte gotov kod za WordPress ili web stranicu.",
-        href: "/admin/postavke/widget",
+        href: "postavke/widget",
         icon: Code2,
         access: "OWNER",
       },
@@ -56,21 +57,21 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
       {
         title: "Podaci o poslovanju",
         description: "Naziv, pravni podaci, kontakt, adresa i valuta.",
-        href: "/admin/postavke/salon",
+        href: "postavke/salon",
         icon: BriefcaseBusiness,
         access: "OWNER",
       },
       {
         title: "Lokacije",
         description: "Fizičke lokacije, kontaktni podaci i javne rezervacije.",
-        href: "/admin/lokacije",
+        href: "lokacije",
         icon: MapPinned,
         access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
       },
       {
         title: "Usluge i kategorije",
         description: "Katalog, cijene, trajanje i dostupnost po lokaciji.",
-        href: "/admin/postavke/salon/usluge",
+        href: "postavke/salon/usluge",
         icon: Scissors,
         access: PERMISSIONS.SERVICES_MANAGE,
       },
@@ -78,7 +79,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "Radno vrijeme i dostupnost",
         description:
           "Radno vrijeme, pravila rezervacija i zatvaranja lokacije.",
-        href: "/admin/postavke/salon/raspored",
+        href: "postavke/salon/raspored",
         icon: CalendarClock,
         access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
       },
@@ -91,7 +92,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "Planer smjena",
         description:
           "Predlošci smjena, drag-and-drop raspoređivanje i ponavljajući obrasci.",
-        href: "/admin/smjene",
+        href: "smjene",
         icon: CalendarRange,
         access: PERMISSIONS.SCHEDULES_MANAGE,
       },
@@ -99,7 +100,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "Postavke djelatnika",
         description:
           "Profili, usluge, individualno trajanje i rasporedi djelatnika.",
-        href: "/admin/djelatnici",
+        href: "djelatnici",
         icon: UsersRound,
         access: PERMISSIONS.WORKERS_VIEW,
       },
@@ -109,6 +110,12 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
 
 export default async function SettingsPage() {
   const context = await getDashboardPageContext();
+  const scopedAdminPath = (path: string) =>
+    adminPath(
+      context.business.slug,
+      context.activeLocation?.slug ?? "all",
+      path,
+    );
   const isOwner = context.actor.businessRole === "OWNER";
   const hasAtAnyLocation = (permission: Permission) =>
     context.locations.some((location) =>
@@ -147,7 +154,11 @@ export default async function SettingsPage() {
             <h2 className="text-lg font-semibold">{group.title}</h2>
             <div className="grid gap-4 md:grid-cols-2">
               {group.sections.map((section) => (
-                <Link key={section.href} href={section.href} className="group">
+                <Link
+                  key={section.href}
+                  href={scopedAdminPath(section.href)}
+                  className="group"
+                >
                   <Card className="h-full transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
                     <CardHeader className="flex-row items-start gap-3">
                       <div className="rounded-lg bg-primary/10 p-2 text-primary">

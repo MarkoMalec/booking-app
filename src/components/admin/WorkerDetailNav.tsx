@@ -9,6 +9,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 export function WorkerDetailNav({
   userId,
@@ -20,7 +21,8 @@ export function WorkerDetailNav({
   canManageSchedule: boolean;
 }) {
   const pathname = usePathname();
-  const base = `/admin/djelatnici/${userId}`;
+  const scopedAdminPath = useAdminPath();
+  const base = scopedAdminPath(`djelatnici/${userId}`);
   const items = [
     { label: "Pregled", href: base, icon: LayoutDashboard },
     ...(canManageProfile

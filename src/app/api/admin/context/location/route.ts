@@ -10,6 +10,7 @@ import {
 
 const schema = z.object({ locationId: z.string().min(1).max(128) }).strict();
 
+// Compatibility for already-open dashboard tabs. New navigation uses scoped links.
 export async function POST(request: NextRequest) {
   const context = await getDashboardApiContext();
   if (!context) {
@@ -41,8 +42,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_LOCATION_COOKIE, parsed.data.locationId, {
+  (await cookies()).set(ACTIVE_LOCATION_COOKIE, parsed.data.locationId, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

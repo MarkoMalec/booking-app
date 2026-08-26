@@ -7,6 +7,7 @@ import { getWorkerDetail } from "~/lib/admin/getWorkerDetail";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
+import { adminPath } from "~/lib/admin/routes";
 
 export default async function WorkerSchedulePage({
   params,
@@ -27,6 +28,7 @@ export default async function WorkerSchedulePage({
   const user = await getWorkerDetail(context.business.id, userId, location.id);
   if (!user?.workerProfile) notFound();
   const worker = user.workerProfile;
+  const adminBase = adminPath(context.business.slug, location.slug);
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -41,7 +43,7 @@ export default async function WorkerSchedulePage({
           </p>
         </div>
         <Button asChild variant="outline" className="shrink-0">
-          <Link href={`/admin/odsutnosti?workerId=${worker.id}`}>
+          <Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`}>
             <CalendarRange /> Pregled svih odsutnosti
           </Link>
         </Button>

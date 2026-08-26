@@ -22,10 +22,44 @@ import {
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
+import { redirect } from "next/navigation";
+import { adminPath } from "~/lib/admin/routes";
 
-export default async function Dashboard() {
+type DashboardPageProps = {
+  params?: Promise<{ businessSlug?: string; locationSlug?: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function Dashboard({
+  params,
+  searchParams,
+}: DashboardPageProps) {
+  const routeParams = await params;
   const context = await getDashboardPageContext();
+  if (!routeParams?.businessSlug || !routeParams.locationSlug) {
+    const requested = await searchParams;
+    const next = requested?.next;
+    const suffix =
+      typeof next === "string" &&
+      next.split("/").every((segment) => /^[a-zA-Z0-9_-]+$/.test(segment))
+        ? next
+        : "";
+    const query = new URLSearchParams();
+    Object.entries(requested ?? {}).forEach(([key, value]) => {
+      if (key === "next" || value === undefined) return;
+      if (Array.isArray(value))
+        value.forEach((entry) => query.append(key, entry));
+      else query.set(key, value);
+    });
+    const locationSlug = context.activeLocation?.slug ?? "all";
+    const destination = adminPath(context.business.slug, locationSlug, suffix);
+    redirect(query.size ? `${destination}?${query}` : destination);
+  }
   const businessId = context.business.id;
+  const base = adminPath(
+    context.business.slug,
+    context.activeLocation?.slug ?? "all",
+  );
   const settings = await prisma.businessSettings.findUniqueOrThrow({
     where: { businessId },
     select: { businessName: true, timezone: true },
@@ -126,19 +160,19 @@ export default async function Dashboard() {
       label: "Današnji termini",
       value: todayCount,
       icon: CalendarDays,
-      href: "/admin/termini/kalendar",
+      href: `${base}/termini/kalendar`,
     },
     {
       label: "Djelatnici",
       value: workersCount,
       icon: UsersRound,
-      href: "/admin/djelatnici",
+      href: `${base}/djelatnici`,
     },
     {
       label: "Aktivne usluge",
       value: servicesCount,
       icon: Scissors,
-      href: "/admin/postavke/salon/usluge",
+      href: `${base}/postavke/salon/usluge`,
     },
     ...(absenceLocationIds.length
       ? [
@@ -146,7 +180,7 @@ export default async function Dashboard() {
             label: "Trenutno odsutni",
             value: absentNowCount,
             icon: CalendarOff,
-            href: "/admin/odsutnosti",
+            href: `${base}/odsutnosti`,
           },
         ]
       : []),

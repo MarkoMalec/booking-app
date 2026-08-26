@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Building2, Check, ChevronsUpDown, MapPin } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,34 +16,28 @@ import {
 type LocationOption = { id: string; name: string; slug: string };
 
 export function LocationSwitcher({
+  businessSlug,
   businessName,
   locations,
-  activeLocationId,
   canUseAll,
 }: {
+  businessSlug: string;
   businessName: string;
   locations: LocationOption[];
-  activeLocationId: string | null;
   canUseAll: boolean;
 }) {
-  const router = useRouter();
-  const [saving, setSaving] = useState(false);
-  const active = locations.find((location) => location.id === activeLocationId);
-
-  const selectLocation = async (locationId: string) => {
-    if (saving || locationId === (activeLocationId ?? "all")) return;
-    setSaving(true);
-    try {
-      const response = await fetch("/api/admin/context/location", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId }),
-      });
-      if (!response.ok) throw new Error("Location change failed");
-      router.refresh();
-    } finally {
-      setSaving(false);
-    }
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const segments = pathname.split("/").filter(Boolean);
+  const activeLocationSlug = segments[2] ?? "all";
+  const active = locations.find(
+    (location) => location.slug === activeLocationSlug,
+  );
+  const suffix = segments.slice(3).join("/");
+  const query = searchParams.toString();
+  const locationHref = (locationSlug: string) => {
+    const path = `/admin/${encodeURIComponent(businessSlug)}/${encodeURIComponent(locationSlug)}${suffix ? `/${suffix}` : ""}`;
+    return query ? `${path}?${query}` : path;
   };
 
   return (
@@ -52,7 +46,6 @@ export function LocationSwitcher({
         <Button
           variant="ghost"
           className="h-auto w-full justify-start gap-3 px-2 py-2 text-left"
-          disabled={saving}
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             {active ? (
@@ -75,21 +68,24 @@ export function LocationSwitcher({
       <DropdownMenuContent className="w-64" align="start" side="right">
         <DropdownMenuLabel>Aktivna lokacija</DropdownMenuLabel>
         {canUseAll && (
-          <DropdownMenuItem onSelect={() => void selectLocation("all")}>
-            <Building2 className="size-4" />
-            <span className="flex-1">Sve lokacije</span>
-            {activeLocationId === null && <Check className="size-4" />}
+          <DropdownMenuItem asChild>
+            <Link href={locationHref("all")}>
+              <Building2 className="size-4" />
+              <span className="flex-1">Sve lokacije</span>
+              {activeLocationSlug === "all" && <Check className="size-4" />}
+            </Link>
           </DropdownMenuItem>
         )}
         {canUseAll && <DropdownMenuSeparator />}
         {locations.map((location) => (
-          <DropdownMenuItem
-            key={location.id}
-            onSelect={() => void selectLocation(location.id)}
-          >
-            <MapPin className="size-4" />
-            <span className="flex-1 truncate">{location.name}</span>
-            {activeLocationId === location.id && <Check className="size-4" />}
+          <DropdownMenuItem key={location.id} asChild>
+            <Link href={locationHref(location.slug)}>
+              <MapPin className="size-4" />
+              <span className="flex-1 truncate">{location.name}</span>
+              {activeLocationSlug === location.slug && (
+                <Check className="size-4" />
+              )}
+            </Link>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

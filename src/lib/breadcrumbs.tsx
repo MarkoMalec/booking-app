@@ -10,6 +10,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
+import { adminPath, parseAdminPathname } from "~/lib/admin/routes";
 
 type BreadcrumbNavigationProps = {
   className?: string;
@@ -25,6 +26,11 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
 
   const generateBreadcrumbs = () => {
     const segments = pathname.split("/").filter((segment) => segment !== "");
+    const scope = parseAdminPathname(pathname);
+    const routeSegments = scope?.locationSlug ? segments.slice(3) : [];
+    const base = scope?.locationSlug
+      ? adminPath(scope.businessSlug, scope.locationSlug)
+      : "/admin";
 
     const labels: Record<string, string> = {
       admin: "Admin",
@@ -43,13 +49,13 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
       profil: "Profil i račun",
     };
 
-    const breadcrumbs = segments.map((segment, index) => {
-      const href = `/${segments.slice(0, index + 1).join("/")}`;
-      const isWorkerId = segments[index - 1] === "djelatnici";
+    const breadcrumbs = routeSegments.map((segment, index) => {
+      const href = `${base}/${routeSegments.slice(0, index + 1).join("/")}`;
+      const isWorkerId = routeSegments[index - 1] === "djelatnici";
       const label = isWorkerId
         ? "Detalji djelatnika"
         : (labels[segment] ?? segment.replace(/-/g, " "));
-      const isLastItem = index === segments.length - 1;
+      const isLastItem = index === routeSegments.length - 1;
 
       return {
         href,
@@ -67,12 +73,17 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
     return null;
   }
 
-  if (pathname === "/admin") {
+  const scope = parseAdminPathname(pathname);
+  const homeHref = scope?.locationSlug
+    ? adminPath(scope.businessSlug, scope.locationSlug)
+    : "/admin";
+
+  if (pathname === homeHref) {
     return (
       <Breadcrumb className={className}>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href="/admin" className="flex items-center">
+            <BreadcrumbLink href={homeHref} className="flex items-center">
               <Home className="h-4 w-4" />
             </BreadcrumbLink>
           </BreadcrumbItem>
@@ -85,16 +96,12 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
     <Breadcrumb className={className}>
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink href="/admin" className="flex items-center">
+          <BreadcrumbLink href={homeHref} className="flex items-center">
             <Home className="h-4 w-4" />
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         {breadcrumbs.map(({ href, label, isLastItem }) => {
-          if (label === "Admin") {
-            return null;
-          }
-
           return (
             <BreadcrumbItem key={href}>
               {isLastItem ? (

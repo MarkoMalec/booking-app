@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import {
   getAuthorizationActor,
   type AuthorizationActor,
@@ -8,8 +9,15 @@ import {
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { prisma } from "~/lib/prisma";
+import {
+  ACTIVE_LOCATION_COOKIE,
+  ADMIN_ROUTE_BUSINESS_HEADER,
+  ADMIN_ROUTE_LOCATION_HEADER,
+  parseAdminPathname,
+  type AdminRouteScope,
+} from "~/lib/admin/routes";
 
-export const ACTIVE_LOCATION_COOKIE = "booking-active-location";
+export { ACTIVE_LOCATION_COOKIE } from "~/lib/admin/routes";
 export const ALL_LOCATIONS_VALUE = "all";
 
 export type DashboardLocation = {
@@ -34,6 +42,7 @@ export type DashboardContext = {
 
 export async function resolveDashboardContext(
   actor: AuthorizationActor,
+  routeScope?: AdminRouteScope | null,
 ): Promise<DashboardContext | null> {
   const business = await prisma.business.findUnique({
     where: { id: actor.businessId },
@@ -55,6 +64,7 @@ export async function resolveDashboardContext(
     },
   });
   if (!business) return null;
+  if (routeScope && business.slug !== routeScope.businessSlug) return null;
 
   const locations = business.locations.filter((location) =>
     hasPermission(actor, PERMISSIONS.LOCATION_VIEW, {
@@ -62,8 +72,9 @@ export async function resolveDashboardContext(
       locationId: location.id,
     }),
   );
-  const cookieStore = await cookies();
-  const requested = cookieStore.get(ACTIVE_LOCATION_COOKIE)?.value;
+  const requested =
+    routeScope?.locationSlug ??
+    (await cookies()).get(ACTIVE_LOCATION_COOKIE)?.value;
   const mayUseBusinessOverview =
     actor.businessRole === "OWNER" ||
     actor.locationMemberships.some(
@@ -73,6 +84,13 @@ export async function resolveDashboardContext(
   const requestedLocation = locations.find(
     (location) => location.id === requested || location.slug === requested,
   );
+  if (
+    routeScope?.locationSlug &&
+    !requestedLocation &&
+    !(requested === ALL_LOCATIONS_VALUE && mayUseBusinessOverview)
+  ) {
+    return null;
+  }
   const activeLocation =
     requested === ALL_LOCATIONS_VALUE && mayUseBusinessOverview
       ? null
@@ -91,10 +109,20 @@ export async function resolveDashboardContext(
   };
 }
 
+async function dashboardScopeFromHeaders() {
+  const requestHeaders = await headers();
+  const businessSlug = requestHeaders.get(ADMIN_ROUTE_BUSINESS_HEADER);
+  const locationSlug = requestHeaders.get(ADMIN_ROUTE_LOCATION_HEADER);
+  if (!businessSlug) return null;
+  return { businessSlug, locationSlug: locationSlug ?? undefined };
+}
+
 export const getDashboardPageContext = cache(async () => {
   const actor = await getAuthorizationActor();
   if (!actor) redirect("/prijava");
-  const context = await resolveDashboardContext(actor);
+  const routeScope = await dashboardScopeFromHeaders();
+  const context = await resolveDashboardContext(actor, routeScope);
+  if (!context && routeScope) notFound();
   if (!context) redirect("/prijava?reason=staff-required");
   return context;
 });
@@ -102,7 +130,28 @@ export const getDashboardPageContext = cache(async () => {
 export async function getDashboardApiContext() {
   const actor = await getAuthorizationActor();
   if (!actor) return null;
-  return resolveDashboardContext(actor);
+  const requestHeaders = await headers();
+  const explicitBusinessSlug = requestHeaders.get(ADMIN_ROUTE_BUSINESS_HEADER);
+  const explicitLocationSlug = requestHeaders.get(ADMIN_ROUTE_LOCATION_HEADER);
+  let routeScope: AdminRouteScope | null = explicitBusinessSlug
+    ? {
+        businessSlug: explicitBusinessSlug,
+        locationSlug: explicitLocationSlug ?? undefined,
+      }
+    : null;
+
+  if (!routeScope) {
+    const referrer = requestHeaders.get("referer");
+    if (referrer) {
+      try {
+        routeScope = parseAdminPathname(new URL(referrer).pathname);
+      } catch {
+        routeScope = null;
+      }
+    }
+  }
+
+  return resolveDashboardContext(actor, routeScope);
 }
 
 export async function resolveBusinessDefaultLocation(businessId: string) {

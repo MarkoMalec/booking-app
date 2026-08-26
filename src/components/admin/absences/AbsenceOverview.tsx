@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 export type AbsenceType = "VACATION" | "SICKNESS" | "TIME_OFF" | "TRAINING";
 
@@ -225,6 +226,7 @@ export function AbsenceOverview({
   initialType?: "ALL" | AbsenceType;
   initialWorkerId?: string;
 }) {
+  const scopedAdminPath = useAdminPath();
   const [absences, setAbsences] = useState(initialAbsences);
   const [typeFilter, setTypeFilter] = useState<"ALL" | AbsenceType>(
     initialType,
@@ -608,7 +610,9 @@ export function AbsenceOverview({
                       </Avatar>
                       <div className="min-w-0">
                         <Link
-                          href={`/admin/djelatnici/${absence.worker.user.id}/raspored`}
+                          href={scopedAdminPath(
+                            `djelatnici/${absence.worker.user.id}/raspored`,
+                          )}
                           className="group flex items-center gap-1 font-medium hover:text-primary"
                         >
                           <span className="truncate">

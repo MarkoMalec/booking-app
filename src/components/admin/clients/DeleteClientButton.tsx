@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
+import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 export function DeleteClientButton({
   clientId,
@@ -25,6 +26,7 @@ export function DeleteClientButton({
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const router = useRouter();
+  const scopedAdminPath = useAdminPath();
   const remove = async () => {
     setDeleting(true);
     try {
@@ -34,7 +36,7 @@ export function DeleteClientButton({
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Brisanje nije uspjelo.");
       toast.success("Klijent je izbrisan. Povijest termina je sačuvana.");
-      router.push("/admin/klijenti");
+      router.push(scopedAdminPath("klijenti"));
       router.refresh();
     } catch (error) {
       toast.error(
