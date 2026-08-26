@@ -11,7 +11,7 @@
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
     "dev": "next dev --turbo -p 3001",
-    "postinstall": "prisma generate && npx syncfusion-license activate",
+    "postinstall": "prisma generate && node scripts/activate-syncfusion.mjs",
     "lint": "next lint",
     "lint:fix": "next lint --fix",
     "preview": "next build && next start",
