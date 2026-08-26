@@ -1,0 +1,518 @@
+"use client";
+
+import { useState } from "react";
+import { LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import type { OnlineBookingSlotMode } from "~/lib/scheduling/slotRanking";
+import { SchedulingOptimizationExample } from "./SchedulingOptimizationExample";
+
+const DAYS = [
+  "Nedjelja",
+  "Ponedjeljak",
+  "Utorak",
+  "Srijeda",
+  "Četvrtak",
+  "Petak",
+  "Subota",
+] as const;
+
+const SLOT_MODE_OPTIONS: {
+  value: OnlineBookingSlotMode;
+  title: string;
+  description: string;
+  recommended?: boolean;
+}[] = [
+  {
+    value: "ALL",
+    title: "Svi dostupni termini",
+    description:
+      "Kupci vide svaki mogući početak termina. Najbolje za nove lokacije i dane s manjom potražnjom.",
+  },
+  {
+    value: "REDUCE_GAPS",
+    title: "Prvo preporuči bolje termine",
+    description:
+      "Termini koji ostavljaju manje teško iskoristivih praznina prikazuju se prvi, a kupac i dalje može otvoriti sva vremena.",
+    recommended: true,
+  },
+  {
+    value: "ELIMINATE_GAPS",
+    title: "Samo termini uz postojeće obveze",
+    description:
+      "Online se nude termini neposredno prije ili poslije postojećeg termina, pauze ili odsutnosti. U odvojenom praznom dijelu smjene nude se sva vremena.",
+  },
+];
+
+type BusinessSettings = {
+  timezone: string;
+  bookingHorizonDays: number;
+  minimumLeadMinutes: number;
+  slotIntervalMinutes: number;
+  onlineBookingSlotMode: OnlineBookingSlotMode;
+  multiServiceBookingMode:
+    | "SINGLE_SERVICE"
+    | "SAME_WORKER"
+    | "PREFER_SAME_WORKER"
+    | "ALLOW_DIFFERENT_WORKERS";
+  maxInterServiceWaitMinutes: 0 | 5 | 10 | 15;
+  openingHours: {
+    dayOfWeek: number;
+    opensAt: string;
+    closesAt: string;
+    isClosed: boolean;
+  }[];
+  closures: { startsAt: string; endsAt: string; reason: string }[];
+};
+
+const MULTI_SERVICE_OPTIONS = [
+  {
+    value: "SINGLE_SERVICE" as const,
+    title: "Samo jedna usluga",
+    description: "Kupac može odabrati samo jednu uslugu po rezervaciji.",
+  },
+  {
+    value: "SAME_WORKER" as const,
+    title: "Jedan djelatnik za sve usluge",
+    description:
+      "Više usluga je dopušteno samo ako isti djelatnik može odraditi cijeli odabir.",
+  },
+  {
+    value: "PREFER_SAME_WORKER" as const,
+    title: "Preferiraj jednog djelatnika",
+    description:
+      "Najprije se traži cijeli termin kod jedne osobe, a podjela se koristi samo kada takvog termina nema.",
+    recommended: true,
+  },
+  {
+    value: "ALLOW_DIFFERENT_WORKERS" as const,
+    title: "Dopusti različite djelatnike",
+    description:
+      "Odmah se razmatra cijeli lanac usluga kod jednog ili više djelatnika.",
+  },
+];
+
+function toLocalInput(value: string): string {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function toInstant(value: string): string {
+  return new Date(value).toISOString();
+}
+
+async function saveJson(url: string, value: unknown) {
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(value),
+  });
+  const body = (await response.json()) as { error?: string };
+  if (!response.ok) throw new Error(body.error ?? "Spremanje nije uspjelo.");
+}
+
+export function BusinessScheduleEditor({
+  initialSettings,
+}: {
+  initialSettings: BusinessSettings;
+}) {
+  const [settings, setSettings] = useState(initialSettings);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const saveBusiness = async () => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      await saveJson("/api/admin/scheduling/settings", {
+        ...settings,
+        closures: settings.closures.map((closure) => ({
+          ...closure,
+          startsAt: toInstant(closure.startsAt),
+          endsAt: toInstant(closure.endsAt),
+        })),
+      });
+      setMessage("Postavke lokacije su spremljene.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Spremanje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-8 pb-12">
+      <div>
+        <h1 className="text-3xl font-semibold">Dostupnost i radno vrijeme</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Termini se nude samo unutar radnog vremena odabrane lokacije. Smjene,
+          pauze i odsutnosti uređuju se zasebno na profilu svakog djelatnika.
+        </p>
+      </div>
+
+      {message && (
+        <p className="rounded-md border bg-background p-3 text-sm">{message}</p>
+      )}
+
+      <section className="space-y-5 rounded-xl border bg-card p-5">
+        <div>
+          <h2 className="text-xl font-semibold">Postavke lokacije</h2>
+          <p className="text-sm text-muted-foreground">
+            Vrijede za javne rezervacije i djelatnike na odabranoj lokaciji.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <LabeledInput
+            label="Vremenska zona"
+            value={settings.timezone}
+            onChange={(value) => setSettings({ ...settings, timezone: value })}
+          />
+          <LabeledInput
+            label="Rezervacije unaprijed (dani)"
+            type="number"
+            value={String(settings.bookingHorizonDays)}
+            onChange={(value) =>
+              setSettings({ ...settings, bookingHorizonDays: Number(value) })
+            }
+          />
+          <LabeledInput
+            label="Minimalna najava (minute)"
+            type="number"
+            value={String(settings.minimumLeadMinutes)}
+            onChange={(value) =>
+              setSettings({ ...settings, minimumLeadMinutes: Number(value) })
+            }
+          />
+          <LabeledInput
+            label="Razmak početaka (minute)"
+            type="number"
+            value={String(settings.slotIntervalMinutes)}
+            onChange={(value) =>
+              setSettings({ ...settings, slotIntervalMinutes: Number(value) })
+            }
+          />
+        </div>
+
+        <div className="space-y-3 border-t pt-5">
+          <div>
+            <h3 className="font-medium">Optimizacija online rasporeda</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ova postavka utječe samo na javni obrazac. Djelatnici u kalendaru
+              i dalje mogu koristiti svaki stvarno slobodan termin.
+            </p>
+          </div>
+          <RadioGroup
+            value={settings.onlineBookingSlotMode}
+            onValueChange={(value: OnlineBookingSlotMode) =>
+              setSettings((current) => ({
+                ...current,
+                onlineBookingSlotMode: value,
+              }))
+            }
+            className="grid gap-3 lg:grid-cols-3"
+          >
+            {SLOT_MODE_OPTIONS.map((option) => (
+              <div
+                key={option.value}
+                className={`relative rounded-xl border transition-colors hover:border-primary/50 ${
+                  settings.onlineBookingSlotMode === option.value
+                    ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                    : "bg-background"
+                }`}
+              >
+                <label className="flex h-full cursor-pointer items-start gap-3 p-4 pr-11">
+                  <RadioGroupItem value={option.value} className="mt-1" />
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2 font-medium">
+                      {option.title}
+                      {option.recommended && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
+                          Preporučeno
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block text-sm leading-5 text-muted-foreground">
+                      {option.description}
+                    </span>
+                  </span>
+                </label>
+                <SchedulingOptimizationExample mode={option.value} />
+              </div>
+            ))}
+          </RadioGroup>
+        </div>
+
+        <div className="space-y-4 border-t pt-5">
+          <div>
+            <h3 className="font-medium">Više usluga u jednoj rezervaciji</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Redoslijed koji kupac odabere ostaje nepromijenjen. Sustav
+              prikazuje samo vremena za koja postoji cijeli izvediv raspored.
+            </p>
+          </div>
+          <RadioGroup
+            value={settings.multiServiceBookingMode}
+            onValueChange={(
+              value: BusinessSettings["multiServiceBookingMode"],
+            ) =>
+              setSettings((current) => ({
+                ...current,
+                multiServiceBookingMode: value,
+              }))
+            }
+            className="grid gap-3 lg:grid-cols-2"
+          >
+            {MULTI_SERVICE_OPTIONS.map((option) => (
+              <label
+                key={option.value}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:border-primary/50 ${
+                  settings.multiServiceBookingMode === option.value
+                    ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                    : "bg-background"
+                }`}
+              >
+                <RadioGroupItem value={option.value} className="mt-1" />
+                <span>
+                  <span className="flex items-center gap-2 font-medium">
+                    {option.title}
+                    {option.recommended && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
+                        Preporučeno
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-sm leading-5 text-muted-foreground">
+                    {option.description}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </RadioGroup>
+          <label className="block max-w-sm text-sm font-medium">
+            Najdulje čekanje između usluga
+            <select
+              className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3"
+              value={settings.maxInterServiceWaitMinutes}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  maxInterServiceWaitMinutes: Number(event.target.value) as
+                    | 0
+                    | 5
+                    | 10
+                    | 15,
+                }))
+              }
+            >
+              {[0, 5, 10, 15].map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes === 0 ? "Bez čekanja" : `${minutes} minuta`}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-muted-foreground">
+              Nula znači da sve usluge moraju biti neposredno jedna iza druge.
+            </span>
+          </label>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="font-medium">Radno vrijeme lokacije</h3>
+          {settings.openingHours.map((hours, index) => (
+            <div
+              key={hours.dayOfWeek}
+              className="grid items-center gap-3 rounded-md border p-3 sm:grid-cols-[140px_90px_1fr_1fr]"
+            >
+              <span>{DAYS[hours.dayOfWeek]}</span>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!hours.isClosed}
+                  onChange={(event) =>
+                    setSettings((current) => ({
+                      ...current,
+                      openingHours: current.openingHours.map(
+                        (entry, entryIndex) =>
+                          entryIndex === index
+                            ? { ...entry, isClosed: !event.target.checked }
+                            : entry,
+                      ),
+                    }))
+                  }
+                />
+                Otvoreno
+              </label>
+              <Input
+                type="time"
+                disabled={hours.isClosed}
+                value={hours.opensAt}
+                onChange={(event) =>
+                  setSettings((current) => ({
+                    ...current,
+                    openingHours: current.openingHours.map(
+                      (entry, entryIndex) =>
+                        entryIndex === index
+                          ? { ...entry, opensAt: event.target.value }
+                          : entry,
+                    ),
+                  }))
+                }
+              />
+              <Input
+                type="time"
+                disabled={hours.isClosed}
+                value={hours.closesAt}
+                onChange={(event) =>
+                  setSettings((current) => ({
+                    ...current,
+                    openingHours: current.openingHours.map(
+                      (entry, entryIndex) =>
+                        entryIndex === index
+                          ? { ...entry, closesAt: event.target.value }
+                          : entry,
+                    ),
+                  }))
+                }
+              />
+            </div>
+          ))}
+        </div>
+
+        <DateRanges
+          title="Praznici i zatvaranja lokacije"
+          ranges={settings.closures}
+          onChange={(closures) => setSettings({ ...settings, closures })}
+          addLabel="Dodaj zatvaranje"
+        />
+
+        <Button type="button" onClick={saveBusiness} disabled={saving}>
+          {saving && <LoaderCircle className="animate-spin" />}
+          Spremi postavke lokacije
+        </Button>
+      </section>
+    </div>
+  );
+}
+
+function LabeledInput({
+  label,
+  value,
+  type = "text",
+  onChange,
+}: {
+  label: string;
+  value: string;
+  type?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="space-y-1 text-sm font-medium">
+      <span>{label}</span>
+      <Input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+function DateRanges({
+  title,
+  ranges,
+  onChange,
+  addLabel,
+}: {
+  title: string;
+  ranges: { startsAt: string; endsAt: string; reason: string }[];
+  onChange: (
+    ranges: { startsAt: string; endsAt: string; reason: string }[],
+  ) => void;
+  addLabel: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="font-medium">{title}</h3>
+      {ranges.map((range, index) => (
+        <div key={index} className="grid gap-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+          <Input
+            type="datetime-local"
+            value={toLocalInput(range.startsAt)}
+            onChange={(event) =>
+              onChange(
+                ranges.map((entry, entryIndex) =>
+                  entryIndex === index
+                    ? { ...entry, startsAt: event.target.value }
+                    : entry,
+                ),
+              )
+            }
+          />
+          <Input
+            type="datetime-local"
+            value={toLocalInput(range.endsAt)}
+            onChange={(event) =>
+              onChange(
+                ranges.map((entry, entryIndex) =>
+                  entryIndex === index
+                    ? { ...entry, endsAt: event.target.value }
+                    : entry,
+                ),
+              )
+            }
+          />
+          <Input
+            placeholder="Razlog"
+            value={range.reason}
+            onChange={(event) =>
+              onChange(
+                ranges.map((entry, entryIndex) =>
+                  entryIndex === index
+                    ? { ...entry, reason: event.target.value }
+                    : entry,
+                ),
+              )
+            }
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Ukloni"
+            onClick={() =>
+              onChange(ranges.filter((_, entryIndex) => entryIndex !== index))
+            }
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          const start = new Date();
+          start.setMinutes(0, 0, 0);
+          const end = new Date(start.getTime() + 60 * 60_000);
+          onChange([
+            ...ranges,
+            {
+              startsAt: start.toISOString(),
+              endsAt: end.toISOString(),
+              reason: "",
+            },
+          ]);
+        }}
+      >
+        <Plus /> {addLabel}
+      </Button>
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+# Booking App
+
+Independent Next.js booking product extracted from the Emm Beauty website.
+This repository owns Prisma, database migrations, Auth.js staff sessions,
+scheduling, clients, workers, services, appointments, the dashboard, and the
+public booking API.
+
+## Local development
+
+1. Copy `.env.example` to `.env` and supply the current booking/database values.
+2. Run `npm ci`.
+3. Run `npm run db:migrate` when the pending migrations are approved for the
+   target database.
+4. Run `npx prisma generate` after applying a schema migration.
+5. Run `npm run dev` and open `http://localhost:3001`.
+
+Keep the Syncfusion key out of Git. For clean installs and deployments, set
+both `SYNCFUSION_LICENSE` (used during `postinstall`) and
+`NEXT_PUBLIC_SYNCFUSION_LICENCE` (used by the browser scheduler) to the same
+licensed value.
+
+The Emm Beauty website runs separately at `http://localhost:3000` and is
+allowed by the default local CORS/embed configuration.
+
+## Main routes
+
+- `/` — generic product landing page
+- `/prijava` — staff login
+- `/admin/**` — authenticated dashboard
+- `/book/[businessSlug]` — hosted booking; selects Location first when needed
+- `/embed/[businessSlug]` — iframe booking surface with the same Location rules
+- `/admin/postavke/booking` — Owner-only public booking appearance editor
+- `/admin/postavke/widget` — Owner installation builder with visual options,
+  responsive preview, and copy-ready script code
+- `/confirmation?token=...` — token-protected confirmation
+- `/api/v1/public/**` — versioned public booking contract
+- `/api/admin/**` — same-origin authenticated dashboard API
+
+The OpenAPI description is available at `/openapi-v1.json`.
+
+## Install the booking widget on any website
+
+The booking app serves a framework-independent installer at
+`/booking-widget.js`. Add this where the widget should appear in a WordPress
+Custom HTML block or any HTML/React/Next.js page:
+
+```html
+<script
+  src="https://booking.example.com/booking-widget.js"
+  data-business="your-business-slug"
+></script>
+```
+
+When a Business has multiple public Locations, the customer chooses one in the
+first step. To preselect a Location, add `data-location="location-slug"`.
+
+An explicit mount target and desktop starting height are optional:
+
+```html
+<div id="booking-widget"></div>
+<script
+  src="https://booking.example.com/booking-widget.js"
+  data-business="your-business-slug"
+  data-location="zagreb-centar"
+  data-target="#booking-widget"
+  data-height="720"
+></script>
+```
+
+The installer creates an origin-checked iframe, uses the full dynamic viewport
+on screens below 768px, and applies authenticated resize messages on larger
+screens. A completed booking dispatches `emm-booking:success` on the generated
+widget element. Programmatic installations may call:
+
+```js
+const widget = window.EmmBookingWidget.mount({
+  target: document.querySelector("#booking-widget"),
+  business: "your-business-slug",
+  location: "zagreb-centar", // optional
+  onSuccess: ({ confirmationToken }) => {
+    console.log(confirmationToken);
+  },
+});
+
+// Later, if needed:
+widget.destroy();
+```
+
+Sites with a restrictive Content Security Policy must allow the booking origin
+in `script-src` and `frame-src`. Keep `PUBLIC_BOOKING_ALLOWED_ORIGINS` configured
+for websites that call the public API directly; the iframe messaging handshake
+also validates an installer against its real navigation referrer.
+
+## Verification
+
+```bash
+npm run typecheck
+npm test
+npx prisma validate
+npm run build
+```
+
+This app is the sole owner of `prisma/` and `npm run db:migrate`.

@@ -1,0 +1,177 @@
+import { AppointmentStatus, Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { prisma } from "~/lib/prisma";
+import { createAdminAppointmentSchema } from "~/lib/scheduling/contracts";
+import {
+  resolveRequestedSlot,
+  SchedulingError,
+} from "~/lib/scheduling/slotGenerator";
+import {
+  ClientIdentityConflictError,
+  upsertClientFromContact,
+} from "~/lib/clients/clientIdentity";
+import { getDashboardApiContext } from "~/lib/location/context";
+import { canManageAppointment } from "~/lib/authorization/check";
+
+class ClientNotFoundError extends Error {}
+
+function isOverlapError(error: unknown): boolean {
+  return (
+    (error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2004") ||
+    (error instanceof Error &&
+      (error.message.includes("23P01") ||
+        error.message.includes("overlaps a blocking")))
+  );
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const context = await getDashboardApiContext();
+    if (!context) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
+    }
+    const parsed = createAdminAppointmentSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Invalid appointment request.",
+          issues: parsed.error.flatten(),
+        },
+        { status: 400 },
+      );
+    }
+
+    const locationId = parsed.data.locationId ?? context.activeLocation?.id;
+    if (!locationId) {
+      return NextResponse.json(
+        { error: "Select a location before creating an appointment." },
+        { status: 400 },
+      );
+    }
+    if (
+      !canManageAppointment(context.actor, {
+        businessId: context.business.id,
+        locationId,
+        workerId: parsed.data.workerId,
+      })
+    ) {
+      return NextResponse.json(
+        { error: "You cannot create appointments for this worker." },
+        { status: 403 },
+      );
+    }
+
+    const appointment = await prisma.$transaction(async (transaction) => {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(20260825, ${parsed.data.workerId}::integer)`;
+      const resolved = await resolveRequestedSlot({
+        businessId: context.business.id,
+        locationId,
+        workerId: parsed.data.workerId,
+        serviceId: parsed.data.serviceId,
+        startTime: parsed.data.startTime,
+        ignoreBookingWindow: true,
+        database: transaction,
+      });
+      const requestedClientId =
+        "clientId" in parsed.data && typeof parsed.data.clientId === "string"
+          ? parsed.data.clientId
+          : undefined;
+      const selectedClient = requestedClientId
+        ? await transaction.client.findFirst({
+            where: {
+              id: requestedClientId,
+              businessId: context.business.id,
+              deletedAt: null,
+            },
+          })
+        : await upsertClientFromContact({
+            database: transaction,
+            businessId: context.business.id,
+            name: parsed.data.name,
+            phone: parsed.data.phone,
+            email: parsed.data.email,
+          });
+      if (requestedClientId && !selectedClient) throw new ClientNotFoundError();
+
+      return transaction.appointment.create({
+        data: {
+          startTime: resolved.startTime,
+          endTime: resolved.endTime,
+          name: selectedClient?.name ?? parsed.data.name,
+          description:
+            parsed.data.description.length > 0 ? parsed.data.description : null,
+          workerId: parsed.data.workerId,
+          phone: selectedClient?.phone ?? parsed.data.phone,
+          email:
+            selectedClient?.email ??
+            (parsed.data.email?.length ? parsed.data.email : null),
+          serviceId: parsed.data.serviceId,
+          price: resolved.price,
+          status: AppointmentStatus.PENDING,
+          businessId: context.business.id,
+          locationId,
+          clientId: selectedClient?.id,
+        },
+        select: {
+          id: true,
+          startTime: true,
+          endTime: true,
+          name: true,
+          description: true,
+          workerId: true,
+          phone: true,
+          serviceId: true,
+          price: true,
+          status: true,
+          dateCreated: true,
+          userId: true,
+          clientId: true,
+          locationId: true,
+        },
+      });
+    });
+
+    return NextResponse.json(appointment, { status: 201 });
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json(
+        { error: "Malformed JSON body." },
+        { status: 400 },
+      );
+    }
+    if (error instanceof ClientNotFoundError) {
+      return NextResponse.json({ error: "Client not found." }, { status: 404 });
+    }
+    if (
+      error instanceof ClientIdentityConflictError ||
+      (error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002")
+    ) {
+      return NextResponse.json(
+        { error: "A client with this phone or email already exists." },
+        { status: 409 },
+      );
+    }
+    if (
+      isOverlapError(error) ||
+      (error instanceof SchedulingError && error.code === "NOT_AVAILABLE")
+    ) {
+      return NextResponse.json(
+        { error: "The selected time is no longer available." },
+        { status: 409 },
+      );
+    }
+    if (error instanceof SchedulingError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json(
+      { error: "Failed to create appointment." },
+      { status: 500 },
+    );
+  }
+}

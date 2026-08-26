@@ -1,0 +1,283 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Booking App Public API",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "http://localhost:3001" }],
+  "paths": {
+    "/api/v1/public/businesses/{businessSlug}/booking-catalog": {
+      "get": {
+        "summary": "Get the public booking catalog",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessSlug" },
+          { "$ref": "#/components/parameters/LocationSlug" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public business, service, and worker presentation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingCatalog" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/businesses/{businessSlug}/availability": {
+      "get": {
+        "summary": "Get bookable slots for a service and local date, optionally for one worker",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessSlug" },
+          { "$ref": "#/components/parameters/LocationSlug" },
+          {
+            "name": "workerId",
+            "in": "query",
+            "required": false,
+            "description": "Omit to combine eligible workers and return one concrete worker assignment per start time.",
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "serviceId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Slot-only response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Availability" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/businesses/{businessSlug}/appointments": {
+      "post": {
+        "summary": "Create an idempotent public appointment",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessSlug" },
+          { "$ref": "#/components/parameters/LocationSlug" },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "minLength": 8, "maxLength": 128 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAppointment" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created with an opaque confirmation capability",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AppointmentCreated" }
+              }
+            }
+          },
+          "409": { "description": "Slot or idempotency conflict" }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}": {
+      "get": {
+        "summary": "Resolve an opaque, expiring booking confirmation token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 32, "maxLength": 128 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer-visible confirmation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Confirmation" }
+              }
+            }
+          },
+          "404": { "description": "Invalid or expired token" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "BusinessSlug": {
+        "name": "businessSlug",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+      },
+      "LocationSlug": {
+        "name": "locationSlug",
+        "in": "query",
+        "required": false,
+        "description": "Required when a business has multiple public locations; a sole public location is selected automatically.",
+        "schema": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+      }
+    },
+    "schemas": {
+      "BookingCatalog": {
+        "type": "object",
+        "required": ["version", "business", "categories"],
+        "properties": {
+          "version": { "const": "v1" },
+          "business": {
+            "type": "object",
+            "required": ["slug", "name", "locations", "location", "appearance"],
+            "properties": {
+              "slug": { "type": "string" },
+              "name": { "type": "string" },
+              "locations": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/PublicLocation" }
+              },
+              "location": { "$ref": "#/components/schemas/PublicLocation" },
+              "appearance": { "$ref": "#/components/schemas/BookingAppearance" }
+            }
+          },
+          "categories": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "PublicLocation": {
+        "type": "object",
+        "required": ["slug", "name", "address", "city", "contactPhone"],
+        "properties": {
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "address": { "type": ["string", "null"] },
+          "city": { "type": ["string", "null"] },
+          "contactPhone": { "type": ["string", "null"] }
+        }
+      },
+      "BookingAppearance": {
+        "type": "object",
+        "required": [
+          "primaryColor",
+          "backgroundColor",
+          "surfaceColor",
+          "borderColor",
+          "summaryColor",
+          "textColor",
+          "cornerRadius",
+          "fontFamily",
+          "density",
+          "showLocationContact",
+          "showWorkerImages",
+          "cardShadow"
+        ],
+        "properties": {
+          "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "backgroundColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "surfaceColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "borderColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "summaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "textColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "cornerRadius": { "type": "integer", "minimum": 0, "maximum": 32 },
+          "fontFamily": { "enum": ["POPPINS", "SYSTEM", "SERIF"] },
+          "density": { "enum": ["COMFORTABLE", "COMPACT"] },
+          "showLocationContact": { "type": "boolean" },
+          "showWorkerImages": { "type": "boolean" },
+          "cardShadow": { "type": "boolean" }
+        }
+      },
+      "Availability": {
+        "type": "object",
+        "required": ["version", "businessSlug", "timezone", "slots"],
+        "properties": {
+          "version": { "const": "v1" },
+          "businessSlug": { "type": "string" },
+          "timezone": { "type": "string" },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "startTime",
+                "endTime",
+                "timeZone",
+                "workerId",
+                "recommended"
+              ],
+              "properties": {
+                "startTime": { "type": "string", "format": "date-time" },
+                "endTime": { "type": "string", "format": "date-time" },
+                "timeZone": { "type": "string" },
+                "workerId": { "type": "integer", "minimum": 1 },
+                "recommended": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      },
+      "CreateAppointment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["workerId", "serviceId", "startTime", "name", "phone"],
+        "properties": {
+          "workerId": { "type": "integer", "minimum": 1 },
+          "anyWorker": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when the customer chose no worker preference; workerId is the concrete assignment returned with the selected slot."
+          },
+          "serviceId": { "type": "integer", "minimum": 1 },
+          "startTime": { "type": "string", "format": "date-time" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+          "email": { "type": "string", "format": "email" },
+          "description": { "type": "string", "maxLength": 160 }
+        }
+      },
+      "AppointmentCreated": {
+        "type": "object",
+        "required": [
+          "version",
+          "appointmentId",
+          "confirmationToken",
+          "confirmationUrl"
+        ],
+        "properties": {
+          "version": { "const": "v1" },
+          "appointmentId": { "type": "string" },
+          "confirmationToken": { "type": "string" },
+          "confirmationUrl": { "type": "string", "format": "uri" }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "required": ["version", "business", "appointment"],
+        "properties": {
+          "version": { "const": "v1" },
+          "business": { "type": "object" },
+          "appointment": { "type": "object" }
+        }
+      }
+    }
+  }
+}

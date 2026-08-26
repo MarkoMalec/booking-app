@@ -1,0 +1,2516 @@
+"use client";
+
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { DragDropProvider, useDraggable, useDroppable } from "@dnd-kit/react";
+import {
+  Archive,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  GripVertical,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Repeat2,
+  Save,
+  Settings2,
+  Sparkles,
+  Trash2,
+  UsersRound,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { Button } from "~/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import { Switch } from "~/components/ui/switch";
+import {
+  effectiveShiftRulesForDate,
+  formatScheduleDate,
+  isShiftActiveOnDate,
+  weekdayForScheduleDate,
+} from "~/lib/scheduling/shiftRecurrence";
+import { cn } from "~/lib/utils";
+
+const DAY_MS = 86_400_000;
+const WEEKDAYS = [
+  { id: 1, short: "Pon" },
+  { id: 2, short: "Uto" },
+  { id: 3, short: "Sri" },
+  { id: 4, short: "Čet" },
+  { id: 5, short: "Pet" },
+  { id: 6, short: "Sub" },
+  { id: 0, short: "Ned" },
+] as const;
+
+type PlannerView = "WEEK" | "MONTH";
+type RangeScope = "DAY" | "WEEK" | "MONTH" | "YEAR" | "CUSTOM" | "INDEFINITE";
+type ChangeScope = "OCCURRENCE" | "FUTURE" | "SERIES";
+type BreakMode = "INHERIT" | "CUSTOM" | "NONE";
+type BulkDeleteScope = "DAY" | "WEEK" | "MONTH" | "YEAR" | "FUTURE" | "ALL";
+
+type Preset = {
+  id: number;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  color: string;
+  isActive: boolean;
+  sortOrder: number;
+};
+
+type Worker = {
+  id: number;
+  color: string | null;
+  user: { name: string | null; image: string | null };
+};
+
+type ShiftRule = {
+  id: number;
+  workerId: number;
+  dayOfWeek: number;
+  startsAt: string;
+  endsAt: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  recurrenceKind: "WEEKLY" | "DAILY";
+  recurrenceInterval: number;
+  recurrenceAnchor: string | null;
+  shiftPresetId: number | null;
+  isPlannerOverride: boolean;
+  breakMode: BreakMode;
+  note: string | null;
+  createdAt: string;
+  breaks: {
+    id: number;
+    startsAt: string;
+    endsAt: string;
+    label: string | null;
+  }[];
+  worker: { user: { name: string | null } };
+  shiftPreset: {
+    id: number;
+    name: string;
+    color: string;
+    isActive: boolean;
+  } | null;
+  optimisticStatus?: "saving" | "confirmed";
+};
+
+type AssignmentInput = {
+  workerIds: number[];
+  shiftPresetId: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  recurrenceKind: "WEEKLY" | "DAILY";
+  recurrenceInterval: number;
+  daysOfWeek: number[];
+};
+
+type SelectedOccurrence = { shift: ShiftRule; date: string };
+
+type PresetDraft = Omit<Preset, "id">;
+
+const EMPTY_PRESET: PresetDraft = {
+  name: "",
+  startsAt: "09:00",
+  endsAt: "17:00",
+  color: "#6366F1",
+  isActive: true,
+  sortOrder: 0,
+};
+
+function utcDate(value: string): Date {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+
+function addDays(value: string, amount: number): string {
+  return formatScheduleDate(
+    new Date(utcDate(value).getTime() + amount * DAY_MS),
+  );
+}
+
+function startOfWeek(value: string): string {
+  const weekday = weekdayForScheduleDate(value);
+  return addDays(value, -((weekday + 6) % 7));
+}
+
+function startOfMonth(value: string): string {
+  return `${value.slice(0, 8)}01`;
+}
+
+function endOfMonth(value: string): string {
+  const date = utcDate(startOfMonth(value));
+  return formatScheduleDate(
+    new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)),
+  );
+}
+
+function addMonthsMinusDay(value: string, months: number): string {
+  const date = utcDate(value);
+  const targetMonthStart = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1),
+  );
+  const lastDay = new Date(
+    Date.UTC(
+      targetMonthStart.getUTCFullYear(),
+      targetMonthStart.getUTCMonth() + 1,
+      0,
+    ),
+  ).getUTCDate();
+  const clampedDay = Math.min(date.getUTCDate(), lastDay);
+  const target = new Date(
+    Date.UTC(
+      targetMonthStart.getUTCFullYear(),
+      targetMonthStart.getUTCMonth(),
+      clampedDay,
+    ),
+  );
+  return formatScheduleDate(
+    clampedDay < date.getUTCDate()
+      ? target
+      : new Date(target.getTime() - DAY_MS),
+  );
+}
+
+function addYearsMinusDay(value: string, years: number): string {
+  const date = utcDate(value);
+  const targetMonthStart = new Date(
+    Date.UTC(date.getUTCFullYear() + years, date.getUTCMonth(), 1),
+  );
+  const lastDay = new Date(
+    Date.UTC(
+      targetMonthStart.getUTCFullYear(),
+      targetMonthStart.getUTCMonth() + 1,
+      0,
+    ),
+  ).getUTCDate();
+  const clampedDay = Math.min(date.getUTCDate(), lastDay);
+  const target = new Date(
+    Date.UTC(
+      targetMonthStart.getUTCFullYear(),
+      targetMonthStart.getUTCMonth(),
+      clampedDay,
+    ),
+  );
+  return formatScheduleDate(
+    clampedDay < date.getUTCDate()
+      ? target
+      : new Date(target.getTime() - DAY_MS),
+  );
+}
+
+function dateLabel(value: string, options?: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat("hr-HR", {
+    timeZone: "UTC",
+    ...options,
+  }).format(utcDate(value));
+}
+
+function getErrorMessage(body: unknown, fallback: string): string {
+  if (
+    body &&
+    typeof body === "object" &&
+    "error" in body &&
+    typeof body.error === "string"
+  ) {
+    return body.error;
+  }
+  return fallback;
+}
+
+function sameScheduleDate(left: string | null, right: string | null): boolean {
+  if (left === null || right === null) return left === right;
+  return formatScheduleDate(left) === formatScheduleDate(right);
+}
+
+function isSameShiftRule(left: ShiftRule, right: ShiftRule): boolean {
+  return (
+    left.workerId === right.workerId &&
+    left.shiftPresetId === right.shiftPresetId &&
+    left.dayOfWeek === right.dayOfWeek &&
+    left.startsAt === right.startsAt &&
+    left.endsAt === right.endsAt &&
+    left.recurrenceKind === right.recurrenceKind &&
+    left.recurrenceInterval === right.recurrenceInterval &&
+    sameScheduleDate(left.effectiveFrom, right.effectiveFrom) &&
+    sameScheduleDate(left.effectiveTo, right.effectiveTo) &&
+    sameScheduleDate(left.recurrenceAnchor, right.recurrenceAnchor)
+  );
+}
+
+async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const body = (await response.json()) as unknown;
+  if (!response.ok)
+    throw new Error(getErrorMessage(body, "Zahtjev nije uspio."));
+  return body as T;
+}
+
+export function ShiftPlanner({
+  locationName,
+  today,
+  canManage,
+  initialWorkerId,
+}: {
+  locationName: string;
+  today: string;
+  canManage: boolean;
+  initialWorkerId?: number;
+}) {
+  const optimisticIdRef = useRef(0);
+  const pendingDropKeysRef = useRef(new Set<string>());
+  const [view, setView] = useState<PlannerView>("WEEK");
+  const [focusDate, setFocusDate] = useState(today);
+  const [workers, setWorkers] = useState<Worker[]>([]);
+  const [shifts, setShifts] = useState<ShiftRule[]>([]);
+  const [pendingShifts, setPendingShifts] = useState<ShiftRule[]>([]);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [activePresetId, setActivePresetId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [mutationCount, setMutationCount] = useState(0);
+  const [presetDialogOpen, setPresetDialogOpen] = useState(false);
+  const [rangeDialogOpen, setRangeDialogOpen] = useState(false);
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [editingOccurrence, setEditingOccurrence] =
+    useState<SelectedOccurrence | null>(null);
+  const [deletingOccurrence, setDeletingOccurrence] =
+    useState<SelectedOccurrence | null>(null);
+  const mutating = mutationCount > 0;
+
+  const visibleRange = useMemo(() => {
+    if (view === "WEEK") {
+      const from = startOfWeek(focusDate);
+      return { from, to: addDays(from, 6) };
+    }
+    const monthStart = startOfMonth(focusDate);
+    const from = startOfWeek(monthStart);
+    const monthEnd = endOfMonth(focusDate);
+    const daysToSunday = (7 - weekdayForScheduleDate(monthEnd)) % 7;
+    return { from, to: addDays(monthEnd, daysToSunday) };
+  }, [focusDate, view]);
+
+  const dates = useMemo(() => {
+    const count =
+      Math.round(
+        (utcDate(visibleRange.to).getTime() -
+          utcDate(visibleRange.from).getTime()) /
+          DAY_MS,
+      ) + 1;
+    return Array.from({ length: count }, (_, index) =>
+      addDays(visibleRange.from, index),
+    );
+  }, [visibleRange]);
+
+  const displayedShifts = useMemo(
+    () => [
+      ...shifts,
+      ...pendingShifts.filter(
+        (pending) =>
+          !shifts.some((persisted) => isSameShiftRule(pending, persisted)),
+      ),
+    ],
+    [pendingShifts, shifts],
+  );
+
+  const loadPlanner = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [planner, presetResponse] = await Promise.all([
+        jsonRequest<{ workers: Worker[]; shifts: ShiftRule[] }>(
+          `/api/admin/scheduling/shift-assignments?from=${visibleRange.from}&to=${visibleRange.to}`,
+        ),
+        jsonRequest<{ presets: Preset[] }>(
+          "/api/admin/scheduling/shift-presets",
+        ),
+      ]);
+      setWorkers(planner.workers);
+      setShifts(planner.shifts);
+      setPendingShifts((current) =>
+        current.filter(
+          (pending) =>
+            !planner.shifts.some((persisted) =>
+              isSameShiftRule(pending, persisted),
+            ),
+        ),
+      );
+      setPresets(presetResponse.presets);
+      setActivePresetId((current) => {
+        if (presetResponse.presets.some((preset) => preset.id === current)) {
+          return current;
+        }
+        return (
+          presetResponse.presets.find((preset) => preset.isActive)?.id ?? null
+        );
+      });
+      return true;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Planer nije učitan.",
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [visibleRange.from, visibleRange.to]);
+
+  useEffect(() => {
+    void loadPlanner();
+  }, [loadPlanner]);
+
+  const assign = useCallback(
+    async (
+      input: AssignmentInput,
+      options?: { optimisticRule?: ShiftRule },
+    ) => {
+      if (!canManage) return;
+      const optimisticRule = options?.optimisticRule;
+      if (optimisticRule) {
+        setPendingShifts((current) => [...current, optimisticRule]);
+      }
+      setMutationCount((current) => current + 1);
+      try {
+        const result = await jsonRequest<{
+          createdCount: number;
+          reappliedCount: number;
+        }>("/api/admin/scheduling/shift-assignments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        const reloaded = await loadPlanner();
+        if (optimisticRule) {
+          setPendingShifts((current) =>
+            reloaded
+              ? current.filter((shift) => shift.id !== optimisticRule.id)
+              : current.map((shift) =>
+                  shift.id === optimisticRule.id
+                    ? { ...shift, optimisticStatus: "confirmed" }
+                    : shift,
+                ),
+          );
+        }
+        toast.success(
+          result.createdCount
+            ? `Dodano pravila smjene: ${result.createdCount}.`
+            : result.reappliedCount
+              ? "Odabrana smjena je ponovno primijenjena."
+              : "Nije bilo promjena u rasporedu.",
+        );
+      } catch (error) {
+        if (optimisticRule) {
+          setPendingShifts((current) =>
+            current.filter((shift) => shift.id !== optimisticRule.id),
+          );
+        }
+        toast.error(
+          error instanceof Error ? error.message : "Dodjela nije uspjela.",
+        );
+      } finally {
+        setMutationCount((current) => Math.max(0, current - 1));
+      }
+    },
+    [canManage, loadPlanner],
+  );
+
+  const assignOneDay = useCallback(
+    async (workerId: number, date: string) => {
+      const preset = presets.find(
+        (candidate) => candidate.id === activePresetId && candidate.isActive,
+      );
+      const worker = workers.find((candidate) => candidate.id === workerId);
+      if (!preset) {
+        toast.error("Prvo odaberite predložak smjene.");
+        return;
+      }
+      if (!worker) {
+        toast.error("Odabrani djelatnik više nije dostupan.");
+        return;
+      }
+
+      const dropKey = `${workerId}:${preset.id}:${date}`;
+      const effectiveWorkerShifts = effectiveShiftRulesForDate(
+        displayedShifts.filter((shift) => shift.workerId === workerId),
+        date,
+      );
+      const duplicate = effectiveWorkerShifts.some(
+        (shift) =>
+          shift.shiftPresetId === preset.id &&
+          shift.startsAt === preset.startsAt &&
+          shift.endsAt === preset.endsAt &&
+          isShiftActiveOnDate(shift, date),
+      );
+      if (duplicate || pendingDropKeysRef.current.has(dropKey)) {
+        toast("Ta je smjena već dodijeljena tom djelatniku za ovaj datum.");
+        return;
+      }
+
+      const optimisticId = optimisticIdRef.current - 1;
+      optimisticIdRef.current = optimisticId;
+      const optimisticRule: ShiftRule = {
+        id: optimisticId,
+        workerId,
+        dayOfWeek: weekdayForScheduleDate(date),
+        startsAt: preset.startsAt,
+        endsAt: preset.endsAt,
+        effectiveFrom: date,
+        effectiveTo: date,
+        recurrenceKind: "WEEKLY",
+        recurrenceInterval: 1,
+        recurrenceAnchor: date,
+        shiftPresetId: preset.id,
+        worker: { user: { name: worker.user.name } },
+        shiftPreset: {
+          id: preset.id,
+          name: preset.name,
+          color: preset.color,
+          isActive: preset.isActive,
+        },
+        isPlannerOverride: true,
+        breakMode: "INHERIT",
+        note: null,
+        createdAt: new Date().toISOString(),
+        breaks: [],
+        optimisticStatus: "saving",
+      };
+
+      pendingDropKeysRef.current.add(dropKey);
+      try {
+        await assign(
+          {
+            workerIds: [workerId],
+            shiftPresetId: preset.id,
+            effectiveFrom: date,
+            effectiveTo: date,
+            recurrenceKind: "WEEKLY",
+            recurrenceInterval: 1,
+            daysOfWeek: [weekdayForScheduleDate(date)],
+          },
+          { optimisticRule },
+        );
+      } finally {
+        pendingDropKeysRef.current.delete(dropKey);
+      }
+    },
+    [activePresetId, assign, displayedShifts, presets, workers],
+  );
+
+  const updateRule = async (
+    selection: SelectedOccurrence,
+    input: {
+      scope: ChangeScope;
+      startsAt: string;
+      endsAt: string;
+      note: string;
+      breakMode: BreakMode;
+      breaks: { startsAt: string; endsAt: string; label: string }[];
+    },
+  ) => {
+    if (!canManage) return;
+    setMutationCount((current) => current + 1);
+    try {
+      await jsonRequest(
+        `/api/admin/scheduling/shift-assignments/${selection.shift.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            occurrenceDate: selection.date,
+            ...input,
+            breaks: input.breakMode === "CUSTOM" ? input.breaks : [],
+          }),
+        },
+      );
+      await loadPlanner();
+      setEditingOccurrence(null);
+      toast.success("Smjena je ažurirana.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Promjena nije uspjela.",
+      );
+    } finally {
+      setMutationCount((current) => Math.max(0, current - 1));
+    }
+  };
+
+  const removeRule = async (
+    selection: SelectedOccurrence,
+    scope: ChangeScope,
+  ) => {
+    if (!canManage) return;
+    setMutationCount((current) => current + 1);
+    try {
+      const query = new URLSearchParams({
+        date: selection.date,
+        scope,
+      });
+      await jsonRequest(
+        `/api/admin/scheduling/shift-assignments/${selection.shift.id}?${query.toString()}`,
+        { method: "DELETE" },
+      );
+      await loadPlanner();
+      setDeletingOccurrence(null);
+      toast.success("Dodjela smjene je uklonjena.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Brisanje nije uspjelo.",
+      );
+    } finally {
+      setMutationCount((current) => Math.max(0, current - 1));
+    }
+  };
+
+  const moveFocus = (direction: -1 | 1) => {
+    if (view === "WEEK") setFocusDate(addDays(focusDate, direction * 7));
+    else {
+      const date = utcDate(focusDate);
+      setFocusDate(
+        formatScheduleDate(
+          new Date(
+            Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + direction, 1),
+          ),
+        ),
+      );
+    }
+  };
+
+  return (
+    <DragDropProvider
+      onDragEnd={({ canceled, operation }) => {
+        if (canceled) return;
+        const workerId = Number(operation.source?.data.workerId);
+        const date: unknown = operation.target?.data.date;
+        if (Number.isInteger(workerId) && typeof date === "string") {
+          void assignOneDay(workerId, date);
+        }
+      }}
+    >
+      <div className="space-y-4 pb-12">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+              {locationName}
+            </p>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+              Smjene
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Odaberite smjenu i povucite djelatnika na željeni dan.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1.5">
+            <Button variant="ghost" size="icon" onClick={() => moveFocus(-1)}>
+              <ChevronLeft />
+            </Button>
+            <Button variant="ghost" onClick={() => setFocusDate(today)}>
+              Danas
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => moveFocus(1)}>
+              <ChevronRight />
+            </Button>
+            <span className="hidden min-w-40 px-2 text-center text-sm font-semibold capitalize sm:inline">
+              {dateLabel(focusDate, { month: "long", year: "numeric" })}
+            </span>
+            <div className="ml-1 flex rounded-lg bg-background/80 p-0.5 shadow-sm">
+              <Button
+                size="sm"
+                variant={view === "WEEK" ? "default" : "ghost"}
+                onClick={() => setView("WEEK")}
+              >
+                Tjedan
+              </Button>
+              <Button
+                size="sm"
+                variant={view === "MONTH" ? "default" : "ghost"}
+                onClick={() => setView("MONTH")}
+              >
+                Mjesec
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <section className="rounded-2xl bg-card p-3 shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+              <span className="shrink-0 px-1 text-xs font-medium text-muted-foreground">
+                Smjena
+              </span>
+              {presets
+                .filter((preset) => preset.isActive)
+                .map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setActivePresetId(preset.id)}
+                    className={cn(
+                      "flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition",
+                      activePresetId === preset.id
+                        ? "bg-foreground text-background shadow-sm"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ background: preset.color }}
+                    />
+                    {preset.name}
+                    <span className="text-xs opacity-70">
+                      {preset.startsAt}–{preset.endsAt}
+                    </span>
+                  </button>
+                ))}
+              {!loading && !presets.some((preset) => preset.isActive) && (
+                <span className="px-2 text-sm text-muted-foreground">
+                  Prvo dodajte predložak smjene.
+                </span>
+              )}
+            </div>
+            {canManage && (
+              <div className="flex shrink-0 gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setPresetDialogOpen(true)}
+                >
+                  <Settings2 className="size-4" /> Predlošci
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setRangeDialogOpen(true)}
+                >
+                  <CalendarRange className="size-4" /> Razdoblje
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setBulkDeleteDialogOpen(true)}
+                >
+                  <Trash2 className="size-4" /> Očisti
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+          <div className="flex flex-col gap-3 bg-muted/30 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <UsersRound className="size-4" />
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-2">
+                {workers.map((worker) => (
+                  <WorkerChip
+                    key={worker.id}
+                    worker={worker}
+                    canManage={canManage}
+                    highlighted={worker.id === initialWorkerId}
+                  />
+                ))}
+                {!loading && workers.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Nema aktivnih djelatnika na ovoj lokaciji.
+                  </p>
+                )}
+              </div>
+            </div>
+            {mutating && (
+              <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                <LoaderCircle className="size-3.5 animate-spin" /> Spremanje…
+              </span>
+            )}
+          </div>
+          <div className="p-2 sm:p-3">
+            <PlannerGrid
+              dates={dates}
+              focusDate={focusDate}
+              view={view}
+              today={today}
+              loading={loading}
+              shifts={displayedShifts}
+              canManage={canManage}
+              onEdit={(shift, date) => setEditingOccurrence({ shift, date })}
+              onRemove={(shift, date) => setDeletingOccurrence({ shift, date })}
+            />
+          </div>
+        </section>
+
+        {canManage && (
+          <>
+            <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
+              <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto overflow-x-hidden">
+                <DialogHeader>
+                  <DialogTitle>Predlošci smjena</DialogTitle>
+                  <DialogDescription>
+                    Naziv, boja i standardno vrijeme koje koristite pri dodjeli.
+                  </DialogDescription>
+                </DialogHeader>
+                <PresetPanel
+                  presets={presets}
+                  activePresetId={activePresetId}
+                  onSelect={setActivePresetId}
+                  canManage={canManage}
+                  onChanged={loadPlanner}
+                  compact
+                />
+              </DialogContent>
+            </Dialog>
+            <Dialog open={rangeDialogOpen} onOpenChange={setRangeDialogOpen}>
+              <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>Dodjela za razdoblje</DialogTitle>
+                  <DialogDescription>
+                    Postavite ponavljajući raspored za jednog ili više
+                    djelatnika.
+                  </DialogDescription>
+                </DialogHeader>
+                <RangeAssignmentForm
+                  workers={workers}
+                  presets={presets.filter((preset) => preset.isActive)}
+                  initialDate={focusDate}
+                  activePresetId={activePresetId}
+                  mutating={mutating}
+                  onAssign={assign}
+                  compact
+                />
+              </DialogContent>
+            </Dialog>
+            <BulkShiftDeleteDialog
+              open={bulkDeleteDialogOpen}
+              onOpenChange={setBulkDeleteDialogOpen}
+              workers={workers}
+              presets={presets}
+              initialDate={focusDate}
+              onCompleted={loadPlanner}
+            />
+            <ShiftEditDialog
+              selection={editingOccurrence}
+              saving={mutating}
+              onOpenChange={(open) => !open && setEditingOccurrence(null)}
+              onSave={updateRule}
+            />
+            <ShiftDeleteDialog
+              selection={deletingOccurrence}
+              deleting={mutating}
+              onOpenChange={(open) => !open && setDeletingOccurrence(null)}
+              onDelete={removeRule}
+            />
+          </>
+        )}
+      </div>
+    </DragDropProvider>
+  );
+}
+
+function WorkerChip({
+  worker,
+  canManage,
+  highlighted,
+}: {
+  worker: Worker;
+  canManage: boolean;
+  highlighted: boolean;
+}) {
+  const { ref, isDragging } = useDraggable({
+    id: `worker-${worker.id}`,
+    type: "worker",
+    data: { workerId: worker.id },
+    disabled: !canManage,
+  });
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cn(
+        "group shrink-0 touch-none select-none rounded-full",
+        canManage && "cursor-grab active:cursor-grabbing",
+        isDragging && "cursor-grabbing",
+      )}
+    >
+      <span
+        className={cn(
+          "flex items-center gap-1.5 rounded-full bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-[transform,box-shadow,opacity] duration-150 ease-out group-hover:shadow",
+          isDragging && "scale-105 opacity-90 shadow-lg ring-1 ring-primary/25",
+          highlighted && "bg-primary/10 text-primary ring-1 ring-primary/25",
+        )}
+      >
+        {canManage && <GripVertical className="size-4 text-muted-foreground" />}
+        <span
+          className="size-2.5 rounded-full"
+          style={{ background: worker.color ?? "#94A3B8" }}
+        />
+        {worker.user.name ?? `Djelatnik ${worker.id}`}
+      </span>
+    </button>
+  );
+}
+
+function PlannerDateCell({
+  date,
+  canManage,
+  className,
+  children,
+}: {
+  date: string;
+  canManage: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  const { ref, isDropTarget } = useDroppable({
+    id: `date-${date}`,
+    accept: "worker",
+    data: { date },
+    disabled: !canManage,
+  });
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        className,
+        isDropTarget &&
+          "relative z-[1] bg-primary/10 ring-2 ring-inset ring-primary/50",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function PlannerGrid({
+  dates,
+  focusDate,
+  view,
+  today,
+  loading,
+  shifts,
+  canManage,
+  onEdit,
+  onRemove,
+}: {
+  dates: string[];
+  focusDate: string;
+  view: PlannerView;
+  today: string;
+  loading: boolean;
+  shifts: ShiftRule[];
+  canManage: boolean;
+  onEdit: (rule: ShiftRule, date: string) => void;
+  onRemove: (rule: ShiftRule, date: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl bg-muted/40 p-px">
+      <div className="grid min-w-[820px] grid-cols-7 bg-background">
+        {WEEKDAYS.map((day) => (
+          <div
+            key={day.id}
+            className="px-3 py-2 text-center text-xs font-semibold"
+          >
+            {day.short}
+          </div>
+        ))}
+      </div>
+      <div className="grid min-w-[820px] grid-cols-7 gap-px bg-muted/60">
+        {dates.map((date) => {
+          const shiftsByWorker = new Map<number, ShiftRule[]>();
+          shifts
+            .filter((shift) => isShiftActiveOnDate(shift, date))
+            .forEach((shift) => {
+              const current = shiftsByWorker.get(shift.workerId) ?? [];
+              current.push(shift);
+              shiftsByWorker.set(shift.workerId, current);
+            });
+          const dayShifts = Array.from(shiftsByWorker.values())
+            .flatMap((workerShifts) =>
+              effectiveShiftRulesForDate(workerShifts, date),
+            )
+            .sort(
+              (left, right) =>
+                left.startsAt.localeCompare(right.startsAt) ||
+                (left.worker.user.name ?? "").localeCompare(
+                  right.worker.user.name ?? "",
+                ),
+            );
+          const outsideMonth =
+            view === "MONTH" && date.slice(0, 7) !== focusDate.slice(0, 7);
+          return (
+            <PlannerDateCell
+              key={date}
+              date={date}
+              canManage={canManage}
+              className={cn(
+                "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
+                outsideMonth && "bg-muted/30 text-muted-foreground",
+                date === today && "bg-primary/[0.045]",
+                view === "WEEK" && "min-h-80",
+              )}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                    date === today && "bg-primary text-primary-foreground",
+                  )}
+                >
+                  {Number(date.slice(-2))}
+                </span>
+                {view === "WEEK" && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {dateLabel(date, { month: "short" })}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                {dayShifts.map((shift) => (
+                  <div
+                    key={shift.id}
+                    className={cn(
+                      "group rounded-lg bg-muted/65 p-2 text-xs transition hover:bg-muted",
+                      shift.optimisticStatus &&
+                        "ring-1 ring-primary/30 ring-offset-1",
+                    )}
+                    style={{
+                      boxShadow: `inset 3px 0 0 ${shift.shiftPreset?.color ?? "#94A3B8"}`,
+                    }}
+                    title={
+                      shift.recurrenceKind === "DAILY"
+                        ? `Svaka ${shift.recurrenceInterval} dana`
+                        : `Svaka ${shift.recurrenceInterval} tjedna`
+                    }
+                  >
+                    <div className="flex items-start justify-between gap-1">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">
+                          {shift.worker.user.name ??
+                            `Djelatnik ${shift.workerId}`}
+                        </p>
+                        <p className="truncate text-muted-foreground">
+                          {shift.shiftPreset?.name ?? "Prilagođena"} ·{" "}
+                          {shift.startsAt}–{shift.endsAt}
+                        </p>
+                      </div>
+                      {canManage && !shift.optimisticStatus && (
+                        <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100">
+                          <button
+                            type="button"
+                            className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                            aria-label="Uredi smjenu"
+                            onClick={() => onEdit(shift, date)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
+                            aria-label="Ukloni smjenu"
+                            onClick={() => onRemove(shift, date)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {shift.optimisticStatus && (
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+                        {shift.optimisticStatus === "saving" ? (
+                          <LoaderCircle className="size-3 animate-spin" />
+                        ) : (
+                          <Save className="size-3" />
+                        )}
+                        {shift.optimisticStatus === "saving"
+                          ? "Spremanje…"
+                          : "Spremljeno"}
+                      </span>
+                    )}
+                    {!shift.optimisticStatus &&
+                      shift.breakMode !== "INHERIT" && (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                          <Coffee className="size-3" />
+                          {shift.breakMode === "NONE"
+                            ? "bez pauze"
+                            : `${shift.breaks.length} pauza`}
+                        </span>
+                      )}
+                    {(shift.recurrenceInterval > 1 ||
+                      shift.recurrenceKind === "DAILY" ||
+                      shift.effectiveFrom !== shift.effectiveTo) && (
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                        <Repeat2 className="size-3" /> obrazac
+                      </span>
+                    )}
+                  </div>
+                ))}
+                {!loading && dayShifts.length === 0 && (
+                  <div className="rounded-lg border border-dashed px-2 py-4 text-center text-[11px] text-muted-foreground">
+                    {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
+                  </div>
+                )}
+              </div>
+            </PlannerDateCell>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function isRecurringShift(shift: ShiftRule): boolean {
+  return (
+    !shift.effectiveFrom ||
+    !shift.effectiveTo ||
+    formatScheduleDate(shift.effectiveFrom) !==
+      formatScheduleDate(shift.effectiveTo) ||
+    shift.recurrenceKind === "DAILY" ||
+    shift.recurrenceInterval > 1
+  );
+}
+
+function suggestedBreak(startsAt: string, endsAt: string) {
+  const toMinutes = (value: string) => {
+    const [hours = 0, minutes = 0] = value.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  const toClock = (value: number) =>
+    `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  const start = toMinutes(startsAt);
+  const end = toMinutes(endsAt);
+  const breakStart = Math.max(start, Math.floor((start + end - 30) / 10) * 10);
+  return {
+    startsAt: toClock(breakStart),
+    endsAt: toClock(Math.min(end, breakStart + 30)),
+    label: "Pauza",
+  };
+}
+
+function ShiftEditDialog({
+  selection,
+  saving,
+  onOpenChange,
+  onSave,
+}: {
+  selection: SelectedOccurrence | null;
+  saving: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (
+    selection: SelectedOccurrence,
+    input: {
+      scope: ChangeScope;
+      startsAt: string;
+      endsAt: string;
+      note: string;
+      breakMode: BreakMode;
+      breaks: { startsAt: string; endsAt: string; label: string }[];
+    },
+  ) => Promise<void>;
+}) {
+  const [startsAt, setStartsAt] = useState("09:00");
+  const [endsAt, setEndsAt] = useState("17:00");
+  const [note, setNote] = useState("");
+  const [breakMode, setBreakMode] = useState<BreakMode>("INHERIT");
+  const [breaks, setBreaks] = useState<
+    { startsAt: string; endsAt: string; label: string }[]
+  >([]);
+  const [scope, setScope] = useState<ChangeScope>("OCCURRENCE");
+
+  useEffect(() => {
+    if (!selection) return;
+    setStartsAt(selection.shift.startsAt);
+    setEndsAt(selection.shift.endsAt);
+    setNote(selection.shift.note ?? "");
+    setBreakMode(selection.shift.breakMode);
+    setBreaks(
+      selection.shift.breaks.map((entry) => ({
+        startsAt: entry.startsAt,
+        endsAt: entry.endsAt,
+        label: entry.label ?? "Pauza",
+      })),
+    );
+    setScope(isRecurringShift(selection.shift) ? "OCCURRENCE" : "SERIES");
+  }, [selection]);
+
+  const invalid =
+    startsAt >= endsAt ||
+    (breakMode === "CUSTOM" &&
+      (breaks.length === 0 ||
+        breaks.some(
+          (entry) =>
+            entry.startsAt >= entry.endsAt ||
+            entry.startsAt < startsAt ||
+            entry.endsAt > endsAt,
+        )));
+
+  return (
+    <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Uredi smjenu</DialogTitle>
+          <DialogDescription>
+            {selection
+              ? `${selection.shift.worker.user.name ?? `Djelatnik ${selection.shift.workerId}`} · ${dateLabel(selection.date, { weekday: "long", day: "numeric", month: "long" })}`
+              : "Prilagodite vrijeme smjene."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 py-1">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="shift-edit-start" className="mb-1.5 block">
+                Početak
+              </Label>
+              <Input
+                id="shift-edit-start"
+                type="time"
+                value={startsAt}
+                onChange={(event) => setStartsAt(event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="shift-edit-end" className="mb-1.5 block">
+                Kraj
+              </Label>
+              <Input
+                id="shift-edit-end"
+                type="time"
+                value={endsAt}
+                onChange={(event) => setEndsAt(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label className="mb-1.5 block">Pauza</Label>
+            <Select
+              value={breakMode}
+              onValueChange={(value: BreakMode) => {
+                setBreakMode(value);
+                if (value === "CUSTOM" && breaks.length === 0) {
+                  setBreaks([suggestedBreak(startsAt, endsAt)]);
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="INHERIT">Uobičajena pauza</SelectItem>
+                <SelectItem value="CUSTOM">Prilagođena pauza</SelectItem>
+                <SelectItem value="NONE">Bez pauze</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {breakMode === "CUSTOM" && (
+            <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+              {breaks.map((entry, index) => (
+                <div
+                  key={index}
+                  className="grid grid-cols-[1fr_1fr_auto] items-end gap-2"
+                >
+                  <div>
+                    <Label className="mb-1 block text-xs text-muted-foreground">
+                      Od
+                    </Label>
+                    <Input
+                      type="time"
+                      value={entry.startsAt}
+                      onChange={(event) =>
+                        setBreaks((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, startsAt: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label className="mb-1 block text-xs text-muted-foreground">
+                      Do
+                    </Label>
+                    <Input
+                      type="time"
+                      value={entry.endsAt}
+                      onChange={(event) =>
+                        setBreaks((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, endsAt: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Ukloni pauzu"
+                    onClick={() =>
+                      setBreaks((current) =>
+                        current.filter((_, itemIndex) => itemIndex !== index),
+                      )
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              ))}
+              {breaks.length < 4 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setBreaks((current) => [
+                      ...current,
+                      suggestedBreak(startsAt, endsAt),
+                    ])
+                  }
+                >
+                  <Plus /> Dodaj pauzu
+                </Button>
+              )}
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="shift-edit-note" className="mb-1.5 block">
+              Napomena{" "}
+              <span className="font-normal text-muted-foreground">
+                (neobavezno)
+              </span>
+            </Label>
+            <Input
+              id="shift-edit-note"
+              value={note}
+              maxLength={160}
+              placeholder="Npr. kasniji dolazak"
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+
+          {selection && isRecurringShift(selection.shift) && (
+            <div>
+              <Label className="mb-1.5 block">Primijeni promjenu</Label>
+              <Select
+                value={scope}
+                onValueChange={(value: ChangeScope) => setScope(value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="OCCURRENCE">Samo ovaj dan</SelectItem>
+                  <SelectItem value="FUTURE">Ovaj i budući termini</SelectItem>
+                  <SelectItem value="SERIES">Cijeli obrazac</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+          >
+            Odustani
+          </Button>
+          <Button
+            type="button"
+            disabled={!selection || saving || invalid}
+            onClick={() =>
+              selection &&
+              void onSave(selection, {
+                scope,
+                startsAt,
+                endsAt,
+                note,
+                breakMode,
+                breaks,
+              })
+            }
+          >
+            {saving ? <LoaderCircle className="animate-spin" /> : <Save />}
+            Spremi
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ShiftDeleteDialog({
+  selection,
+  deleting,
+  onOpenChange,
+  onDelete,
+}: {
+  selection: SelectedOccurrence | null;
+  deleting: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDelete: (
+    selection: SelectedOccurrence,
+    scope: ChangeScope,
+  ) => Promise<void>;
+}) {
+  const [scope, setScope] = useState<ChangeScope>("OCCURRENCE");
+  useEffect(() => {
+    setScope(
+      selection && isRecurringShift(selection.shift) ? "OCCURRENCE" : "SERIES",
+    );
+  }, [selection]);
+
+  return (
+    <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <Trash2 className="size-4" />
+          </div>
+          <DialogTitle>Ukloniti smjenu?</DialogTitle>
+          <DialogDescription>
+            {selection
+              ? `${selection.shift.worker.user.name ?? `Djelatnik ${selection.shift.workerId}`} · ${selection.shift.startsAt}–${selection.shift.endsAt} · ${dateLabel(selection.date, { day: "numeric", month: "long" })}`
+              : "Odaberite način uklanjanja."}
+          </DialogDescription>
+        </DialogHeader>
+        {selection && isRecurringShift(selection.shift) && (
+          <div className="py-2">
+            <Label className="mb-1.5 block">Što želite ukloniti?</Label>
+            <Select
+              value={scope}
+              onValueChange={(value: ChangeScope) => setScope(value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="OCCURRENCE">Samo ovaj dan</SelectItem>
+                <SelectItem value="FUTURE">Ovaj i budući termini</SelectItem>
+                <SelectItem value="SERIES">Cijeli obrazac</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+          >
+            Odustani
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={!selection || deleting}
+            onClick={() => selection && void onDelete(selection, scope)}
+          >
+            {deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+            Ukloni
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type BulkDeletePreview = {
+  preview: boolean;
+  matchingRules: number;
+  affectedWorkers: number;
+  range: { from: string | null; to: string | null };
+};
+
+const BULK_DELETE_SCOPES: {
+  value: BulkDeleteScope;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "DAY",
+    label: "Jedan dan",
+    description: "Ukloni samo smjene na odabrani datum.",
+  },
+  {
+    value: "WEEK",
+    label: "Tjedan",
+    description: "Od ponedjeljka do nedjelje odabranog tjedna.",
+  },
+  {
+    value: "MONTH",
+    label: "Mjesec",
+    description: "Sve smjene u odabranom kalendarskom mjesecu.",
+  },
+  {
+    value: "YEAR",
+    label: "Godina",
+    description: "Sve smjene u odabranoj kalendarskoj godini.",
+  },
+  {
+    value: "FUTURE",
+    label: "Od datuma nadalje",
+    description: "Ukloni od odabranog datuma bez krajnjeg roka.",
+  },
+  {
+    value: "ALL",
+    label: "Sve smjene",
+    description: "Potpuni novi početak, bez obzira na datum.",
+  },
+];
+
+function BulkShiftDeleteDialog({
+  open,
+  onOpenChange,
+  workers,
+  presets,
+  initialDate,
+  onCompleted,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  workers: Worker[];
+  presets: Preset[];
+  initialDate: string;
+  onCompleted: () => Promise<unknown>;
+}) {
+  const previewVersionRef = useRef(0);
+  const [scope, setScope] = useState<BulkDeleteScope>("FUTURE");
+  const [referenceDate, setReferenceDate] = useState(initialDate);
+  const [workerMode, setWorkerMode] = useState<"ALL" | "SELECTED">("ALL");
+  const [selectedWorkerIds, setSelectedWorkerIds] = useState<number[]>([]);
+  const [keepPresetIds, setKeepPresetIds] = useState<number[]>([]);
+  const [preview, setPreview] = useState<BulkDeletePreview | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    previewVersionRef.current += 1;
+    setPreview(null);
+    if (!open) return;
+    setScope("FUTURE");
+    setReferenceDate(initialDate);
+    setWorkerMode("ALL");
+    setSelectedWorkerIds([]);
+    setKeepPresetIds([]);
+  }, [initialDate, open]);
+
+  const invalidatePreview = () => {
+    previewVersionRef.current += 1;
+    setPreview(null);
+  };
+  const payload = (dryRun: boolean) => ({
+    scope,
+    referenceDate: referenceDate || initialDate,
+    workerIds: workerMode === "SELECTED" ? selectedWorkerIds : [],
+    keepPresetIds,
+    dryRun,
+  });
+  const selectionMissing =
+    workerMode === "SELECTED" && selectedWorkerIds.length === 0;
+  const dateMissing = scope !== "ALL" && !referenceDate;
+  const invalidSelection = selectionMissing || dateMissing;
+
+  const runPreview = async () => {
+    if (invalidSelection) return;
+    const previewVersion = previewVersionRef.current;
+    setPreviewing(true);
+    try {
+      const response = await jsonRequest<BulkDeletePreview>(
+        "/api/admin/scheduling/shift-assignments/bulk-delete",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload(true)),
+        },
+      );
+      if (previewVersion === previewVersionRef.current) setPreview(response);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Provjera brisanja nije uspjela.",
+      );
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!preview?.matchingRules || invalidSelection) return;
+    setDeleting(true);
+    try {
+      const result = await jsonRequest<BulkDeletePreview>(
+        "/api/admin/scheduling/shift-assignments/bulk-delete",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload(false)),
+        },
+      );
+      await onCompleted();
+      onOpenChange(false);
+      toast.success(
+        `Očišćeno je ${result.matchingRules} ${result.matchingRules === 1 ? "pravilo smjene" : "pravila smjena"}.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Skupno brisanje nije uspjelo.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const toggleWorker = (workerId: number) => {
+    invalidatePreview();
+    setSelectedWorkerIds((current) =>
+      current.includes(workerId)
+        ? current.filter((id) => id !== workerId)
+        : [...current, workerId],
+    );
+  };
+  const toggleKeptPreset = (presetId: number) => {
+    invalidatePreview();
+    setKeepPresetIds((current) =>
+      current.includes(presetId)
+        ? current.filter((id) => id !== presetId)
+        : [...current, presetId],
+    );
+  };
+
+  const rangeDescription = preview
+    ? !preview.range.from
+      ? "Svi datumi"
+      : preview.range.to
+        ? `${dateLabel(preview.range.from, { day: "numeric", month: "short", year: "numeric" })} – ${dateLabel(preview.range.to, { day: "numeric", month: "short", year: "numeric" })}`
+        : `Od ${dateLabel(preview.range.from, { day: "numeric", month: "short", year: "numeric" })} nadalje`
+    : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto overflow-x-hidden">
+        <DialogHeader>
+          <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <Trash2 className="size-4" />
+          </div>
+          <DialogTitle>Skupno čišćenje smjena</DialogTitle>
+          <DialogDescription>
+            Odaberite što želite ukloniti. Prije brisanja vidjet ćete točan
+            sažetak zahvaćenih pravila.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 py-1">
+          <div>
+            <Label className="mb-1.5 block">Razdoblje</Label>
+            <Select
+              value={scope}
+              onValueChange={(value: BulkDeleteScope) => {
+                setScope(value);
+                invalidatePreview();
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BULK_DELETE_SCOPES.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {
+                BULK_DELETE_SCOPES.find((option) => option.value === scope)
+                  ?.description
+              }
+            </p>
+          </div>
+
+          {scope !== "ALL" && (
+            <div>
+              <Label htmlFor="bulk-delete-date" className="mb-1.5 block">
+                Referentni datum
+              </Label>
+              <Input
+                id="bulk-delete-date"
+                type="date"
+                value={referenceDate}
+                onChange={(event) => {
+                  setReferenceDate(event.target.value);
+                  invalidatePreview();
+                }}
+              />
+              {dateMissing && (
+                <p className="mt-1.5 text-xs text-destructive">
+                  Odaberite datum.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div>
+            <Label className="mb-1.5 block">Djelatnici</Label>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/40 p-1">
+              {(["ALL", "SELECTED"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition",
+                    workerMode === mode
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => {
+                    setWorkerMode(mode);
+                    invalidatePreview();
+                  }}
+                >
+                  {mode === "ALL" ? "Svi djelatnici" : "Samo odabrani"}
+                </button>
+              ))}
+            </div>
+            {workerMode === "SELECTED" && (
+              <div className="mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto rounded-xl bg-muted/20 p-2">
+                {workers.map((worker) => {
+                  const selected = selectedWorkerIds.includes(worker.id);
+                  return (
+                    <button
+                      key={worker.id}
+                      type="button"
+                      aria-pressed={selected}
+                      className={cn(
+                        "rounded-full px-3 py-1.5 text-sm transition",
+                        selected
+                          ? "bg-foreground text-background"
+                          : "bg-background text-muted-foreground shadow-sm hover:text-foreground",
+                      )}
+                      onClick={() => toggleWorker(worker.id)}
+                    >
+                      {worker.user.name ?? `Djelatnik ${worker.id}`}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {selectionMissing && (
+              <p className="mt-1.5 text-xs text-destructive">
+                Odaberite barem jednog djelatnika.
+              </p>
+            )}
+          </div>
+
+          {presets.length > 0 && (
+            <div>
+              <Label className="mb-1 block">Iznimke koje ostaju</Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Ne briši dodjele povezane s odabranim predlošcima.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {presets.map((preset) => {
+                  const kept = keepPresetIds.includes(preset.id);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={kept}
+                      className={cn(
+                        "flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition",
+                        kept
+                          ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                          : "bg-muted/60 text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => toggleKeptPreset(preset.id)}
+                    >
+                      <span
+                        className="size-2.5 rounded-full"
+                        style={{ background: preset.color }}
+                      />
+                      {preset.name}
+                      {!preset.isActive && (
+                        <span className="text-[10px] uppercase">arhiviran</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {preview && (
+            <div
+              className={cn(
+                "rounded-xl p-4",
+                preview.matchingRules ? "bg-destructive/10" : "bg-muted/50",
+              )}
+            >
+              <p className="font-medium">
+                {preview.matchingRules
+                  ? `${preview.matchingRules} ${preview.matchingRules === 1 ? "pravilo smjene" : "pravila smjena"} za ${preview.affectedWorkers} djelatnika`
+                  : "Nema smjena koje odgovaraju odabiru."}
+              </p>
+              {rangeDescription && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {rangeDescription}.
+                  {preview.range.from
+                    ? " Smjene izvan tog razdoblja ostaju sačuvane."
+                    : " Ovo uklanja raspored za sve datume."}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+          >
+            Odustani
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={previewing || deleting || invalidSelection}
+            onClick={() => void runPreview()}
+          >
+            {previewing && <LoaderCircle className="animate-spin" />}
+            Provjeri
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={!preview?.matchingRules || previewing || deleting}
+            onClick={() => void remove()}
+          >
+            {deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+            Trajno ukloni
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PresetPanel({
+  presets,
+  activePresetId,
+  onSelect,
+  canManage,
+  onChanged,
+  compact = false,
+}: {
+  presets: Preset[];
+  activePresetId: number | null;
+  onSelect: (id: number | null) => void;
+  canManage: boolean;
+  onChanged: () => Promise<unknown>;
+  compact?: boolean;
+}) {
+  const [creating, setCreating] = useState(false);
+  const [editingPresetId, setEditingPresetId] = useState<number | null>(
+    activePresetId,
+  );
+  const [draft, setDraft] = useState<PresetDraft>(EMPTY_PRESET);
+  const [saving, setSaving] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const selected =
+    presets.find((preset) => preset.id === editingPresetId) ?? null;
+
+  useEffect(() => {
+    if (activePresetId && !creating) setEditingPresetId(activePresetId);
+  }, [activePresetId, creating]);
+
+  useEffect(() => {
+    if (selected && !creating) {
+      setDraft({
+        name: selected.name,
+        startsAt: selected.startsAt,
+        endsAt: selected.endsAt,
+        color: selected.color,
+        isActive: selected.isActive,
+        sortOrder: selected.sortOrder,
+      });
+    }
+    setConfirmArchive(false);
+  }, [creating, selected]);
+
+  const startCreating = () => {
+    setCreating(true);
+    setEditingPresetId(null);
+    setDraft(EMPTY_PRESET);
+    setConfirmArchive(false);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const response = await jsonRequest<{ preset: Preset }>(
+        creating || !selected
+          ? "/api/admin/scheduling/shift-presets"
+          : `/api/admin/scheduling/shift-presets/${selected.id}`,
+        {
+          method: creating || !selected ? "POST" : "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(draft),
+        },
+      );
+      await onChanged();
+      setCreating(false);
+      setEditingPresetId(response.preset.id);
+      if (response.preset.isActive) onSelect(response.preset.id);
+      toast.success("Predložak smjene je spremljen.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Spremanje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const archive = async () => {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await jsonRequest(`/api/admin/scheduling/shift-presets/${selected.id}`, {
+        method: "DELETE",
+      });
+      if (activePresetId === selected.id) onSelect(null);
+      setEditingPresetId(null);
+      setConfirmArchive(false);
+      await onChanged();
+      toast.success(
+        "Predložak je arhiviran. Postojeći rasporedi ostaju sačuvani.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Arhiviranje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const createDefaults = async () => {
+    setSaving(true);
+    const defaults = [
+      {
+        ...EMPTY_PRESET,
+        name: "Jutarnja",
+        startsAt: "07:00",
+        endsAt: "15:00",
+        color: "#0EA5E9",
+      },
+      {
+        ...EMPTY_PRESET,
+        name: "Srednja",
+        startsAt: "12:00",
+        endsAt: "18:00",
+        color: "#8B5CF6",
+        sortOrder: 1,
+      },
+      {
+        ...EMPTY_PRESET,
+        name: "Večernja",
+        startsAt: "15:00",
+        endsAt: "23:00",
+        color: "#F97316",
+        sortOrder: 2,
+      },
+    ];
+    try {
+      for (const preset of defaults) {
+        await jsonRequest("/api/admin/scheduling/shift-presets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(preset),
+        });
+      }
+      await onChanged();
+      toast.success("Dodani su jutarnji, srednji i večernji predložak.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Predlošci nisu dodani.",
+      );
+      await onChanged();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className={cn(compact && "border-0 shadow-none")}>
+      {!compact && (
+        <CardHeader>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="size-5 text-primary" /> Predlošci smjena
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Odabrani predložak koristi se pri povlačenju djelatnika.
+                Promjena vremena vrijedi za nove dodjele; postojeći rasporedi
+                zadržavaju svoje sate.
+              </CardDescription>
+            </div>
+            {canManage && (
+              <div className="flex flex-wrap gap-2">
+                {presets.length === 0 && (
+                  <Button
+                    variant="outline"
+                    onClick={createDefaults}
+                    disabled={saving}
+                  >
+                    <Sparkles /> Dodaj 3 uobičajene smjene
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={startCreating}
+                  disabled={saving}
+                >
+                  <Plus /> Novi predložak
+                </Button>
+              </div>
+            )}
+          </div>
+        </CardHeader>
+      )}
+      <CardContent className={cn("min-w-0 space-y-4", compact && "p-0")}>
+        {compact && canManage && (
+          <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Odaberite predložak za uređivanje ili dodajte novi.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {presets.length === 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={createDefaults}
+                  disabled={saving}
+                >
+                  <Sparkles /> Dodaj 3 uobičajene
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="default"
+                onClick={startCreating}
+                disabled={saving}
+              >
+                <Plus /> Novi predložak
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {presets
+            .filter((preset) => preset.isActive)
+            .map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setCreating(false);
+                  setEditingPresetId(preset.id);
+                  onSelect(preset.id);
+                }}
+                className={cn(
+                  "flex min-w-0 items-center gap-2 rounded-full bg-muted/60 px-3 py-2 text-left text-sm transition hover:bg-muted",
+                  editingPresetId === preset.id &&
+                    "bg-primary/10 text-primary ring-1 ring-primary/30",
+                )}
+              >
+                <span
+                  className="size-3 rounded-full"
+                  style={{ background: preset.color }}
+                />
+                <span className="min-w-0 truncate">
+                  <strong className="font-medium">{preset.name}</strong>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {preset.startsAt}–{preset.endsAt}
+                  </span>
+                </span>
+              </button>
+            ))}
+        </div>
+        {presets.some((preset) => !preset.isActive) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Uklonjeni (odaberite za vraćanje):</span>
+            {presets
+              .filter((preset) => !preset.isActive)
+              .map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={cn(
+                    "rounded-full bg-muted/50 px-2.5 py-1 hover:text-foreground",
+                    editingPresetId === preset.id &&
+                      "bg-primary/10 text-primary ring-1 ring-primary/30",
+                  )}
+                  onClick={() => {
+                    setCreating(false);
+                    setEditingPresetId(preset.id);
+                  }}
+                >
+                  {preset.name}
+                </button>
+              ))}
+          </div>
+        )}
+        {canManage && (creating || selected) && (
+          <div className="min-w-0 space-y-4 rounded-xl bg-muted/35 p-4">
+            <div>
+              <p className="text-sm font-semibold">
+                {creating ? "Novi predložak" : `Uredi: ${selected?.name ?? ""}`}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Promjene vremena primjenjuju se na nove dodjele.
+              </p>
+            </div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <div className="min-w-0 sm:col-span-2">
+                <Label className="mb-1.5 block text-xs">Naziv</Label>
+                <Input
+                  value={draft.name}
+                  placeholder="npr. Jutarnja"
+                  onChange={(event) =>
+                    setDraft({ ...draft, name: event.target.value })
+                  }
+                />
+              </div>
+              <div className="min-w-0">
+                <Label className="mb-1.5 block text-xs">Početak</Label>
+                <Input
+                  type="time"
+                  value={draft.startsAt}
+                  onChange={(event) =>
+                    setDraft({ ...draft, startsAt: event.target.value })
+                  }
+                />
+              </div>
+              <div className="min-w-0">
+                <Label className="mb-1.5 block text-xs">Kraj</Label>
+                <Input
+                  type="time"
+                  value={draft.endsAt}
+                  onChange={(event) =>
+                    setDraft({ ...draft, endsAt: event.target.value })
+                  }
+                />
+              </div>
+              <div className="min-w-0">
+                <Label className="mb-1.5 block text-xs">Boja</Label>
+                <Input
+                  type="color"
+                  value={draft.color}
+                  className="p-1"
+                  onChange={(event) =>
+                    setDraft({ ...draft, color: event.target.value })
+                  }
+                />
+              </div>
+              <div className="min-w-0">
+                <Label className="mb-1.5 block text-xs">Status</Label>
+                <label className="flex h-10 items-center gap-2 rounded-md bg-background px-3 text-xs shadow-sm">
+                  <Switch
+                    checked={draft.isActive}
+                    onCheckedChange={(isActive) =>
+                      setDraft({ ...draft, isActive })
+                    }
+                  />
+                  {draft.isActive ? "Aktivan" : "Uklonjen"}
+                </label>
+              </div>
+            </div>
+
+            {confirmArchive && selected && (
+              <div className="rounded-lg bg-destructive/10 p-3">
+                <p className="text-sm font-medium">
+                  Ukloniti predložak „{selected.name}”?
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Nestat će s popisa za nove dodjele, ali postojeće smjene
+                  ostaju sačuvane. Predložak kasnije možete vratiti.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmArchive(false)}
+                    disabled={saving}
+                  >
+                    Odustani
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => void archive()}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Archive />
+                    )}
+                    Ukloni predložak
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                {selected?.isActive && !creating && !confirmArchive && (
+                  <Button
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setConfirmArchive(true)}
+                    disabled={saving}
+                  >
+                    <Archive /> Ukloni predložak
+                  </Button>
+                )}
+              </div>
+              <Button
+                onClick={() => void save()}
+                disabled={
+                  saving || !draft.name.trim() || draft.startsAt >= draft.endsAt
+                }
+              >
+                {saving ? <LoaderCircle className="animate-spin" /> : <Save />}
+                {selected && !selected.isActive && draft.isActive
+                  ? "Vrati i spremi"
+                  : "Spremi"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RangeAssignmentForm({
+  workers,
+  presets,
+  initialDate,
+  activePresetId,
+  mutating,
+  onAssign,
+  compact = false,
+}: {
+  workers: Worker[];
+  presets: Preset[];
+  initialDate: string;
+  activePresetId: number | null;
+  mutating: boolean;
+  onAssign: (input: AssignmentInput) => Promise<void>;
+  compact?: boolean;
+}) {
+  const [selectedWorkers, setSelectedWorkers] = useState<number[]>([]);
+  const [presetId, setPresetId] = useState<number | null>(activePresetId);
+  const [from, setFrom] = useState(initialDate);
+  const [scope, setScope] = useState<RangeScope>("WEEK");
+  const [customTo, setCustomTo] = useState(addDays(initialDate, 6));
+  const [kind, setKind] = useState<"WEEKLY" | "DAILY">("WEEKLY");
+  const [interval, setInterval] = useState(1);
+  const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
+
+  useEffect(() => setPresetId(activePresetId), [activePresetId]);
+  useEffect(() => {
+    setFrom(initialDate);
+    setCustomTo(addDays(initialDate, 6));
+  }, [initialDate]);
+
+  const effectiveTo =
+    scope === "INDEFINITE"
+      ? null
+      : scope === "DAY"
+        ? from
+        : scope === "WEEK"
+          ? addDays(from, 6)
+          : scope === "MONTH"
+            ? addMonthsMinusDay(from, 1)
+            : scope === "YEAR"
+              ? addYearsMinusDay(from, 1)
+              : customTo;
+
+  const submit = async () => {
+    if (!presetId || selectedWorkers.length === 0) {
+      toast.error("Odaberite predložak i najmanje jednog djelatnika.");
+      return;
+    }
+    await onAssign({
+      workerIds: selectedWorkers,
+      shiftPresetId: presetId,
+      effectiveFrom: from,
+      effectiveTo,
+      recurrenceKind: scope === "DAY" ? "WEEKLY" : kind,
+      recurrenceInterval: scope === "DAY" ? 1 : interval,
+      daysOfWeek:
+        scope === "DAY"
+          ? [weekdayForScheduleDate(from)]
+          : kind === "WEEKLY"
+            ? days
+            : [],
+    });
+  };
+
+  return (
+    <Card className={cn(compact && "border-0 shadow-none")}>
+      {!compact && (
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarRange className="size-5 text-primary" /> Dodjela za
+            razdoblje
+          </CardTitle>
+          <CardDescription>
+            Jednim potezom postavite jednu ili više smjena, uključujući izmjenu
+            svaki drugi tjedan ili svaki N-ti dan.
+          </CardDescription>
+        </CardHeader>
+      )}
+      <CardContent className="space-y-5">
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <Label>Djelatnici</Label>
+            <button
+              type="button"
+              className="text-xs font-medium text-primary"
+              onClick={() =>
+                setSelectedWorkers(
+                  selectedWorkers.length === workers.length
+                    ? []
+                    : workers.map((worker) => worker.id),
+                )
+              }
+            >
+              {selectedWorkers.length === workers.length
+                ? "Poništi sve"
+                : "Odaberi sve"}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {workers.map((worker) => {
+              const selected = selectedWorkers.includes(worker.id);
+              return (
+                <button
+                  key={worker.id}
+                  type="button"
+                  onClick={() =>
+                    setSelectedWorkers((current) =>
+                      selected
+                        ? current.filter((id) => id !== worker.id)
+                        : [...current, worker.id],
+                    )
+                  }
+                  className={cn(
+                    "rounded-full border px-3 py-2 text-sm",
+                    selected && "border-primary bg-primary/10 text-primary",
+                  )}
+                >
+                  {worker.user.name ?? `Djelatnik ${worker.id}`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <Label className="mb-1.5 block text-xs">Predložak smjene</Label>
+            <Select
+              value={presetId?.toString() ?? ""}
+              onValueChange={(value) => setPresetId(Number(value))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Odaberite smjenu" />
+              </SelectTrigger>
+              <SelectContent>
+                {presets.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id.toString()}>
+                    {preset.name} · {preset.startsAt}–{preset.endsAt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="mb-1.5 block text-xs">Početni datum</Label>
+            <Input
+              type="date"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label className="mb-1.5 block text-xs">Trajanje plana</Label>
+            <Select
+              value={scope}
+              onValueChange={(value: RangeScope) => setScope(value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DAY">Jedan dan</SelectItem>
+                <SelectItem value="WEEK">Jedan tjedan</SelectItem>
+                <SelectItem value="MONTH">Jedan mjesec</SelectItem>
+                <SelectItem value="YEAR">Jedna godina</SelectItem>
+                <SelectItem value="CUSTOM">Prilagođeni završetak</SelectItem>
+                <SelectItem value="INDEFINITE">Bez završnog datuma</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {scope === "CUSTOM" ? (
+            <div>
+              <Label className="mb-1.5 block text-xs">Završni datum</Label>
+              <Input
+                type="date"
+                min={from}
+                value={customTo}
+                onChange={(event) => setCustomTo(event.target.value)}
+              />
+            </div>
+          ) : (
+            <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+              <span className="block text-xs text-muted-foreground">
+                Vrijedi do
+              </span>
+              {effectiveTo ? dateLabel(effectiveTo) : "Neograničeno"}
+            </div>
+          )}
+        </div>
+
+        {scope !== "DAY" && (
+          <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 lg:grid-cols-[220px_180px_1fr]">
+            <div>
+              <Label className="mb-1.5 block text-xs">Vrsta ponavljanja</Label>
+              <Select
+                value={kind}
+                onValueChange={(value: "WEEKLY" | "DAILY") => setKind(value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="WEEKLY">Odabrani dani u tjednu</SelectItem>
+                  <SelectItem value="DAILY">Svaki broj dana</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="mb-1.5 block text-xs">
+                {kind === "WEEKLY" ? "Svakih N tjedana" : "Svakih N dana"}
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                max={kind === "WEEKLY" ? 52 : 365}
+                value={interval}
+                onChange={(event) =>
+                  setInterval(Math.max(1, Number(event.target.value) || 1))
+                }
+              />
+            </div>
+            {kind === "WEEKLY" && (
+              <div>
+                <Label className="mb-1.5 block text-xs">Dani</Label>
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAYS.map((day) => (
+                    <label
+                      key={day.id}
+                      className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs"
+                    >
+                      <Switch
+                        checked={days.includes(day.id)}
+                        onCheckedChange={(checked) =>
+                          setDays((current) =>
+                            checked
+                              ? [...new Set([...current, day.id])]
+                              : current.filter((id) => id !== day.id),
+                          )
+                        }
+                      />
+                      {day.short}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3 rounded-xl bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            {interval === 2
+              ? kind === "WEEKLY"
+                ? "Smjena će se izmjenjivati svaki drugi tjedan."
+                : "Smjena će se pojaviti svaki drugi dan."
+              : "Sva pravila ostaju povezana s postojećim rasporedom djelatnika."}
+          </p>
+          <Button
+            onClick={submit}
+            disabled={
+              mutating ||
+              !presetId ||
+              !selectedWorkers.length ||
+              (kind === "WEEKLY" && scope !== "DAY" && !days.length) ||
+              Boolean(effectiveTo && effectiveTo < from)
+            }
+          >
+            {mutating ? <LoaderCircle className="animate-spin" /> : <Plus />}
+            Dodijeli smjene
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

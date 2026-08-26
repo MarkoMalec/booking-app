@@ -1,0 +1,189 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CalendarClock, Clock3, Mail, Phone, Scissors } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
+import { getWorkerDetail } from "~/lib/admin/getWorkerDetail";
+import { formatInTimeZone } from "date-fns-tz";
+import { getDashboardPageContext } from "~/lib/location/context";
+import { WorkerLocationAssignments } from "~/components/admin/WorkerLocationAssignments";
+import { prisma } from "~/lib/prisma";
+import { canViewAppointment, hasPermission } from "~/lib/authorization/check";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+
+export default async function WorkerPage({
+  params,
+}: {
+  params: Promise<{ userId: string }>;
+}) {
+  const { userId } = await params;
+  const context = await getDashboardPageContext();
+  const canViewWorker =
+    userId === context.actor.userId ||
+    hasPermission(context.actor, PERMISSIONS.WORKERS_VIEW, {
+      businessId: context.business.id,
+      locationId: context.activeLocation?.id,
+    });
+  if (!canViewWorker) notFound();
+  const user = await getWorkerDetail(
+    context.business.id,
+    userId,
+    context.activeLocation?.id,
+  );
+  if (!user?.workerProfile) notFound();
+  const profile = user.workerProfile;
+  const base = `/admin/djelatnici/${userId}`;
+  const timezone = context.activeLocation?.timezone ?? "Europe/Zagreb";
+  const locations =
+    context.actor.businessRole === "OWNER"
+      ? await prisma.location.findMany({
+          where: { businessId: context.business.id, status: "ACTIVE" },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : [];
+  const visibleAppointments = profile.appointments.filter((appointment) =>
+    canViewAppointment(context.actor, {
+      businessId: context.business.id,
+      locationId: context.activeLocation?.id ?? appointment.locationId,
+      workerId: profile.id,
+    }),
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SummaryCard
+          icon={Scissors}
+          label="Aktivne usluge"
+          value={String(profile.services.length)}
+          href={`${base}/usluge`}
+        />
+        <SummaryCard
+          icon={CalendarClock}
+          label="Tjedne smjene"
+          value={String(profile.shifts.length)}
+          href={`${base}/raspored`}
+        />
+        <SummaryCard
+          icon={Clock3}
+          label="Sljedeći termini"
+          value={String(visibleAppointments.length)}
+          href="/admin/termini/kalendar"
+        />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Kontakt i profil</CardTitle>
+            <CardDescription>Brzi pregled osnovnih podataka.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="flex items-center gap-2">
+              <Mail className="size-4 text-muted-foreground" />
+              {user.email ?? "Nije uneseno"}
+            </p>
+            <p className="flex items-center gap-2">
+              <Phone className="size-4 text-muted-foreground" />
+              {user.phone ?? "Nije uneseno"}
+            </p>
+            <p className="rounded-lg bg-muted/50 p-3 text-muted-foreground">
+              {user.bio?.length
+                ? user.bio
+                : "Biografija ili interne napomene nisu unesene."}
+            </p>
+            <Link
+              href={`${base}/profil`}
+              className="inline-block font-medium text-primary"
+            >
+              Uredi profil →
+            </Link>
+          </CardContent>
+        </Card>
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Nadolazeći termini</CardTitle>
+            <CardDescription>
+              Sljedećih pet rezervacija ovog djelatnika.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {visibleAppointments.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                Nema nadolazećih termina.
+              </p>
+            ) : (
+              <div className="divide-y">
+                {visibleAppointments.map((appointment) => (
+                  <div
+                    key={appointment.id}
+                    className="flex items-center justify-between gap-4 py-3 first:pt-0"
+                  >
+                    <div>
+                      <p className="font-medium">{appointment.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {appointment.service.name}
+                      </p>
+                    </div>
+                    <time className="text-right text-sm">
+                      {formatInTimeZone(
+                        appointment.startTime,
+                        timezone,
+                        "dd.MM.yyyy. HH:mm",
+                      )}
+                    </time>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      {context.actor.businessRole === "OWNER" && (
+        <WorkerLocationAssignments
+          workerId={profile.id}
+          locations={locations}
+          assignments={profile.locationAssignments.map((assignment) => ({
+            id: assignment.id,
+            locationId: assignment.locationId,
+            locationName: assignment.location.name,
+            kind: assignment.kind,
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function SummaryCard({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: typeof Scissors;
+  label: string;
+  value: string;
+  href: string;
+}) {
+  return (
+    <Link href={href}>
+      <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
+        <CardContent className="flex items-center gap-4 p-5">
+          <div className="rounded-xl bg-primary/10 p-3 text-primary">
+            <Icon className="size-5" />
+          </div>
+          <div>
+            <p className="text-2xl font-semibold">{value}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}

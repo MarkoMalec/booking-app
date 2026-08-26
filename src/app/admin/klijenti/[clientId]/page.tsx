@@ -1,0 +1,373 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { formatInTimeZone } from "date-fns-tz";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Mail,
+  Phone,
+  StickyNote,
+  UserRound,
+} from "lucide-react";
+import { ClientBookingDialog } from "~/components/admin/clients/ClientBookingDialog";
+import { ClientAppointmentActions } from "~/components/admin/clients/ClientAppointmentActions";
+import { ClientFormDialog } from "~/components/admin/clients/ClientFormDialog";
+import { DeleteClientButton } from "~/components/admin/clients/DeleteClientButton";
+import { Button } from "~/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
+import type { AuthorizationActor } from "~/lib/authorization/actor";
+import { canManageAppointment, hasPermission } from "~/lib/authorization/check";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+import {
+  appointmentReadWhere,
+  visibleWorkerWhere,
+} from "~/lib/authorization/scopes";
+import { getAllServices } from "~/lib/getAllServices";
+import { getDashboardPageContext } from "~/lib/location/context";
+import { prisma } from "~/lib/prisma";
+
+type PageProps = { params: Promise<{ clientId: string }> };
+const statusLabels: Record<string, string> = {
+  PENDING: "Na čekanju",
+  CONFIRMED: "Potvrđeno",
+  CHECKED_IN: "Klijent stigao",
+  IN_PROGRESS: "U tijeku",
+  COMPLETED: "Završeno",
+  CANCELLED_CLIENT: "Otkazao klijent",
+  CANCELLED_SALON: "Otkazao salon",
+  NO_SHOW: "Nije došao",
+};
+
+export default async function ClientProfilePage({ params }: PageProps) {
+  const context = await getDashboardPageContext();
+  const businessId = context.business.id;
+  const locationId = context.activeLocation?.id;
+  const permissionResource = { businessId, locationId };
+  if (
+    !hasPermission(context.actor, PERMISSIONS.CLIENTS_VIEW, permissionResource)
+  ) {
+    notFound();
+  }
+  const canManageClients = hasPermission(
+    context.actor,
+    PERMISSIONS.CLIENTS_MANAGE,
+    permissionResource,
+  );
+  const canCreateAppointment =
+    !!locationId &&
+    (hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_MANAGE_ALL, {
+      ...permissionResource,
+      workerId: context.actor.workerId,
+    }) ||
+      hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_MANAGE_OWN, {
+        ...permissionResource,
+        workerId: context.actor.workerId,
+      }));
+  const { clientId } = await params;
+  const workerWhere = visibleWorkerWhere(context);
+  const [client, visibleWorkers] = await Promise.all([
+    prisma.client.findFirst({
+      where: { id: clientId, businessId, deletedAt: null },
+      include: {
+        appointments: {
+          where: appointmentReadWhere(context),
+          orderBy: { startTime: "desc" },
+          include: {
+            service: { select: { name: true } },
+            worker: { select: { user: { select: { name: true } } } },
+          },
+        },
+      },
+    }),
+    prisma.worker.findMany({ where: workerWhere, select: { id: true } }),
+  ]);
+  if (!client) notFound();
+  const services = locationId
+    ? await getAllServices(
+        businessId,
+        locationId,
+        visibleWorkers.map((worker) => worker.id),
+      )
+    : [];
+  const timezone = context.activeLocation?.timezone ?? "Europe/Zagreb";
+  const now = new Date();
+  const future = client.appointments
+    .filter((appointment) => appointment.startTime >= now)
+    .reverse();
+  const history = client.appointments.filter(
+    (appointment) => appointment.startTime < now,
+  );
+  const serviceOptions = services.map((service) => ({
+    id: service.id,
+    name: service.name,
+    workers: service.workers.map((worker) => ({
+      id: worker.id,
+      name: worker.name,
+      customDuration: worker.customDuration,
+    })),
+  }));
+  const clientOption = {
+    id: client.id,
+    name: client.name,
+    phone: client.phone ?? "",
+    email: client.email ?? "",
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6 pb-12">
+      <Button variant="ghost" size="sm" asChild className="-ml-2">
+        <Link href="/admin/klijenti">
+          <ArrowLeft />
+          Svi klijenti
+        </Link>
+      </Button>
+      <div className="flex flex-col gap-5 rounded-2xl border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <UserRound className="size-7" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-primary">Profil klijenta</p>
+            <h1 className="truncate text-3xl font-semibold tracking-tight">
+              {client.name}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Klijent od{" "}
+              {formatInTimeZone(client.createdAt, timezone, "dd.MM.yyyy.")}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canManageClients && (
+            <ClientFormDialog
+              mode="edit"
+              client={{
+                id: client.id,
+                name: client.name,
+                phone: client.phone ?? "",
+                email: client.email ?? "",
+                notes: client.notes ?? "",
+              }}
+            />
+          )}
+          {canCreateAppointment && (
+            <ClientBookingDialog
+              client={clientOption}
+              services={serviceOptions}
+              businessSlug={context.business.slug}
+            />
+          )}
+          {context.actor.businessRole === "OWNER" && (
+            <DeleteClientButton clientId={client.id} clientName={client.name} />
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.75fr)_minmax(0,2fr)]">
+        <div className="space-y-6">
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg">Kontakt</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <Contact
+                icon={Phone}
+                label="Telefon"
+                value={client.phone}
+                href={client.phone ? `tel:${client.phone}` : undefined}
+              />
+              <Contact
+                icon={Mail}
+                label="E-mail"
+                value={client.email}
+                href={client.email ? `mailto:${client.email}` : undefined}
+              />
+            </CardContent>
+          </Card>
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <StickyNote className="size-4" />
+                Interne bilješke
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                {client.notes?.length
+                  ? client.notes
+                  : "Nema bilješki za ovog klijenta."}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        <div className="space-y-6">
+          <AppointmentSection
+            title="Budući termini"
+            description="Nadolazeće rezervacije klijenta."
+            appointments={future}
+            timezone={timezone}
+            empty="Klijent nema budućih termina."
+            client={clientOption}
+            services={serviceOptions}
+            businessSlug={context.business.slug}
+            actor={context.actor}
+            businessId={businessId}
+          />
+          <AppointmentSection
+            title="Povijest termina"
+            description="Prethodne rezervacije i statusi."
+            appointments={history}
+            timezone={timezone}
+            empty="Još nema prethodnih termina."
+            client={clientOption}
+            services={serviceOptions}
+            businessSlug={context.business.slug}
+            actor={context.actor}
+            businessId={businessId}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Contact({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: typeof Phone;
+  label: string;
+  value: string | null;
+  href?: string;
+}) {
+  return (
+    <div className="flex gap-3">
+      <Icon className="mt-0.5 size-4 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        {href ? (
+          <a className="break-all font-medium hover:underline" href={href}>
+            {value}
+          </a>
+        ) : (
+          <p className="text-muted-foreground">Nije uneseno</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type AppointmentItem = {
+  id: string;
+  startTime: Date;
+  endTime: Date;
+  status: string;
+  price: number | null;
+  serviceId: number;
+  workerId: number;
+  locationId: string;
+  description: string | null;
+  service: { name: string };
+  worker: { user: { name: string | null } };
+};
+function AppointmentSection({
+  title,
+  description,
+  appointments,
+  timezone,
+  empty,
+  client,
+  services,
+  businessSlug,
+  actor,
+  businessId,
+}: {
+  title: string;
+  description: string;
+  appointments: AppointmentItem[];
+  timezone: string;
+  empty: string;
+  client: { id: string; name: string; phone: string; email: string };
+  services: {
+    id: number;
+    name: string;
+    workers: { id: number; name: string; customDuration: number }[];
+  }[];
+  businessSlug: string;
+  actor: AuthorizationActor;
+  businessId: string;
+}) {
+  return (
+    <Card className="shadow-sm">
+      <CardHeader>
+        <CardTitle className="text-lg">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {appointments.length === 0 ? (
+          <div className="rounded-xl border border-dashed py-10 text-center">
+            <CalendarDays className="mx-auto size-5 text-muted-foreground" />
+            <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+          </div>
+        ) : (
+          <div className="divide-y">
+            {appointments.map((appointment) => (
+              <div
+                key={appointment.id}
+                className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-medium">{appointment.service.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {appointment.worker.user.name ?? "Djelatnik"} ·{" "}
+                    {formatInTimeZone(
+                      appointment.startTime,
+                      timezone,
+                      "dd.MM.yyyy. HH:mm",
+                    )}
+                    –{formatInTimeZone(appointment.endTime, timezone, "HH:mm")}
+                  </p>
+                </div>
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  <span className="w-fit rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium">
+                    {statusLabels[appointment.status] ?? appointment.status}
+                  </span>
+                  {canManageAppointment(actor, {
+                    businessId,
+                    locationId: appointment.locationId,
+                    workerId: appointment.workerId,
+                  }) && (
+                    <ClientAppointmentActions
+                      appointment={{
+                        id: appointment.id,
+                        serviceId: appointment.serviceId,
+                        workerId: appointment.workerId,
+                        startTime: appointment.startTime.toISOString(),
+                        description: appointment.description ?? "",
+                        status: appointment.status,
+                      }}
+                      client={client}
+                      services={services}
+                      businessSlug={businessSlug}
+                      timezone={timezone}
+                    />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export const dynamic = "force-dynamic";

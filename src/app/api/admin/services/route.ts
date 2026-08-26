@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { requireBusinessPermission } from "~/lib/api/authorization";
+import { prisma } from "~/lib/prisma";
+import { serviceSchema } from "~/lib/scheduling/contracts";
+
+export async function POST(request: NextRequest) {
+  const access = await requireBusinessPermission(
+    PERMISSIONS.BUSINESS_SETTINGS_MANAGE,
+  );
+  if (!access.ok) return access.response;
+
+  const parsed = serviceSchema.safeParse(await request.json());
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Podaci usluge nisu ispravni.", issues: parsed.error.flatten() },
+      { status: 400 },
+    );
+  }
+
+  if (parsed.data.categoryId) {
+    const categoryExists = await prisma.serviceCategory.count({
+      where: {
+        id: parsed.data.categoryId,
+        businessId: access.context.business.id,
+      },
+    });
+    if (!categoryExists) {
+      return NextResponse.json(
+        { error: "Kategorija nije pronađena." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const service = await prisma.$transaction(async (transaction) => {
+    const created = await transaction.service.create({
+      data: {
+        ...parsed.data,
+        businessId: access.context.business.id,
+        description: parsed.data.description || null,
+        categoryId: parsed.data.categoryId ?? null,
+      },
+    });
+    const locations = await transaction.location.findMany({
+      where: { businessId: access.context.business.id, status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (locations.length) {
+      await transaction.locationService.createMany({
+        data: locations.map((location) => ({
+          businessId: access.context.business.id,
+          locationId: location.id,
+          serviceId: created.id,
+        })),
+      });
+    }
+    return created;
+  });
+  return NextResponse.json(service, { status: 201 });
+}

@@ -1,0 +1,723 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Necessary for NextAuth
+model Account {
+  id                       String  @id @default(cuid())
+  userId                   String
+  type                     String
+  provider                 String
+  providerAccountId        String
+  refresh_token            String?
+  access_token             String?
+  expires_at               Int?
+  token_type               String?
+  scope                    String?
+  id_token                 String?
+  session_state            String?
+  user                     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refresh_token_expires_in Int?
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String               @id @default(cuid())
+  name          String?
+  email         String?              @unique
+  password      String?
+  emailVerified DateTime?
+  image         String?
+  bio           String?
+  phone         String?
+  accounts      Account[]
+  sessions      Session[]
+  appointments  Appointment[] // For users who book appointments
+  workerProfile Worker? // Only for users who are workers
+  memberships   BusinessMembership[]
+
+  roleId Int // Foreign key referencing Role.id (must match Role.id type)
+  role   Role @relation(fields: [roleId], references: [id]) // Relation field
+}
+
+enum BusinessRole {
+  OWNER
+  MEMBER
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum LocationRole {
+  MANAGER
+  VIEWER
+}
+
+enum LocationStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum OnlineBookingSlotMode {
+  ALL
+  REDUCE_GAPS
+  ELIMINATE_GAPS
+}
+
+enum MultiServiceBookingMode {
+  SINGLE_SERVICE
+  SAME_WORKER
+  PREFER_SAME_WORKER
+  ALLOW_DIFFERENT_WORKERS
+}
+
+enum ShiftRecurrenceKind {
+  WEEKLY
+  DAILY
+}
+
+enum WorkerStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum WorkerLocationAssignmentKind {
+  HOME
+  REGULAR
+}
+
+enum PermissionScope {
+  BUSINESS
+  LOCATION
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+enum WorkerTransferRequestKind {
+  OFFER
+  REQUEST
+}
+
+enum WorkerTransferStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+  REVOKED
+}
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique // "ADMIN", "WORKER", "CUSTOMER"
+  description String?
+
+  users       User[] // Back-relation: A role can be assigned to users
+  memberships BusinessMembership[]
+}
+
+model Business {
+  id                        String                     @id @default(cuid())
+  slug                      String                     @unique
+  settings                  BusinessSettings?
+  memberships               BusinessMembership[]
+  services                  Service[]
+  serviceCategories         ServiceCategory[]
+  workers                   Worker[]
+  appointments              Appointment[]
+  bookings                  Booking[]
+  clients                   Client[]
+  locations                 Location[]
+  locationSettings          LocationSettings[]
+  locationMemberships       LocationMembership[]
+  workerLocationAssignments WorkerLocationAssignment[]
+  workerTransfers           WorkerTransfer[]
+  permissionOverrides       PermissionOverride[]
+  shiftPresets              ShiftPreset[]
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+}
+
+model Client {
+  id              String        @id @default(cuid())
+  businessId      String
+  business        Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name            String
+  phone           String?
+  normalizedPhone String?
+  email           String?
+  normalizedEmail String?
+  notes           String?
+  appointments    Appointment[]
+  bookings        Booking[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  @@unique([businessId, normalizedPhone])
+  @@unique([businessId, normalizedEmail])
+  @@unique([id, businessId])
+  @@index([businessId, name])
+}
+
+model BusinessMembership {
+  id                         String                     @unique @default(cuid())
+  businessId                 String
+  userId                     String
+  roleId                     Int
+  business                   Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user                       User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                       Role                       @relation(fields: [roleId], references: [id])
+  businessRole               BusinessRole               @default(MEMBER)
+  status                     MembershipStatus           @default(ACTIVE)
+  locationMemberships        LocationMembership[]
+  permissionOverrides        PermissionOverride[]       @relation("PermissionGrantee")
+  grantedPermissionOverrides PermissionOverride[]       @relation("PermissionGrantor")
+  createdWorkerAssignments   WorkerLocationAssignment[] @relation("WorkerAssignmentCreator")
+  requestedTransfers         WorkerTransfer[]           @relation("TransferRequester")
+  decidedTransfers           WorkerTransfer[]           @relation("TransferDecider")
+  createdAt                  DateTime                   @default(now())
+  joinedAt                   DateTime?
+
+  @@id([businessId, userId])
+  @@index([userId])
+  @@index([businessId, roleId])
+}
+
+model Location {
+  id                   String                     @id @default(cuid())
+  businessId           String
+  business             Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  slug                 String
+  name                 String
+  addressLine1         String?
+  addressLine2         String?
+  postalCode           String?
+  city                 String?
+  countryCode          String                     @default("HR")
+  contactEmail         String?
+  contactPhone         String?
+  timezone             String                     @default("Europe/Zagreb")
+  status               LocationStatus             @default(ACTIVE)
+  publicBookingEnabled Boolean                    @default(true)
+  settings             LocationSettings?
+  openingHours         LocationOpeningHour[]
+  closures             LocationClosure[]
+  services             LocationService[]
+  memberships          LocationMembership[]
+  workerAssignments    WorkerLocationAssignment[]
+  workerShifts         WorkerShift[]
+  workerBreaks         WorkerBreak[]
+  shiftPresets         ShiftPreset[]
+  scheduleExceptions   WorkerScheduleException[]
+  appointments         Appointment[]
+  bookings             Booking[]
+  outgoingTransfers    WorkerTransfer[]           @relation("TransferSource")
+  incomingTransfers    WorkerTransfer[]           @relation("TransferDestination")
+  permissionOverrides  PermissionOverride[]
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  archivedAt           DateTime?
+
+  @@unique([businessId, slug])
+  @@unique([id, businessId])
+  @@index([businessId, status])
+}
+
+model LocationSettings {
+  id                         String                  @id @default(cuid())
+  businessId                 String
+  locationId                 String                  @unique
+  business                   Business                @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location                   Location                @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  bookingHorizonDays         Int                     @default(14)
+  minimumLeadMinutes         Int                     @default(60)
+  slotIntervalMinutes        Int                     @default(15)
+  onlineBookingSlotMode      OnlineBookingSlotMode   @default(ALL)
+  multiServiceBookingMode    MultiServiceBookingMode @default(SINGLE_SERVICE)
+  maxInterServiceWaitMinutes Int                     @default(0)
+  updatedAt                  DateTime                @updatedAt
+
+  @@unique([locationId, businessId])
+  @@index([businessId])
+}
+
+model LocationOpeningHour {
+  id         Int      @id @default(autoincrement())
+  locationId String
+  dayOfWeek  Int
+  opensAt    String
+  closesAt   String
+  isClosed   Boolean  @default(false)
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, dayOfWeek])
+}
+
+model LocationClosure {
+  id         Int      @id @default(autoincrement())
+  locationId String
+  startsAt   DateTime @db.Timestamptz(3)
+  endsAt     DateTime @db.Timestamptz(3)
+  reason     String?
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId, startsAt, endsAt])
+}
+
+model LocationMembership {
+  id                   String             @id @default(cuid())
+  businessId           String
+  locationId           String
+  businessMembershipId String
+  role                 LocationRole
+  status               MembershipStatus   @default(ACTIVE)
+  business             Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location             Location           @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  businessMembership   BusinessMembership @relation(fields: [businessMembershipId], references: [id], onDelete: Cascade)
+  createdAt            DateTime           @default(now())
+
+  @@unique([businessMembershipId, locationId])
+  @@index([businessId, locationId, role])
+}
+
+model PermissionOverride {
+  id                    String             @id @default(cuid())
+  businessId            String
+  locationId            String?
+  granteeMembershipId   String
+  grantedByMembershipId String
+  permission            String
+  scope                 PermissionScope
+  effect                PermissionEffect   @default(ALLOW)
+  business              Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location              Location?          @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  grantee               BusinessMembership @relation("PermissionGrantee", fields: [granteeMembershipId], references: [id], onDelete: Cascade)
+  grantedBy             BusinessMembership @relation("PermissionGrantor", fields: [grantedByMembershipId], references: [id], onDelete: Cascade)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@index([businessId, granteeMembershipId, permission])
+  @@index([locationId, granteeMembershipId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Service {
+  id           Int               @id @default(autoincrement())
+  name         String
+  price        Float             @default(0)
+  description  String?
+  duration     Int               @default(60)
+  workers      WorkerService[] // Many-to-many relationship with workers
+  appointments Appointment[]
+  categoryId   String?
+  category     ServiceCategory?  @relation(fields: [categoryId], references: [id])
+  businessId   String
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locations    LocationService[]
+
+  @@unique([businessId, name])
+  @@unique([id, businessId])
+  @@index([businessId, categoryId])
+}
+
+model LocationService {
+  id               String   @id @default(cuid())
+  businessId       String
+  locationId       String
+  serviceId        Int
+  enabled          Boolean  @default(true)
+  priceOverride    Float?
+  durationOverride Int?
+  location         Location @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  service          Service  @relation(fields: [serviceId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@unique([locationId, serviceId])
+  @@index([businessId, serviceId])
+}
+
+model ServiceCategory {
+  id         String    @id @default(uuid())
+  name       String
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  services   Service[] // One-to-many relationship with services
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+model Worker {
+  id                  Int                        @id @default(autoincrement())
+  userId              String                     @unique // Each worker is tied to a user
+  user                User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services            WorkerService[] // Many-to-many relationship with services
+  appointments        Appointment[] // Appointments assigned to this worker
+  availability        WorkerAvailability[] // Legacy recurring availability
+  shifts              WorkerShift[]
+  breaks              WorkerBreak[]
+  scheduleExceptions  WorkerScheduleException[]
+  color               String?
+  businessId          String
+  business            Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status              WorkerStatus               @default(ACTIVE)
+  archivedAt          DateTime?
+  locationAssignments WorkerLocationAssignment[]
+  transfers           WorkerTransfer[]
+
+  @@unique([id, businessId])
+  @@index([businessId])
+}
+
+model WorkerLocationAssignment {
+  id                    String                       @id @default(cuid())
+  businessId            String
+  workerId              Int
+  locationId            String
+  kind                  WorkerLocationAssignmentKind
+  startsAt              DateTime                     @default(now()) @db.Timestamptz(3)
+  endsAt                DateTime?                    @db.Timestamptz(3)
+  createdByMembershipId String?
+  business              Business                     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  worker                Worker                       @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  location              Location                     @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  createdBy             BusinessMembership?          @relation("WorkerAssignmentCreator", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+
+  @@index([businessId, workerId, startsAt, endsAt])
+  @@index([locationId, startsAt, endsAt])
+}
+
+model WorkerTransfer {
+  id                      String                    @id @default(cuid())
+  businessId              String
+  workerId                Int
+  sourceLocationId        String
+  destinationLocationId   String
+  requestKind             WorkerTransferRequestKind
+  startsAt                DateTime                  @db.Timestamptz(3)
+  endsAt                  DateTime                  @db.Timestamptz(3)
+  reason                  String?
+  status                  WorkerTransferStatus      @default(PENDING_APPROVAL)
+  requestedByMembershipId String
+  decidedByMembershipId   String?
+  decidedAt               DateTime?                 @db.Timestamptz(3)
+  decisionNote            String?
+  ownerOverrideReason     String?
+  business                Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  worker                  Worker                    @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  sourceLocation          Location                  @relation("TransferSource", fields: [sourceLocationId, businessId], references: [id, businessId], onDelete: Restrict)
+  destinationLocation     Location                  @relation("TransferDestination", fields: [destinationLocationId, businessId], references: [id, businessId], onDelete: Restrict)
+  requestedBy             BusinessMembership        @relation("TransferRequester", fields: [requestedByMembershipId], references: [id], onDelete: Restrict)
+  decidedBy               BusinessMembership?       @relation("TransferDecider", fields: [decidedByMembershipId], references: [id], onDelete: SetNull)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  @@index([businessId, status, startsAt, endsAt])
+  @@index([workerId, status, startsAt, endsAt])
+  @@index([sourceLocationId, status])
+  @@index([destinationLocationId, status])
+}
+
+model WorkerService {
+  id             Int     @id @default(autoincrement())
+  workerId       Int
+  serviceId      Int
+  customDuration Int? // Optional: Override the default service duration for this worker
+  customPrice    Float? // Optional: Override the default service price for this worker
+  worker         Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  service        Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, serviceId]) // Ensure a worker can only be linked to a service once
+}
+
+model WorkerAvailability {
+  id         Int       @id @default(autoincrement())
+  workerId   Int
+  daysOfWeek Int[] // Array of days (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+  startTime  DateTime?
+  endTime    DateTime?
+  worker     Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+model BusinessSettings {
+  id                         Int                   @id @default(autoincrement())
+  businessId                 String                @unique
+  business                   Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessName               String                @default("Moj salon")
+  businessType               String                @default("BEAUTY_SALON")
+  contactEmail               String?
+  contactPhone               String?
+  address                    String?
+  currency                   String                @default("EUR")
+  legalName                  String?
+  oib                        String?
+  vatId                      String?
+  registeredAddress          String?
+  billingAddress             String?
+  timezone                   String                @default("Europe/Zagreb")
+  bookingHorizonDays         Int                   @default(14)
+  minimumLeadMinutes         Int                   @default(60)
+  slotIntervalMinutes        Int                   @default(15)
+  bookingPrimaryColor        String                @default("#E5B585")
+  bookingBackgroundColor     String                @default("#F7F5F2")
+  bookingSurfaceColor        String                @default("#FFFFFF")
+  bookingBorderColor         String                @default("#E4E4E7")
+  bookingSummaryColor        String                @default("#F4F4FF")
+  bookingTextColor           String                @default("#18181B")
+  bookingCornerRadius        Int                   @default(16)
+  bookingFontFamily          String                @default("POPPINS")
+  bookingDensity             String                @default("COMFORTABLE")
+  bookingShowLocationContact Boolean               @default(true)
+  bookingShowWorkerImages    Boolean               @default(true)
+  bookingCardShadow          Boolean               @default(true)
+  openingHours               BusinessOpeningHour[]
+  closures                   BusinessClosure[]
+  updatedAt                  DateTime              @updatedAt
+}
+
+model BusinessOpeningHour {
+  id                 Int              @id @default(autoincrement())
+  businessSettingsId Int
+  dayOfWeek          Int
+  opensAt            String
+  closesAt           String
+  isClosed           Boolean          @default(false)
+  businessSettings   BusinessSettings @relation(fields: [businessSettingsId], references: [id], onDelete: Cascade)
+
+  @@unique([businessSettingsId, dayOfWeek])
+}
+
+model BusinessClosure {
+  id                 Int              @id @default(autoincrement())
+  businessSettingsId Int
+  startsAt           DateTime         @db.Timestamptz(3)
+  endsAt             DateTime         @db.Timestamptz(3)
+  reason             String?
+  businessSettings   BusinessSettings @relation(fields: [businessSettingsId], references: [id], onDelete: Cascade)
+
+  @@index([startsAt, endsAt])
+}
+
+model WorkerShift {
+  id                 Int                 @id @default(autoincrement())
+  businessId         String
+  workerId           Int
+  dayOfWeek          Int
+  startsAt           String
+  endsAt             String
+  locationId         String
+  effectiveFrom      DateTime?           @db.Date
+  effectiveTo        DateTime?           @db.Date
+  recurrenceKind     ShiftRecurrenceKind @default(WEEKLY)
+  recurrenceInterval Int                 @default(1)
+  recurrenceAnchor   DateTime?           @db.Date
+  shiftPresetId      Int?
+  isPlannerOverride  Boolean             @default(false)
+  breakMode          ShiftBreakMode      @default(INHERIT)
+  note               String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  worker             Worker              @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  location           Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  shiftPreset        ShiftPreset?        @relation(fields: [shiftPresetId], references: [id], onDelete: SetNull)
+  breaks             WorkerBreak[]
+
+  @@index([workerId, locationId, dayOfWeek])
+  @@index([businessId, locationId, effectiveFrom, effectiveTo])
+  @@index([shiftPresetId])
+}
+
+model ShiftPreset {
+  id         Int           @id @default(autoincrement())
+  businessId String
+  locationId String
+  name       String
+  startsAt   String
+  endsAt     String
+  color      String        @default("#6366F1")
+  isActive   Boolean       @default(true)
+  sortOrder  Int           @default(0)
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location   Location      @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  shifts     WorkerShift[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([locationId, name])
+  @@index([businessId, locationId, isActive, sortOrder])
+}
+
+model WorkerBreak {
+  id            Int          @id @default(autoincrement())
+  businessId    String
+  workerId      Int
+  dayOfWeek     Int
+  startsAt      String
+  endsAt        String
+  label         String?
+  locationId    String
+  workerShiftId Int?
+  worker        Worker       @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  location      Location     @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  workerShift   WorkerShift? @relation(fields: [workerShiftId], references: [id], onDelete: Cascade)
+
+  @@index([workerId, locationId, dayOfWeek])
+  @@index([workerShiftId])
+}
+
+enum ShiftBreakMode {
+  INHERIT
+  CUSTOM
+  NONE
+}
+
+enum WorkerScheduleExceptionType {
+  VACATION
+  SICKNESS
+  TIME_OFF
+  TRAINING
+}
+
+model WorkerScheduleException {
+  id         Int                         @id @default(autoincrement())
+  businessId String
+  workerId   Int
+  type       WorkerScheduleExceptionType
+  startsAt   DateTime                    @db.Timestamptz(3)
+  endsAt     DateTime                    @db.Timestamptz(3)
+  reason     String?
+  locationId String?
+  worker     Worker                      @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  location   Location?                   @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@index([workerId, locationId, startsAt, endsAt])
+}
+
+enum AppointmentStatus {
+  PENDING          @map("pending")
+  CONFIRMED        @map("confirmed")
+  CHECKED_IN       @map("checked_in")
+  IN_PROGRESS      @map("in_progress")
+  COMPLETED        @map("completed")
+  CANCELLED_CLIENT @map("cancelled_client")
+  CANCELLED_SALON  @map("cancelled_salon")
+  NO_SHOW          @map("no_show")
+}
+
+model Booking {
+  id                     String                     @id @default(cuid())
+  businessId             String
+  business               Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId             String
+  location               Location                   @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Restrict)
+  clientId               String?
+  client                 Client?                    @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
+  name                   String
+  phone                  String
+  email                  String?
+  description            String?
+  startTime              DateTime                   @db.Timestamptz(3)
+  endTime                DateTime                   @db.Timestamptz(3)
+  totalPrice             Float?
+  status                 AppointmentStatus          @default(PENDING)
+  bookedWithAnyWorker    Boolean                    @default(false)
+  idempotencyKey         String?
+  idempotencyFingerprint String?
+  appointments           Appointment[]
+  confirmationTokens     BookingConfirmationToken[]
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([id, businessId, locationId])
+  @@index([clientId, startTime])
+  @@index([businessId, startTime])
+  @@index([locationId, startTime])
+}
+
+model Appointment {
+  id                     String                     @id @default(cuid())
+  userId                 String? // Optional: For registered users who book appointments
+  user                   User?                      @relation(fields: [userId], references: [id])
+  serviceId              Int
+  service                Service                    @relation(fields: [serviceId, businessId], references: [id, businessId])
+  workerId               Int
+  worker                 Worker                     @relation(fields: [workerId, businessId], references: [id, businessId])
+  dateCreated            DateTime                   @default(now())
+  startTime              DateTime                   @db.Timestamptz(3)
+  endTime                DateTime                   @db.Timestamptz(3)
+  name                   String
+  phone                  String
+  email                  String?
+  description            String?
+  price                  Float?
+  status                 AppointmentStatus          @default(PENDING)
+  updatedAt              DateTime                   @updatedAt
+  businessId             String
+  business               Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId             String
+  location               Location                   @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Restrict)
+  clientId               String?
+  client                 Client?                    @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
+  idempotencyKey         String?
+  idempotencyFingerprint String?
+  bookedWithAnyWorker    Boolean                    @default(false)
+  bookingId              String?
+  bookingSequence        Int?
+  booking                Booking?                   @relation(fields: [bookingId, businessId, locationId], references: [id, businessId, locationId], onDelete: Cascade)
+  confirmationTokens     BookingConfirmationToken[]
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([bookingId, bookingSequence])
+  @@unique([bookingId, serviceId])
+  @@index([clientId, startTime])
+  @@index([businessId, startTime])
+  @@index([locationId, startTime])
+  @@index([locationId, status, startTime])
+  @@index([businessId, status, startTime])
+  @@index([workerId, startTime, endTime])
+  @@index([status, startTime])
+}
+
+model BookingConfirmationToken {
+  id            String       @id @default(cuid())
+  appointmentId String?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  bookingId     String?
+  booking       Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tokenHash     String       @unique
+  expiresAt     DateTime     @db.Timestamptz(3)
+  createdAt     DateTime     @default(now())
+
+  @@index([appointmentId, expiresAt])
+  @@index([bookingId, expiresAt])
+}

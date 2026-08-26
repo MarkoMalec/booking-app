@@ -1,0 +1,133 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { prisma } from "~/lib/prisma";
+import { businessSettingsSchema } from "~/lib/scheduling/contracts";
+import { requireLocationPermission } from "~/lib/api/authorization";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+
+export async function GET() {
+  const access = await requireLocationPermission(
+    PERMISSIONS.LOCATION_SETTINGS_MANAGE,
+  );
+  if (!access.ok) return access.response;
+
+  const location = await prisma.location.findUnique({
+    where: { id: access.location.id },
+    include: {
+      settings: true,
+      openingHours: { orderBy: { dayOfWeek: "asc" } },
+      closures: { orderBy: { startsAt: "asc" } },
+    },
+  });
+  if (!location?.settings) {
+    return NextResponse.json(
+      { error: "Scheduling settings are missing." },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({
+    ...location.settings,
+    timezone: location.timezone,
+    openingHours: location.openingHours,
+    closures: location.closures,
+  });
+}
+
+export async function PUT(request: NextRequest) {
+  const access = await requireLocationPermission(
+    PERMISSIONS.LOCATION_SETTINGS_MANAGE,
+  );
+  if (!access.ok) return access.response;
+  const businessId = access.context.business.id;
+  const locationId = access.location.id;
+
+  const parsed = businessSettingsSchema.safeParse(await request.json());
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid scheduling settings.", issues: parsed.error.flatten() },
+      { status: 400 },
+    );
+  }
+
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: parsed.data.timezone }).format();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid IANA timezone." },
+      { status: 400 },
+    );
+  }
+
+  const { openingHours, closures, ...settings } = parsed.data;
+  const saved = await prisma.$transaction(async (transaction) => {
+    const workerIds = await transaction.worker.findMany({
+      where: {
+        businessId,
+        OR: [
+          { locationAssignments: { some: { locationId } } },
+          {
+            transfers: {
+              some: {
+                destinationLocationId: locationId,
+                status: "APPROVED",
+                endsAt: { gt: new Date() },
+              },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+      orderBy: { id: "asc" },
+    });
+    for (const worker of workerIds) {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(20260825, ${worker.id}::integer)`;
+    }
+    await transaction.location.update({
+      where: { id: locationId },
+      data: { timezone: settings.timezone },
+    });
+    const bookingSettings = {
+      bookingHorizonDays: settings.bookingHorizonDays,
+      minimumLeadMinutes: settings.minimumLeadMinutes,
+      slotIntervalMinutes: settings.slotIntervalMinutes,
+      onlineBookingSlotMode: settings.onlineBookingSlotMode,
+      multiServiceBookingMode: settings.multiServiceBookingMode,
+      maxInterServiceWaitMinutes: settings.maxInterServiceWaitMinutes,
+    };
+    await transaction.locationSettings.upsert({
+      where: { locationId },
+      create: { businessId, locationId, ...bookingSettings },
+      update: bookingSettings,
+    });
+    await transaction.locationOpeningHour.deleteMany({
+      where: { locationId },
+    });
+    await transaction.locationOpeningHour.createMany({
+      data: openingHours.map((entry) => ({
+        locationId,
+        ...entry,
+      })),
+    });
+    await transaction.locationClosure.deleteMany({
+      where: { locationId },
+    });
+    if (closures.length) {
+      await transaction.locationClosure.createMany({
+        data: closures.map((entry) => ({
+          locationId,
+          ...entry,
+        })),
+      });
+    }
+    return transaction.location.findUniqueOrThrow({
+      where: { id: locationId },
+      include: {
+        settings: true,
+        openingHours: { orderBy: { dayOfWeek: "asc" } },
+        closures: { orderBy: { startsAt: "asc" } },
+      },
+    });
+  });
+
+  return NextResponse.json(saved);
+}
