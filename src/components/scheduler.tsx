@@ -37,14 +37,11 @@ import frNumberingSystem from "@syncfusion/ej2-cldr-data/supplemental/numberingS
 import { Avatar, AvatarImage } from "./ui/avatar";
 import { useMutatingFetch } from "~/lib/hooks/useMutatingFetch";
 import toast from "react-hot-toast";
-import { registerLicense } from "@syncfusion/ej2-base";
 import {
   type DbAppointment,
   type SchedulerEvent,
   mergeDbIntoEvent,
 } from "~/lib/scheduler/adapters";
-
-registerLicense(process.env.NEXT_PUBLIC_SYNCFUSION_LICENCE ?? "");
 
 loadCldr(frNumberData, frtimeZoneData, frGregorian, frNumberingSystem);
 

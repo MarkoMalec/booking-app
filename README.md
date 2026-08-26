@@ -15,9 +15,9 @@ public booking API.
 5. Run `npm run dev` and open `http://localhost:3001`.
 
 Keep the Syncfusion key out of Git. For clean installs and deployments, set
-both `SYNCFUSION_LICENSE` (used during `postinstall`) and
-`NEXT_PUBLIC_SYNCFUSION_LICENCE` (used by the browser scheduler) to the same
-licensed value.
+`SYNCFUSION_LICENSE` as a private build-time environment variable. The
+`postinstall` activation step registers it without placing the raw key in the
+browser environment.
 
 The Emm Beauty website runs separately at `http://localhost:3000` and is
 allowed by the default local CORS/embed configuration.
