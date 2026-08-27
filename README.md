@@ -70,7 +70,35 @@ An explicit mount target and desktop starting height are optional:
 The installer creates an origin-checked iframe, uses the full dynamic viewport
 on screens below 768px, and applies authenticated resize messages on larger
 screens. A completed booking dispatches `emm-booking:success` on the generated
-widget element. Programmatic installations may call:
+widget element.
+
+The same script can also create an isolated floating button. Its styles live in
+a shadow root, so WordPress themes and host-page CSS cannot accidentally change
+the button or booking overlay:
+
+```html
+<script
+  src="https://booking.example.com/booking-widget.js"
+  data-business="your-business-slug"
+  data-mode="floating"
+  data-position="bottom-right"
+  data-button-text="Rezerviraj termin"
+  data-button-style="icon-text"
+  data-color="#18181B"
+  data-opening="fullscreen"
+></script>
+```
+
+`data-opening` accepts `modal`, `side-panel`, or `fullscreen`. Full-screen mode
+expands a circle from the clicked button before revealing the booking form and
+automatically honors the visitor's reduced-motion preference.
+
+To use a site's existing button, set its link to `#emm-booking` and use
+`data-mode="custom"` on the installer. JavaScript-created buttons are supported
+because the installer listens for clicks through event delegation. Advanced
+integrations may instead provide a selector with `data-trigger`.
+
+Programmatic installations may call:
 
 ```js
 const widget = window.EmmBookingWidget.mount({
@@ -81,6 +109,8 @@ const widget = window.EmmBookingWidget.mount({
     console.log(confirmationToken);
   },
 });
+
+// Overlay modes also expose widget.open() and widget.close().
 
 // Later, if needed:
 widget.destroy();
