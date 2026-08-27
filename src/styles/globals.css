@@ -80,6 +80,77 @@
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
+
+  /* Dashboard palette, sampled from the product landing page. */
+  .dashboard-theme {
+    --background: 40.9 47.8% 91%;
+    --foreground: 153.6 34.2% 14.3%;
+    --card: 40 100% 98.8%;
+    --card-foreground: 153.6 34.2% 14.3%;
+    --popover: 40 100% 98.8%;
+    --popover-foreground: 153.6 34.2% 14.3%;
+    --primary: 153.6 34.2% 14.3%;
+    --primary-foreground: 40 100% 98.8%;
+    --secondary: 156 18.5% 89.4%;
+    --secondary-foreground: 153.6 34.2% 14.3%;
+    --muted: 40 29% 87.8%;
+    --muted-foreground: 152.7 11.8% 36.5%;
+    --accent: 21.3 54.4% 88.8%;
+    --accent-foreground: 153.6 34.2% 14.3%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 35.6 24.3% 78.2%;
+    --input: 35.6 24.3% 78.2%;
+    --ring: 18.3 60.2% 49.2%;
+    --chart-1: 19.4 66.5% 54.3%;
+    --chart-2: 150 27.9% 26.7%;
+    --chart-3: 158.7 18.1% 66.5%;
+    --chart-4: 40.4 62.2% 56.5%;
+    --chart-5: 16.8 47.1% 44.5%;
+    --sidebar-background: 153.6 34.2% 14.3%;
+    --sidebar-foreground: 40.9 47.8% 91%;
+    --sidebar-primary: 40.9 47.8% 91%;
+    --sidebar-primary-foreground: 153.6 34.2% 14.3%;
+    --sidebar-accent: 19.4 66.5% 54.3%;
+    --sidebar-accent-foreground: 150 36% 9.8%;
+    --sidebar-border: 150 27.9% 26.7%;
+    --sidebar-ring: 19.4 66.5% 54.3%;
+  }
+
+  .dark .dashboard-theme {
+    --background: 150 36% 9.8%;
+    --foreground: 40.9 47.8% 91%;
+    --card: 153.6 34.2% 14.3%;
+    --card-foreground: 40.9 47.8% 91%;
+    --popover: 153.6 34.2% 14.3%;
+    --popover-foreground: 40.9 47.8% 91%;
+    --primary: 158.7 18.1% 66.5%;
+    --primary-foreground: 150 36% 9.8%;
+    --secondary: 152.9 27.4% 22.2%;
+    --secondary-foreground: 40.9 47.8% 91%;
+    --muted: 152.9 27.4% 22.2%;
+    --muted-foreground: 155.3 13.6% 75.5%;
+    --accent: 150 27.9% 26.7%;
+    --accent-foreground: 40.9 47.8% 91%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 150 27.9% 26.7%;
+    --input: 151.8 22.7% 29.4%;
+    --ring: 19.4 66.5% 54.3%;
+    --chart-1: 19.4 66.5% 54.3%;
+    --chart-2: 158.7 18.1% 66.5%;
+    --chart-3: 40.4 62.2% 56.5%;
+    --chart-4: 150 27.9% 26.7%;
+    --chart-5: 16.8 47.1% 44.5%;
+    --sidebar-background: 152 40.5% 7.3%;
+    --sidebar-foreground: 40.9 47.8% 91%;
+    --sidebar-primary: 158.7 18.1% 66.5%;
+    --sidebar-primary-foreground: 150 36% 9.8%;
+    --sidebar-accent: 19.4 66.5% 54.3%;
+    --sidebar-accent-foreground: 150 36% 9.8%;
+    --sidebar-border: 152.9 27.4% 22.2%;
+    --sidebar-ring: 19.4 66.5% 54.3%;
+  }
 }
 
 html:has(.booking-embed-root),

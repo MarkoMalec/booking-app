@@ -41,7 +41,7 @@ export default async function BusinessDashboardLayout({
         disableTransitionOnChange
         enableSystem
       >
-        <SidebarProvider>
+        <SidebarProvider className="dashboard-theme">
           <AppSidebar
             user={session.user}
             businessSlug={context.business.slug}
