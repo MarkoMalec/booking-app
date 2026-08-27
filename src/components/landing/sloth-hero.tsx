@@ -370,7 +370,7 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
           preload="auto"
           tabIndex={-1}
           aria-hidden="true"
-          className="-bottom-24 absolute left-1/2 h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none sm:inset-0 sm:h-full sm:w-full sm:max-w-full sm:translate-x-0 sm:scale-[0.8] sm:object-cover sm:object-center"
+          className="absolute left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none sm:inset-0 sm:h-full sm:w-full sm:max-w-full sm:translate-x-0 sm:scale-[0.8] sm:object-cover sm:object-center"
         />
         <Image
           src="/assets/sloth-poses/center-newer.jpg"
@@ -380,7 +380,7 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
           priority
           sizes="(max-width: 639px) 180vw, 100vw"
           aria-hidden="true"
-          className={`-bottom-24 absolute left-1/2 h-auto w-[180%] max-w-none -translate-x-1/2 select-none transition-opacity duration-300 ease-out motion-reduce:duration-0 sm:inset-0 sm:h-full sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center ${isCentered ? "opacity-0" : "opacity-0"}`}
+          className={`absolute left-[70%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none transition-opacity duration-300 ease-out motion-reduce:duration-0 sm:inset-0 sm:h-full sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center ${isCentered ? "opacity-0" : "opacity-0"}`}
         />
       </div>
 
@@ -439,7 +439,7 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
             </span>
           </h1>
 
-          <p className="mt-7 max-w-lg text-pretty text-base leading-7 opacity-0 sm:opacity-1 sm:text-[#183126]/65 sm:text-lg sm:leading-8">
+          <p className="mt-7 max-w-[170px] sm:max-w-md lg:max-w-lg text-pretty text-base leading-7 sm:text-[#183126]/65 sm:text-lg sm:leading-8">
             Klijenti rezerviraju online, a vaš tim vodi usluge, raspored i
             termine na jednom mirnom mjestu.
           </p>
