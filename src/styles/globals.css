@@ -184,6 +184,10 @@ body:has(.booking-embed-root) {
   }
 }
 
+body:has(.landing-page) {
+  background-color: #f3ecdd;
+}
+
 .templatewrap {
   text-align: center;
   width: 100%;

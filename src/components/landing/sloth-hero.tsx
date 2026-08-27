@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, CalendarCheck, LogIn } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { gsap } from "gsap";
 import {
   useCallback,
@@ -57,11 +57,7 @@ function getDirectionName(angle: number): Direction {
   return directionNames[index] ?? "up";
 }
 
-type SlothHeroProps = {
-  bookingHref: string;
-};
-
-export function SlothHero({ bookingHref }: SlothHeroProps) {
+export function SlothHero() {
   const heroRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
@@ -155,14 +151,14 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
       Math.min(videoRect.width, videoRect.height) * 0.065,
     );
 
-    hero.style.setProperty(
-      "--cursor-x",
-      `${pointerRef.current.x - heroRect.left}px`,
-    );
-    hero.style.setProperty(
-      "--cursor-y",
-      `${pointerRef.current.y - heroRect.top}px`,
-    );
+    // hero.style.setProperty(
+    //   "--cursor-x",
+    //   `${pointerRef.current.x - heroRect.left}px`,
+    // );
+    // hero.style.setProperty(
+    //   "--cursor-y",
+    //   `${pointerRef.current.y - heroRect.top}px`,
+    // );
 
     if (Math.hypot(deltaX, deltaY) < deadZone) {
       setCentered(true);
@@ -347,13 +343,13 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
       ref={heroRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative isolate min-h-[820px] overflow-hidden text-[#183126] [--cursor-x:75%] [--cursor-y:35%] lg:min-h-svh"
+      className="relative isolate min-h-[820px] overflow-hidden pt-16 text-[#183126] [--cursor-x:75%] [--cursor-y:35%] sm:overflow-visible lg:min-h-svh"
     >
       <div
         role="img"
         aria-label="Sloth character that smoothly follows the cursor"
         data-direction={direction}
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+        className="pointer-events-none absolute inset-0"
       >
         <video
           ref={videoRef}
@@ -363,7 +359,7 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
           preload="auto"
           tabIndex={-1}
           aria-hidden="true"
-          className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none sm:inset-0 sm:h-full sm:w-full sm:max-w-full sm:translate-x-0 sm:scale-[0.7] sm:object-cover sm:object-center"
+          className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-80px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
         />
         <Image
           src="/assets/sloth-poses/center-newer.jpg"
@@ -383,40 +379,15 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden [background:linear-gradient(90deg,rgba(243,236,221,0.98)_0%,rgba(243,236,221,0.88)_25%,rgba(243,236,221,0.28)_42%,rgba(243,236,221,0)_58%)] sm:block"
+        className="pointer-events-none absolute inset-0 hidden [background:linear-gradient(90deg,rgba(243,236,221,0.98)_0%,rgba(243,236,221,0.88)_25%,rgba(243,236,221,0.28)_42%,rgba(243,236,221,0)_58%)] sm:hidden"
       />
-      <div
+      {/* <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 [background:radial-gradient(360px_circle_at_var(--cursor-x)_var(--cursor-y),rgba(255,255,255,0.36),transparent_72%)] motion-reduce:hidden ${isTracking ? "lg:opacity-100" : ""}`}
-      />
+      /> */}
 
-      <nav className="relative z-20 mx-auto flex w-full max-w-[1600px] items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
-        <Link
-          href="/"
-          aria-label="Booking početna stranica"
-          className="text-xl font-semibold tracking-[-0.04em]"
-        >
-          sloth<span className="text-[#d86f3d]">.</span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/prijava"
-            className="hidden items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/50 sm:flex"
-          >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            Prijava
-          </Link>
-          <Link
-            href={bookingHref}
-            className="rounded-full bg-[#183126] px-5 py-2.5 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
-          >
-            Rezerviraj termin
-          </Link>
-        </div>
-      </nav>
-
-      <div className="relative z-10 mx-auto flex w-full max-w-[1600px] px-6 pb-16 pt-12 sm:min-h-[680px] sm:items-center sm:px-10 sm:pb-28 sm:pt-4 lg:px-14">
-        <div className="max-w-xl sm:max-w-[34rem]">
+      <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[780px] sm:items-center sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
+        <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-end">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d86f3d] opacity-60 motion-reduce:animate-none" />
@@ -431,33 +402,34 @@ export function SlothHero({ bookingHref }: SlothHeroProps) {
               bez žurbe.
             </span>
           </h1>
+        </div>
 
-          <p className="mt-7 max-w-[170px] text-pretty text-base leading-7 sm:max-w-md sm:text-lg sm:leading-8 sm:text-[#183126]/65 lg:max-w-lg">
+        <div className="mt-7 max-w-xl sm:max-w-[34rem] xl:col-start-3 xl:mt-0 xl:max-w-[23rem] xl:self-end xl:justify-self-end">
+          <p className="max-w-[170px] text-pretty text-base leading-7 sm:max-w-md sm:text-lg sm:leading-8 sm:text-[#183126]/65 xl:text-xl xl:text-[#183126]/70">
             Klijenti rezerviraju online, a vaš tim vodi usluge, raspored i
             termine na jednom mirnom mjestu.
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row xl:mt-9 xl:items-start">
             <Link
-              href={bookingHref}
+              href="/cijene"
               className="group inline-flex items-center justify-center gap-3 rounded-full bg-[#d86f3d] px-6 py-3.5 font-medium text-white shadow-[0_14px_35px_rgba(161,77,39,0.22)] transition-all hover:-translate-y-0.5 hover:bg-[#c96032]"
             >
-              <CalendarCheck className="h-5 w-5" aria-hidden="true" />
-              Otvori rezervacije
+              Pogledaj planove
               <ArrowUpRight
                 className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </Link>
             <Link
-              href="/prijava"
+              href="/demo"
               className="inline-flex items-center justify-center rounded-full border border-[#183126]/15 bg-white/50 px-6 py-3.5 font-medium backdrop-blur-sm transition-colors hover:bg-white/80"
             >
-              Prijava za djelatnike
+              Demo
             </Link>
           </div>
 
-          <div className="mt-9 hidden items-center gap-5 text-sm text-[#183126]/55 sm:flex">
+          <div className="mt-9 hidden items-center gap-5 text-sm text-[#183126]/55 sm:flex xl:mt-8 xl:gap-3">
             <div className="flex -space-x-2" aria-hidden="true">
               {["#315744", "#d86f3d", "#9ab9ae"].map((color) => (
                 <span
