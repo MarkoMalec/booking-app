@@ -16,21 +16,6 @@ const presetSelect = {
   sortOrder: true,
 } satisfies Prisma.ShiftPresetSelect;
 
-export async function GET() {
-  const access = await requireLocationPermission(PERMISSIONS.SCHEDULES_MANAGE);
-  if (!access.ok) return access.response;
-
-  const presets = await prisma.shiftPreset.findMany({
-    where: {
-      businessId: access.context.business.id,
-      locationId: access.location.id,
-    },
-    orderBy: [{ isActive: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
-    select: presetSelect,
-  });
-  return NextResponse.json({ presets });
-}
-
 export async function POST(request: NextRequest) {
   const access = await requireLocationPermission(PERMISSIONS.SCHEDULES_MANAGE);
   if (!access.ok) return access.response;

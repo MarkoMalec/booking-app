@@ -34,6 +34,7 @@ export type DashboardContext = {
     id: string;
     slug: string;
     name: string;
+    timezone: string;
   };
   locations: DashboardLocation[];
   activeLocation: DashboardLocation | null;
@@ -45,11 +46,12 @@ export async function resolveDashboardContext(
   routeScope?: AdminRouteScope | null,
 ): Promise<DashboardContext | null> {
   const business = await prisma.business.findUnique({
+    relationLoadStrategy: "join",
     where: { id: actor.businessId },
     select: {
       id: true,
       slug: true,
-      settings: { select: { businessName: true } },
+      settings: { select: { businessName: true, timezone: true } },
       locations: {
         where: { status: "ACTIVE" },
         orderBy: [{ name: "asc" }, { createdAt: "asc" }],
@@ -102,6 +104,7 @@ export async function resolveDashboardContext(
       id: business.id,
       slug: business.slug,
       name: business.settings?.businessName ?? "Poslovanje",
+      timezone: business.settings?.timezone ?? "Europe/Zagreb",
     },
     locations,
     activeLocation,

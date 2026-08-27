@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   CalendarClock,
@@ -217,6 +218,8 @@ export function AbsenceOverview({
   canManageLocationIds,
   initialType = "ALL",
   initialWorkerId = "ALL",
+  initialYear,
+  availableYears,
 }: {
   initialAbsences: AbsenceRecord[];
   workers: WorkerOption[];
@@ -225,24 +228,20 @@ export function AbsenceOverview({
   canManageLocationIds: string[];
   initialType?: "ALL" | AbsenceType;
   initialWorkerId?: string;
+  initialYear: number;
+  availableYears: number[];
 }) {
   const scopedAdminPath = useAdminPath();
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [absences, setAbsences] = useState(initialAbsences);
   const [typeFilter, setTypeFilter] = useState<"ALL" | AbsenceType>(
     initialType,
   );
   const [workerFilter, setWorkerFilter] = useState(initialWorkerId);
   const [query, setQuery] = useState("");
-  const currentYear = new Date().getFullYear();
-  const years = useMemo(() => {
-    const values = new Set([currentYear]);
-    absences.forEach((absence) => {
-      values.add(new Date(absence.startsAt).getFullYear());
-      values.add(new Date(absence.endsAt).getFullYear());
-    });
-    return [...values].sort((left, right) => right - left);
-  }, [absences, currentYear]);
-  const [year, setYear] = useState(String(currentYear));
+  const [year, setYear] = useState(String(initialYear));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<AbsenceFormValue | null>(null);
   const [saving, setSaving] = useState(false);
@@ -251,6 +250,12 @@ export function AbsenceOverview({
     canManageLocationIds.includes(location.id),
   );
   const now = Date.now();
+  const changeYear = (value: string) => {
+    setYear(value);
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("year", value);
+    router.replace(`${pathname}?${next.toString()}`);
+  };
 
   const filteredAbsences = useMemo(() => {
     const selectedYear = Number(year);
@@ -544,12 +549,12 @@ export function AbsenceOverview({
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={year} onValueChange={setYear}>
+              <Select value={year} onValueChange={changeYear}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {years.map((value) => (
+                  {availableYears.map((value) => (
                     <SelectItem key={value} value={String(value)}>
                       {value}.
                     </SelectItem>

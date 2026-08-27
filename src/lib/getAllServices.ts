@@ -1,62 +1,14 @@
-"use server";
-
+import type { Prisma } from "@prisma/client";
 import { prisma } from "~/lib/prisma";
-
-export async function getAllCategories(businessId: string) {
-  const services = await prisma.serviceCategory.findMany({
-    where: { businessId },
-    include: {
-      services: {
-        include: {
-          workers: {
-            include: {
-              worker: {
-                include: {
-                  user: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  return services.map((serviceCategory) => ({
-    id: serviceCategory.id,
-    name: serviceCategory.name,
-    services: serviceCategory.services.map((service) => ({
-      id: service.id,
-      name: service.name,
-      color: "#bbdc00",
-      duration: service.duration,
-      description: service.description,
-      price: service.price,
-      workers: service.workers.map((workerService) => {
-        const worker = workerService.worker;
-        const user = worker.user;
-
-        return {
-          id: worker.id,
-          userId: worker.userId,
-          name: user?.name || "Unknown",
-          email: user?.email || null,
-          image: user?.image || undefined,
-          color: worker.color || "#000",
-          bio: user.bio || null,
-          customDuration: workerService.customDuration || service.duration, // Use worker-specific duration if available
-        };
-      }),
-    })),
-  }));
-}
 
 export async function getAllServices(
   businessId: string,
   locationId?: string,
   workerIds?: number[],
+  workerWhere?: Prisma.WorkerWhereInput,
 ) {
   const services = await prisma.service.findMany({
+    relationLoadStrategy: "join",
     where: {
       businessId,
       ...(locationId
@@ -65,11 +17,27 @@ export async function getAllServices(
     },
     include: {
       workers: {
-        where: workerIds ? { workerId: { in: workerIds } } : undefined,
-        include: {
+        where:
+          workerIds || workerWhere
+            ? {
+                ...(workerIds ? { workerId: { in: workerIds } } : {}),
+                ...(workerWhere ? { worker: workerWhere } : {}),
+              }
+            : undefined,
+        select: {
+          customDuration: true,
           worker: {
-            include: {
-              user: true,
+            select: {
+              id: true,
+              userId: true,
+              color: true,
+              user: {
+                select: {
+                  name: true,
+                  email: true,
+                  image: true,
+                },
+              },
             },
           },
         },
@@ -103,11 +71,11 @@ export async function getAllServices(
       return {
         id: worker.id,
         userId: worker.userId,
-        name: user?.name || "Unknown",
-        email: user?.email || null,
-        image: user?.image || undefined,
-        color: worker.color || "#000",
-        customDuration: workerService.customDuration || service.duration, // Koristi worker-specific duration ako nije null
+        name: user.name ?? "Unknown",
+        email: user.email,
+        image: user.image ?? undefined,
+        color: worker.color ?? "#000",
+        customDuration: workerService.customDuration ?? service.duration,
       };
     }),
   }));

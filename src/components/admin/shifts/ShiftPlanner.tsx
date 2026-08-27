@@ -60,6 +60,7 @@ import {
   weekdayForScheduleDate,
 } from "~/lib/scheduling/shiftRecurrence";
 import { cn } from "~/lib/utils";
+import type { ShiftPlannerData } from "~/lib/scheduling/planner";
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = [
@@ -281,22 +282,29 @@ export function ShiftPlanner({
   today,
   canManage,
   initialWorkerId,
+  initialData,
 }: {
   locationName: string;
   today: string;
   canManage: boolean;
   initialWorkerId?: number;
+  initialData: ShiftPlannerData;
 }) {
   const optimisticIdRef = useRef(0);
   const pendingDropKeysRef = useRef(new Set<string>());
+  const initialRangeRef = useRef<string | null>(
+    `${initialData.from}:${initialData.to}`,
+  );
   const [view, setView] = useState<PlannerView>("WEEK");
   const [focusDate, setFocusDate] = useState(today);
-  const [workers, setWorkers] = useState<Worker[]>([]);
-  const [shifts, setShifts] = useState<ShiftRule[]>([]);
+  const [workers, setWorkers] = useState<Worker[]>(initialData.workers);
+  const [shifts, setShifts] = useState<ShiftRule[]>(initialData.shifts);
   const [pendingShifts, setPendingShifts] = useState<ShiftRule[]>([]);
-  const [presets, setPresets] = useState<Preset[]>([]);
-  const [activePresetId, setActivePresetId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [presets, setPresets] = useState<Preset[]>(initialData.presets);
+  const [activePresetId, setActivePresetId] = useState<number | null>(
+    initialData.presets.find((preset) => preset.isActive)?.id ?? null,
+  );
+  const [loading, setLoading] = useState(false);
   const [mutationCount, setMutationCount] = useState(0);
   const [presetDialogOpen, setPresetDialogOpen] = useState(false);
   const [rangeDialogOpen, setRangeDialogOpen] = useState(false);
@@ -345,14 +353,13 @@ export function ShiftPlanner({
   const loadPlanner = useCallback(async () => {
     setLoading(true);
     try {
-      const [planner, presetResponse] = await Promise.all([
-        jsonRequest<{ workers: Worker[]; shifts: ShiftRule[] }>(
-          `/api/admin/scheduling/shift-assignments?from=${visibleRange.from}&to=${visibleRange.to}`,
-        ),
-        jsonRequest<{ presets: Preset[] }>(
-          "/api/admin/scheduling/shift-presets",
-        ),
-      ]);
+      const planner = await jsonRequest<{
+        workers: Worker[];
+        shifts: ShiftRule[];
+        presets: Preset[];
+      }>(
+        `/api/admin/scheduling/shift-assignments?from=${visibleRange.from}&to=${visibleRange.to}`,
+      );
       setWorkers(planner.workers);
       setShifts(planner.shifts);
       setPendingShifts((current) =>
@@ -363,14 +370,12 @@ export function ShiftPlanner({
             ),
         ),
       );
-      setPresets(presetResponse.presets);
+      setPresets(planner.presets);
       setActivePresetId((current) => {
-        if (presetResponse.presets.some((preset) => preset.id === current)) {
+        if (planner.presets.some((preset) => preset.id === current)) {
           return current;
         }
-        return (
-          presetResponse.presets.find((preset) => preset.isActive)?.id ?? null
-        );
+        return planner.presets.find((preset) => preset.isActive)?.id ?? null;
       });
       return true;
     } catch (error) {
@@ -384,8 +389,13 @@ export function ShiftPlanner({
   }, [visibleRange.from, visibleRange.to]);
 
   useEffect(() => {
+    const rangeKey = `${visibleRange.from}:${visibleRange.to}`;
+    if (initialRangeRef.current === rangeKey) {
+      initialRangeRef.current = null;
+      return;
+    }
     void loadPlanner();
-  }, [loadPlanner]);
+  }, [loadPlanner, visibleRange.from, visibleRange.to]);
 
   const assign = useCallback(
     async (

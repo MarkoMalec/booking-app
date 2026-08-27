@@ -52,6 +52,7 @@ const SCHEDULER_HOUR_HEIGHT_PX = 80;
 
 interface SchedulerProps {
   appointments: SchedulerEvent[];
+  initialRange: { from: string; to: string };
   services: Array<{
     id: number;
     name: string;
@@ -80,6 +81,7 @@ function cloneSchedulerEvent(event: SchedulerEvent): SchedulerEvent {
 
 const Scheduler = ({
   appointments,
+  initialRange,
   services,
   workers,
   slotIntervalMinutes,
@@ -93,6 +95,8 @@ const Scheduler = ({
   >(() => appointments);
   const dragRollbackRef = useRef(new Map<string, SchedulerEvent>());
   const dragSaveVersionRef = useRef(new Map<string, number>());
+  const refreshVersionRef = useRef(0);
+  const [loadedRange, setLoadedRange] = useState(initialRange);
 
   const { doFetch } = useMutatingFetch();
 
@@ -123,15 +127,16 @@ const Scheduler = ({
     [canManageAppointments, realTimeAppointments],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    const refreshAppointments = async () => {
+  const refreshAppointments = useCallback(
+    async (range: { from: string; to: string }) => {
       if (dragSaveVersionRef.current.size > 0) return;
+      const version = ++refreshVersionRef.current;
       try {
-        const response = await fetch("/api/admin/appointments", {
+        const query = new URLSearchParams(range);
+        const response = await fetch(`/api/admin/appointments?${query}`, {
           cache: "no-store",
         });
-        if (!response.ok || cancelled) return;
+        if (!response.ok || refreshVersionRef.current !== version) return;
         const body = (await response.json()) as {
           appointments: Array<
             Omit<SchedulerEvent, "startTime" | "endTime" | "dateCreated"> & {
@@ -152,19 +157,57 @@ const Scheduler = ({
       } catch {
         // Keep the currently rendered calendar when a background refresh fails.
       }
-    };
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
 
     const interval = window.setInterval(() => {
-      void refreshAppointments();
+      if (!cancelled) void refreshAppointments(loadedRange);
     }, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [loadedRange, refreshAppointments]);
+
+  const scheduleDate = useCallback(
+    (date: Date) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(date);
+      const value = Object.fromEntries(
+        parts.map((part) => [part.type, part.value]),
+      );
+      return `${value.year}-${value.month}-${value.day}`;
+    },
+    [timezone],
+  );
+
+  const refreshVisibleRange = useCallback(() => {
+    const dates = scheduleRef.current?.getCurrentViewDates() ?? [];
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    if (!first || !last) return;
+    const range = { from: scheduleDate(first), to: scheduleDate(last) };
+    setLoadedRange(range);
+    void refreshAppointments(range);
+  }, [refreshAppointments, scheduleDate]);
 
   const onActionComplete = useCallback(
     (args: ActionEventArgs) => {
+      if (
+        args.requestType === "dateNavigate" ||
+        args.requestType === "viewNavigate"
+      ) {
+        window.requestAnimationFrame(refreshVisibleRange);
+        return;
+      }
       if (!canManageAppointments) return;
       if (args.requestType === "eventChanged") {
         const records = Array.isArray(args.data) ? args.data : [args.data];
@@ -262,7 +305,7 @@ const Scheduler = ({
         );
       }
     },
-    [canManageAppointments, doFetch, locationId],
+    [canManageAppointments, doFetch, locationId, refreshVisibleRange],
   );
 
   // Intercept creation before Scheduler inserts a placeholder event

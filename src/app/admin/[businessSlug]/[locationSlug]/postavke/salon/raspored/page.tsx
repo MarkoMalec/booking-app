@@ -1,1 +1,93 @@
-export { default } from "~/app/admin/postavke/salon/raspored/page";
+import { BusinessScheduleEditor } from "~/components/admin/SchedulingSettingsForm";
+import { hasPermission } from "~/lib/authorization/check";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { getDashboardPageContext } from "~/lib/location/context";
+import { prisma } from "~/lib/prisma";
+
+export default async function SalonSchedulingPage() {
+  const context = await getDashboardPageContext();
+  const location = context.activeLocation;
+  if (
+    !location ||
+    !hasPermission(context.actor, PERMISSIONS.LOCATION_SETTINGS_MANAGE, {
+      businessId: context.business.id,
+      locationId: location.id,
+    })
+  ) {
+    return (
+      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
+        <h1 className="text-2xl font-semibold">
+          Odaberite lokaciju koju vodite
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          Radno vrijeme i booking pravila uvijek pripadaju jednoj lokaciji.
+        </p>
+      </div>
+    );
+  }
+  const data = await prisma.location.findUniqueOrThrow({
+    relationLoadStrategy: "join",
+    where: { id: location.id },
+    select: {
+      timezone: true,
+      settings: {
+        select: {
+          bookingHorizonDays: true,
+          minimumLeadMinutes: true,
+          slotIntervalMinutes: true,
+          onlineBookingSlotMode: true,
+          multiServiceBookingMode: true,
+          maxInterServiceWaitMinutes: true,
+        },
+      },
+      openingHours: {
+        orderBy: { dayOfWeek: "asc" },
+        select: {
+          dayOfWeek: true,
+          opensAt: true,
+          closesAt: true,
+          isClosed: true,
+        },
+      },
+      closures: {
+        where: { endsAt: { gt: new Date() } },
+        orderBy: { startsAt: "asc" },
+        select: { startsAt: true, endsAt: true, reason: true },
+      },
+    },
+  });
+  if (!data.settings) return null;
+
+  return (
+    <BusinessScheduleEditor
+      initialSettings={{
+        timezone: data.timezone,
+        bookingHorizonDays: data.settings.bookingHorizonDays,
+        minimumLeadMinutes: data.settings.minimumLeadMinutes,
+        slotIntervalMinutes: data.settings.slotIntervalMinutes,
+        onlineBookingSlotMode: data.settings.onlineBookingSlotMode,
+        multiServiceBookingMode: data.settings.multiServiceBookingMode,
+        maxInterServiceWaitMinutes: data.settings.maxInterServiceWaitMinutes as
+          | 0
+          | 5
+          | 10
+          | 15,
+        openingHours: data.openingHours.map(
+          ({ dayOfWeek, opensAt, closesAt, isClosed }) => ({
+            dayOfWeek,
+            opensAt,
+            closesAt,
+            isClosed,
+          }),
+        ),
+        closures: data.closures.map((entry) => ({
+          startsAt: entry.startsAt.toISOString(),
+          endsAt: entry.endsAt.toISOString(),
+          reason: entry.reason ?? "",
+        })),
+      }}
+    />
+  );
+}
+
+export const dynamic = "force-dynamic";

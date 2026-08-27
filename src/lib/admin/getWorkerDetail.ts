@@ -1,41 +1,65 @@
 import { cache } from "react";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "~/lib/prisma";
 
-export const getWorkerDetail = cache(
+function workerUserWhere(
+  businessId: string,
+  userId: string,
+  locationId?: string,
+): Prisma.UserWhereInput {
+  const now = new Date();
+  return {
+    id: userId,
+    workerProfile: {
+      businessId,
+      status: "ACTIVE",
+      ...(locationId
+        ? {
+            OR: [
+              {
+                locationAssignments: {
+                  some: {
+                    locationId,
+                    startsAt: { lte: now },
+                    OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+                  },
+                },
+              },
+              {
+                transfers: {
+                  some: {
+                    destinationLocationId: locationId,
+                    status: "APPROVED",
+                    startsAt: { lte: now },
+                    endsAt: { gt: now },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    },
+    memberships: { some: { businessId, status: "ACTIVE" } },
+  };
+}
+
+const membershipSelect = (businessId: string) => ({
+  where: { businessId, status: "ACTIVE" as const },
+  take: 1,
+  select: {
+    businessRole: true,
+    locationMemberships: {
+      where: { status: "ACTIVE" as const },
+      select: { locationId: true, role: true },
+    },
+  },
+});
+
+export const getWorkerSummary = cache(
   (businessId: string, userId: string, locationId?: string) =>
     prisma.user.findFirst({
-      where: {
-        id: userId,
-        workerProfile: {
-          businessId,
-          status: "ACTIVE",
-          ...(locationId
-            ? {
-                OR: [
-                  {
-                    locationAssignments: {
-                      some: {
-                        locationId,
-                        startsAt: { lte: new Date() },
-                        OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }],
-                      },
-                    },
-                  },
-                  {
-                    transfers: {
-                      some: {
-                        destinationLocationId: locationId,
-                        status: "APPROVED",
-                        endsAt: { gt: new Date() },
-                      },
-                    },
-                  },
-                ],
-              }
-            : {}),
-        },
-        memberships: { some: { businessId, status: "ACTIVE" } },
-      },
+      relationLoadStrategy: "join",
+      where: workerUserWhere(businessId, userId, locationId),
       select: {
         id: true,
         name: true,
@@ -43,25 +67,37 @@ export const getWorkerDetail = cache(
         phone: true,
         bio: true,
         image: true,
-        memberships: {
-          where: { businessId, status: "ACTIVE" },
-          take: 1,
-          select: {
-            businessRole: true,
-            locationMemberships: {
-              where: { status: "ACTIVE" },
-              select: { locationId: true, role: true },
-            },
-          },
-        },
+        memberships: membershipSelect(businessId),
+        workerProfile: { select: { id: true, color: true } },
+      },
+    }),
+);
+
+export const getWorkerOverview = cache(
+  (businessId: string, userId: string, locationId?: string) => {
+    const now = new Date();
+    return prisma.user.findFirst({
+      relationLoadStrategy: "join",
+      where: workerUserWhere(businessId, userId, locationId),
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        bio: true,
         workerProfile: {
           select: {
             id: true,
-            color: true,
+            _count: {
+              select: {
+                services: true,
+                shifts: { where: locationId ? { locationId } : undefined },
+              },
+            },
             locationAssignments: {
               where: {
-                startsAt: { lte: new Date() },
-                OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }],
+                startsAt: { lte: now },
+                OR: [{ endsAt: null }, { endsAt: { gt: now } }],
               },
               orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
               select: {
@@ -71,31 +107,9 @@ export const getWorkerDetail = cache(
                 location: { select: { name: true } },
               },
             },
-            services: {
-              select: {
-                serviceId: true,
-                customDuration: true,
-                customPrice: true,
-              },
-            },
-            shifts: {
-              where: locationId ? { locationId } : undefined,
-              orderBy: [{ dayOfWeek: "asc" }, { startsAt: "asc" }],
-            },
-            breaks: {
-              where: {
-                ...(locationId ? { locationId } : {}),
-                workerShiftId: null,
-              },
-              orderBy: [{ dayOfWeek: "asc" }, { startsAt: "asc" }],
-            },
-            scheduleExceptions: {
-              where: locationId ? { locationId } : undefined,
-              orderBy: { startsAt: "asc" },
-            },
             appointments: {
               where: {
-                startTime: { gte: new Date() },
+                startTime: { gte: now },
                 ...(locationId ? { locationId } : {}),
               },
               orderBy: { startTime: "asc" },
@@ -104,10 +118,84 @@ export const getWorkerDetail = cache(
                 id: true,
                 name: true,
                 startTime: true,
-                endTime: true,
-                status: true,
                 locationId: true,
                 service: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  },
+);
+
+export const getWorkerSchedule = cache(
+  (businessId: string, userId: string, locationId: string) => {
+    const historyStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1));
+    return prisma.user.findFirst({
+      relationLoadStrategy: "join",
+      where: workerUserWhere(businessId, userId, locationId),
+      select: {
+        name: true,
+        workerProfile: {
+          select: {
+            id: true,
+            shifts: {
+              where: { locationId },
+              orderBy: [{ dayOfWeek: "asc" }, { startsAt: "asc" }],
+              select: {
+                dayOfWeek: true,
+                startsAt: true,
+                endsAt: true,
+                shiftPresetId: true,
+                effectiveFrom: true,
+                effectiveTo: true,
+                recurrenceKind: true,
+                recurrenceInterval: true,
+                recurrenceAnchor: true,
+              },
+            },
+            breaks: {
+              where: { locationId, workerShiftId: null },
+              orderBy: [{ dayOfWeek: "asc" }, { startsAt: "asc" }],
+              select: {
+                dayOfWeek: true,
+                startsAt: true,
+                endsAt: true,
+                label: true,
+              },
+            },
+            scheduleExceptions: {
+              where: { locationId, endsAt: { gte: historyStart } },
+              orderBy: { startsAt: "asc" },
+              select: {
+                type: true,
+                startsAt: true,
+                endsAt: true,
+                reason: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  },
+);
+
+export const getWorkerServiceAssignments = cache(
+  (businessId: string, userId: string, locationId: string) =>
+    prisma.user.findFirst({
+      relationLoadStrategy: "join",
+      where: workerUserWhere(businessId, userId, locationId),
+      select: {
+        workerProfile: {
+          select: {
+            id: true,
+            services: {
+              select: {
+                serviceId: true,
+                customDuration: true,
+                customPrice: true,
               },
             },
           },

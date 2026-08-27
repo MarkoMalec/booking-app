@@ -18,7 +18,7 @@ const AppointmentsTable = ({
 }) => {
   return (
     <Table>
-      <TableCaption>Appointments List</TableCaption>
+      <TableCaption>Popis termina</TableCaption>
       <TableHeader>
         <TableRow>
           {/* <TableHead></TableHead> */}

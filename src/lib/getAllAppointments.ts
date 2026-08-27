@@ -1,16 +1,44 @@
-"use server";
-
-import { prisma } from "~/lib/prisma";
-import { cache } from "react";
 import type { Prisma } from "@prisma/client";
+import { prisma } from "~/lib/prisma";
 
-export const getAllAppointments = cache(async (where: Prisma.AppointmentWhereInput) => {
+type AppointmentReadOptions = {
+  skip?: number;
+  take?: number;
+  orderBy?: Prisma.AppointmentOrderByWithRelationInput;
+};
+
+export async function getAllAppointments(
+  where: Prisma.AppointmentWhereInput,
+  options: AppointmentReadOptions = {},
+) {
   const appointments = await prisma.appointment.findMany({
+    relationLoadStrategy: "join",
     where,
-    include: {
-      service: true,
-      worker: true,
-      booking: { select: { id: true, appointments: { select: { id: true } } } },
+    skip: options.skip,
+    take: options.take,
+    orderBy: options.orderBy ?? { startTime: "asc" },
+    select: {
+      id: true,
+      name: true,
+      startTime: true,
+      endTime: true,
+      description: true,
+      phone: true,
+      dateCreated: true,
+      status: true,
+      userId: true,
+      clientId: true,
+      serviceId: true,
+      workerId: true,
+      locationId: true,
+      price: true,
+      bookingId: true,
+      bookingSequence: true,
+      service: { select: { id: true, price: true } },
+      worker: { select: { color: true } },
+      booking: {
+        select: { id: true, _count: { select: { appointments: true } } },
+      },
     },
   });
 
@@ -35,6 +63,6 @@ export const getAllAppointments = cache(async (where: Prisma.AppointmentWhereInp
     price: appointment.price ?? appointment.service.price,
     bookingId: appointment.bookingId,
     bookingSequence: appointment.bookingSequence,
-    bookingSize: appointment.booking?.appointments.length ?? 1,
+    bookingSize: appointment.booking?._count.appointments ?? 1,
   }));
-});
+}

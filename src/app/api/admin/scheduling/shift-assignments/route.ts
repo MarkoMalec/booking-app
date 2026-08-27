@@ -13,6 +13,7 @@ import {
   isShiftActiveOnDate,
   weekdayForScheduleDate,
 } from "~/lib/scheduling/shiftRecurrence";
+import { getShiftPlannerData } from "~/lib/scheduling/planner";
 
 function databaseDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -140,59 +141,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [workers, shifts] = await Promise.all([
-    prisma.worker.findMany({
-      where: {
-        businessId: access.context.business.id,
-        status: "ACTIVE",
-        ...workerAtLocationWhere(access.location.id),
-      },
-      select: {
-        id: true,
-        color: true,
-        user: { select: { name: true, image: true } },
-      },
-      orderBy: { user: { name: "asc" } },
-    }),
-    prisma.workerShift.findMany({
-      where: {
-        businessId: access.context.business.id,
-        locationId: access.location.id,
-        AND: [
-          { OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: to } }] },
-          { OR: [{ effectiveTo: null }, { effectiveTo: { gte: from } }] },
-        ],
-      },
-      select: {
-        id: true,
-        workerId: true,
-        dayOfWeek: true,
-        startsAt: true,
-        endsAt: true,
-        effectiveFrom: true,
-        effectiveTo: true,
-        recurrenceKind: true,
-        recurrenceInterval: true,
-        recurrenceAnchor: true,
-        shiftPresetId: true,
-        isPlannerOverride: true,
-        breakMode: true,
-        note: true,
-        createdAt: true,
-        breaks: {
-          select: { id: true, startsAt: true, endsAt: true, label: true },
-          orderBy: { startsAt: "asc" },
-        },
-        worker: { select: { user: { select: { name: true } } } },
-        shiftPreset: {
-          select: { id: true, name: true, color: true, isActive: true },
-        },
-      },
-      orderBy: [{ startsAt: "asc" }, { workerId: "asc" }],
-    }),
-  ]);
+  const planner = await getShiftPlannerData({
+    businessId: access.context.business.id,
+    locationId: access.location.id,
+    from: parsed.data.from,
+    to: parsed.data.to,
+  });
 
-  return NextResponse.json({ workers, shifts });
+  return NextResponse.json(planner);
 }
 
 export async function POST(request: NextRequest) {

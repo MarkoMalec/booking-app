@@ -1,1 +1,102 @@
-export { default } from "~/app/admin/djelatnici/[userId]/raspored/page";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CalendarRange } from "lucide-react";
+import { WorkerScheduleEditor } from "~/components/admin/WorkerScheduleEditor";
+import { Button } from "~/components/ui/button";
+import { getWorkerSchedule } from "~/lib/admin/getWorkerDetail";
+import { hasPermission } from "~/lib/authorization/check";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { getDashboardPageContext } from "~/lib/location/context";
+import { adminPath } from "~/lib/admin/routes";
+
+export default async function WorkerSchedulePage({
+  params,
+}: {
+  params: Promise<{ userId: string }>;
+}) {
+  const { userId } = await params;
+  const context = await getDashboardPageContext();
+  const location = context.activeLocation;
+  if (
+    !location ||
+    !hasPermission(context.actor, PERMISSIONS.SCHEDULES_MANAGE, {
+      businessId: context.business.id,
+      locationId: location.id,
+    })
+  )
+    notFound();
+  const user = await getWorkerSchedule(
+    context.business.id,
+    userId,
+    location.id,
+  );
+  if (!user?.workerProfile) notFound();
+  const worker = user.workerProfile;
+  const adminBase = adminPath(context.business.slug, location.slug);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            Raspored i dostupnost
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pregledajte smjene te uredite uobičajene pauze i odsutnosti za{" "}
+            {user.name ?? "ovog djelatnika"}. Smjene se uređuju u Planeru
+            smjena.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="shrink-0">
+          <Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`}>
+            <CalendarRange /> Pregled svih odsutnosti
+          </Link>
+        </Button>
+      </div>
+      <WorkerScheduleEditor
+        plannerManaged
+        initialWorker={{
+          id: worker.id,
+          name: user.name ?? `Djelatnik ${worker.id}`,
+          shifts: worker.shifts.map(
+            ({
+              dayOfWeek,
+              startsAt,
+              endsAt,
+              shiftPresetId,
+              effectiveFrom,
+              effectiveTo,
+              recurrenceKind,
+              recurrenceInterval,
+              recurrenceAnchor,
+            }) => ({
+              dayOfWeek,
+              startsAt,
+              endsAt,
+              shiftPresetId,
+              effectiveFrom: effectiveFrom?.toISOString().slice(0, 10) ?? "",
+              effectiveTo: effectiveTo?.toISOString().slice(0, 10) ?? "",
+              recurrenceKind,
+              recurrenceInterval,
+              recurrenceAnchor:
+                recurrenceAnchor?.toISOString().slice(0, 10) ?? "",
+            }),
+          ),
+          breaks: worker.breaks.map(
+            ({ dayOfWeek, startsAt, endsAt, label }) => ({
+              dayOfWeek,
+              startsAt,
+              endsAt,
+              label: label ?? "",
+            }),
+          ),
+          exceptions: worker.scheduleExceptions.map((entry) => ({
+            type: entry.type,
+            startsAt: entry.startsAt.toISOString(),
+            endsAt: entry.endsAt.toISOString(),
+            reason: entry.reason ?? "",
+          })),
+        }}
+      />
+    </div>
+  );
+}

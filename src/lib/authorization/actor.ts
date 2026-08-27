@@ -40,6 +40,7 @@ export const getAuthorizationActor = cache(
     if (!session?.user?.id) return null;
 
     const membership = await prisma.businessMembership.findFirst({
+      relationLoadStrategy: "join",
       where: {
         userId: session.user.id,
         status: "ACTIVE",

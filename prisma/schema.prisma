@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -620,6 +621,7 @@ model WorkerScheduleException {
   location   Location?                   @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
 
   @@index([workerId, locationId, startsAt, endsAt])
+  @@index([businessId, locationId, startsAt, endsAt], map: "WorkerScheduleException_business_location_range_idx")
 }
 
 enum AppointmentStatus {
