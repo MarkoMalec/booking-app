@@ -7,8 +7,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const SvgLine = () => {
-  const containerRef = useRef(null);
-  const pathRef = useRef(null);
+const containerRef = useRef<HTMLDivElement | null>(null);
+const pathRef = useRef<SVGPathElement | null>(null);
 
   useLayoutEffect(() => {
     const path = pathRef.current;
