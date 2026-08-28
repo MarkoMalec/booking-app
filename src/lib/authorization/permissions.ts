@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   SCHEDULES_MANAGE: "schedules.manage",
   APPOINTMENTS_VIEW_ALL: "appointments.view.all",
   APPOINTMENTS_MANAGE_ALL: "appointments.manage.all",
+  APPOINTMENTS_OVERRIDE_CONFLICTS: "appointments.override.conflicts",
   APPOINTMENTS_VIEW_OWN: "appointments.view.own",
   APPOINTMENTS_MANAGE_OWN: "appointments.manage.own",
   CLIENTS_VIEW: "clients.view",
@@ -149,6 +150,14 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
       "Može kreirati, mijenjati i otkazivati termine drugih djelatnika na lokaciji.",
     scope: "LOCATION",
     managerDelegable: true,
+  },
+  {
+    key: PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
+    label: "Namjerno preklapanje termina",
+    description:
+      "Može namjerno spremiti termine koji se vremenski preklapaju, uz zadržavanje ostalih pravila rasporeda i revizijskog zapisa.",
+    scope: "LOCATION",
+    managerDelegable: false,
   },
   {
     key: PERMISSIONS.APPOINTMENTS_VIEW_OWN,

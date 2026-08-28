@@ -1,0 +1,203 @@
+import { AppointmentStatus } from "@prisma/client";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { SchedulerPreviewClient } from "~/components/admin/SchedulerPreviewClient";
+import { hasPermission } from "~/lib/authorization/check";
+import { PERMISSIONS } from "~/lib/authorization/permissions";
+import {
+  appointmentReadWhere,
+  visibleWorkerWhere,
+} from "~/lib/authorization/scopes";
+import { getAllAppointments } from "~/lib/getAllAppointments";
+import { getAllServices } from "~/lib/getAllServices";
+import { getSchedulerWorkers } from "~/lib/getAllWorkers";
+import { getDashboardPageContext } from "~/lib/location/context";
+import { prisma } from "~/lib/prisma";
+import { appointmentRealtimeTopics } from "~/lib/realtime/appointments";
+import { getSchedulerAvailability } from "~/lib/scheduling/schedulerAvailability";
+
+const FALLBACK_COLORS = [
+  "#1668a8",
+  "#18766c",
+  "#7446a1",
+  "#ae5e12",
+  "#a33a3f",
+  "#2d6b45",
+];
+
+const SERVICE_COLORS = [
+  "#2563eb",
+  "#7c3aed",
+  "#0f766e",
+  "#b45309",
+  "#be123c",
+  "#4d7c0f",
+];
+
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: "Na čekanju",
+  CONFIRMED: "Potvrđeno",
+  CHECKED_IN: "Klijent je stigao",
+  IN_PROGRESS: "U tijeku",
+  COMPLETED: "Završeno",
+  CANCELLED: "Otkazano",
+  NO_SHOW: "Nije došao/la",
+};
+
+export default async function SchedulerPreviewPage() {
+  const context = await getDashboardPageContext();
+  const businessId = context.business.id;
+  const locationId = context.activeLocation?.id;
+  const timeZone =
+    context.activeLocation?.timezone ?? context.business.timezone;
+  const date = formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
+  const nextDateValue = new Date(`${date}T00:00:00.000Z`);
+  nextDateValue.setUTCDate(nextDateValue.getUTCDate() + 1);
+  const nextDate = nextDateValue.toISOString().slice(0, 10);
+  const dayStart = fromZonedTime(`${date}T00:00:00`, timeZone);
+  // date-fns-tz normalizes `T24:00` back to 00:00 on the same date. Use the
+  // next calendar date explicitly so end-of-day availability is not collapsed.
+  const dayEnd = fromZonedTime(`${nextDate}T00:00:00`, timeZone);
+  const workerWhere = visibleWorkerWhere(context);
+
+  const [workers, appointments, settings, serviceRows] = await Promise.all([
+    getSchedulerWorkers(workerWhere),
+    getAllAppointments({
+      AND: [
+        appointmentReadWhere(context),
+        {
+          status: {
+            notIn: [
+              AppointmentStatus.CANCELLED_CLIENT,
+              AppointmentStatus.CANCELLED_SALON,
+            ],
+          },
+        },
+        { startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
+      ],
+    }),
+    locationId
+      ? prisma.locationSettings.findUnique({
+          where: { locationId },
+          select: { slotIntervalMinutes: true },
+        })
+      : prisma.businessSettings.findUnique({
+          where: { businessId },
+          select: { slotIntervalMinutes: true },
+        }),
+    getAllServices(businessId, locationId, undefined, workerWhere),
+  ]);
+
+  const services = serviceRows.map((service, index) => ({
+    id: service.id,
+    name: service.name,
+    duration:
+      typeof service.duration === "number" ? service.duration : undefined,
+    category: service.categoryId,
+    color: SERVICE_COLORS[index % SERVICE_COLORS.length],
+    resourceIds: service.workers.map((worker) => worker.id),
+    data: service,
+  }));
+  const serviceColors = new Map(
+    services.map((service) => [String(service.id), service.color]),
+  );
+  const availability = await getSchedulerAvailability({
+    businessId,
+    locationId: locationId ?? null,
+    workerIds: workers.map((worker) => worker.id),
+    from: date,
+    to: date,
+    timeZone,
+  });
+
+  const resourceWorkers = workers.map((worker, index) => ({
+    id: worker.id,
+    name: worker.name ?? "Djelatnik",
+    avatarUrl: worker.image,
+    color: worker.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length],
+  }));
+  const events = appointments.map((appointment) => ({
+    id: appointment.id,
+    resourceId: appointment.workerId,
+    resourceValues: {
+      resourceId: appointment.workerId,
+      serviceId: appointment.serviceId,
+    },
+    title: appointment.name,
+    subtitle: STATUS_LABELS[appointment.status] ?? appointment.status,
+    start: appointment.startTime,
+    end: appointment.endTime,
+    color:
+      serviceColors.get(String(appointment.serviceId)) ?? appointment.color,
+    data: appointment,
+  }));
+  const permissionResource = {
+    businessId,
+    locationId,
+    workerId: context.actor.workerId,
+  };
+  const canManageAppointments =
+    !!locationId &&
+    (hasPermission(
+      context.actor,
+      PERMISSIONS.APPOINTMENTS_MANAGE_ALL,
+      permissionResource,
+    ) ||
+      hasPermission(
+        context.actor,
+        PERMISSIONS.APPOINTMENTS_MANAGE_OWN,
+        permissionResource,
+      ));
+  const allowEventOverlap =
+    !!locationId &&
+    hasPermission(
+      context.actor,
+      PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
+      permissionResource,
+    );
+  const realtimeLocationIds = (
+    context.activeLocation ? [context.activeLocation] : context.locations
+  )
+    .filter(
+      (location) =>
+        hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_VIEW_ALL, {
+          businessId,
+          locationId: location.id,
+        }) ||
+        hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_VIEW_OWN, {
+          businessId,
+          locationId: location.id,
+          workerId: context.actor.workerId,
+        }) ||
+        hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_MANAGE_ALL, {
+          businessId,
+          locationId: location.id,
+        }) ||
+        hasPermission(context.actor, PERMISSIONS.APPOINTMENTS_MANAGE_OWN, {
+          businessId,
+          locationId: location.id,
+          workerId: context.actor.workerId,
+        }),
+    )
+    .map((location) => location.id);
+  const realtimeTopics = appointmentRealtimeTopics(realtimeLocationIds);
+
+  return (
+    <div className="min-w-0 space-y-5 pb-8">
+      <SchedulerPreviewClient
+        resourceWorkers={resourceWorkers}
+        initialEvents={events}
+        services={services}
+        availability={availability}
+        date={date}
+        locationId={locationId ?? null}
+        realtimeTopics={realtimeTopics}
+        canManageAppointments={canManageAppointments}
+        allowEventOverlap={allowEventOverlap}
+        timeZone={timeZone}
+        slotDuration={settings?.slotIntervalMinutes ?? 15}
+      />
+    </div>
+  );
+}
+
+export const dynamic = "force-dynamic";

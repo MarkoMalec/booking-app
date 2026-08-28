@@ -82,6 +82,22 @@ void test("manager manages all appointments and workers only at managed location
     }),
     true,
   );
+  assert.equal(
+    hasPermission(manager, PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS, {
+      businessId: "business-a",
+      locationId: "location-a",
+      workerId: 22,
+    }),
+    true,
+  );
+  assert.equal(
+    hasPermission(manager, PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS, {
+      businessId: "business-a",
+      locationId: "location-b",
+      workerId: 22,
+    }),
+    false,
+  );
 });
 
 void test("worker manages only own appointments by default", () => {
@@ -108,6 +124,38 @@ void test("worker manages only own appointments by default", () => {
       locationId: "location-a",
     }),
     false,
+  );
+  assert.equal(
+    hasPermission(worker, PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS, {
+      businessId: "business-a",
+      locationId: "location-a",
+      workerId: 7,
+    }),
+    false,
+  );
+});
+
+void test("an owner can explicitly delegate conflict override authority", () => {
+  const worker = actor({
+    workerId: 7,
+    workerLocationIds: ["location-a"],
+    permissionOverrides: [
+      {
+        locationId: "location-a",
+        permission: PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
+        scope: "LOCATION",
+        effect: "ALLOW",
+      },
+    ],
+  });
+
+  assert.equal(
+    hasPermission(worker, PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS, {
+      businessId: "business-a",
+      locationId: "location-a",
+      workerId: 7,
+    }),
+    true,
   );
 });
 

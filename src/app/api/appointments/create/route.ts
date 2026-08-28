@@ -12,7 +12,16 @@ import {
   upsertClientFromContact,
 } from "~/lib/clients/clientIdentity";
 import { getDashboardApiContext } from "~/lib/location/context";
-import { canManageAppointment } from "~/lib/authorization/check";
+import {
+  canManageAppointment,
+  canOverrideAppointmentConflicts,
+} from "~/lib/authorization/check";
+import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
+import {
+  enableAppointmentOverlapOverride,
+  findAppointmentConflicts,
+  recordAppointmentOverlapOverride,
+} from "~/lib/scheduling/appointmentOverlapOverride";
 
 class ClientNotFoundError extends Error {}
 
@@ -65,9 +74,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 403 },
       );
     }
+    if (
+      parsed.data.allowOverlap &&
+      !canOverrideAppointmentConflicts(context.actor, {
+        businessId: context.business.id,
+        locationId,
+        workerId: parsed.data.workerId,
+      })
+    ) {
+      return NextResponse.json(
+        { error: "You cannot override appointment conflicts." },
+        { status: 403 },
+      );
+    }
 
     const appointment = await prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(20260825, ${parsed.data.workerId}::integer)`;
+      if (parsed.data.allowOverlap) {
+        await enableAppointmentOverlapOverride(transaction);
+      }
       const resolved = await resolveRequestedSlot({
         businessId: context.business.id,
         locationId,
@@ -75,8 +100,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         serviceId: parsed.data.serviceId,
         startTime: parsed.data.startTime,
         ignoreBookingWindow: true,
+        allowAppointmentOverlap: parsed.data.allowOverlap,
         database: transaction,
       });
+      const conflicts = parsed.data.allowOverlap
+        ? await findAppointmentConflicts(transaction, {
+            businessId: context.business.id,
+            workerId: parsed.data.workerId,
+            startTime: new Date(resolved.startTime),
+            endTime: new Date(resolved.endTime),
+          })
+        : [];
       const requestedClientId =
         "clientId" in parsed.data && typeof parsed.data.clientId === "string"
           ? parsed.data.clientId
@@ -98,7 +132,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           });
       if (requestedClientId && !selectedClient) throw new ClientNotFoundError();
 
-      return transaction.appointment.create({
+      const createdAppointment = await transaction.appointment.create({
         data: {
           startTime: resolved.startTime,
           endTime: resolved.endTime,
@@ -134,7 +168,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           locationId: true,
         },
       });
+      if (parsed.data.allowOverlap) {
+        await recordAppointmentOverlapOverride(transaction, {
+          businessId: context.business.id,
+          locationId,
+          appointmentId: createdAppointment.id,
+          performedByMembershipId: context.actor.membershipId,
+          conflictingAppointmentIds: conflicts.map((conflict) => conflict.id),
+          reason:
+            parsed.data.overlapReason ?? "Manual scheduler overlap override",
+          requestedWorkerId: parsed.data.workerId,
+          requestedStartTime: new Date(resolved.startTime),
+          requestedEndTime: new Date(resolved.endTime),
+        });
+      }
+      return createdAppointment;
     });
+
+    await broadcastAppointmentInvalidation([appointment.locationId]);
 
     return NextResponse.json(appointment, { status: 201 });
   } catch (error) {

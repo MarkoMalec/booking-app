@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromZonedTime } from "date-fns-tz";
-import { generateSlots } from "../../src/lib/scheduling/slotGenerator.js";
+import {
+  generateSlots,
+  resolveRequestedSlot,
+} from "../../src/lib/scheduling/slotGenerator.js";
 import {
   effectiveShiftRulesForDate,
   isShiftActiveOnDate,
@@ -122,6 +125,7 @@ function database() {
       }),
     },
     workerService: {
+      findFirst: async () => ({ id: 1 }),
       findMany: async () => [
         {
           serviceId: 3,
@@ -176,6 +180,66 @@ void test("the authoritative slot engine excludes an off-week", async () => {
   });
 
   assert.deepEqual(slots, []);
+});
+
+void test("the authoritative slot engine validates an admin-resized duration", async () => {
+  const startTime = fromZonedTime("2026-08-24T09:00:00", "Europe/Zagreb");
+  const endTime = fromZonedTime("2026-08-24T09:30:00", "Europe/Zagreb");
+  const resolved = await resolveRequestedSlot({
+    businessId: "business-a",
+    locationId: "location-a",
+    workerId: 2,
+    serviceId: 3,
+    startTime,
+    endTime,
+    ignoreBookingWindow: true,
+    database: database() as never,
+  });
+
+  assert.equal(resolved.startTime, startTime.toISOString());
+  assert.equal(resolved.endTime, endTime.toISOString());
+  assert.equal(resolved.duration, 30);
+});
+
+void test("an authorized manual override ignores only appointment collisions", async () => {
+  const startTime = fromZonedTime("2026-08-24T09:00:00", "Europe/Zagreb");
+  const endTime = fromZonedTime("2026-08-24T09:30:00", "Europe/Zagreb");
+  const base = database();
+  const occupiedDatabase = {
+    ...base,
+    appointment: {
+      findMany: async () => [{ startTime, endTime }],
+    },
+  };
+
+  await assert.rejects(
+    resolveRequestedSlot({
+      businessId: "business-a",
+      locationId: "location-a",
+      workerId: 2,
+      serviceId: 3,
+      startTime,
+      endTime,
+      ignoreBookingWindow: true,
+      database: occupiedDatabase as never,
+    }),
+    /selected time is no longer available/i,
+  );
+
+  const resolved = await resolveRequestedSlot({
+    businessId: "business-a",
+    locationId: "location-a",
+    workerId: 2,
+    serviceId: 3,
+    startTime,
+    endTime,
+    ignoreBookingWindow: true,
+    allowAppointmentOverlap: true,
+    database: occupiedDatabase as never,
+  });
+
+  assert.equal(resolved.startTime, startTime.toISOString());
+  assert.equal(resolved.endTime, endTime.toISOString());
 });
 
 void test("the slot engine uses a planner override instead of the default shift", async () => {

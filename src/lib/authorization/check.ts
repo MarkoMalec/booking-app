@@ -17,6 +17,7 @@ const MANAGER_LOCATION_DEFAULTS = new Set<Permission>([
   PERMISSIONS.SCHEDULES_MANAGE,
   PERMISSIONS.APPOINTMENTS_VIEW_ALL,
   PERMISSIONS.APPOINTMENTS_MANAGE_ALL,
+  PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
   PERMISSIONS.CLIENTS_VIEW,
   PERMISSIONS.CLIENTS_MANAGE,
   PERMISSIONS.SERVICES_MANAGE,
@@ -123,6 +124,7 @@ export function hasPermission(
       PERMISSIONS.SCHEDULES_MANAGE,
       PERMISSIONS.APPOINTMENTS_VIEW_ALL,
       PERMISSIONS.APPOINTMENTS_MANAGE_ALL,
+      PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
       PERMISSIONS.APPOINTMENTS_VIEW_OWN,
       PERMISSIONS.APPOINTMENTS_MANAGE_OWN,
       PERMISSIONS.CLIENTS_VIEW,
@@ -171,6 +173,19 @@ export function canManageAppointment(
   return (
     hasPermission(actor, PERMISSIONS.APPOINTMENTS_MANAGE_ALL, resource) ||
     hasPermission(actor, PERMISSIONS.APPOINTMENTS_MANAGE_OWN, resource)
+  );
+}
+
+export function canOverrideAppointmentConflicts(
+  actor: AuthorizationActor,
+  resource: Required<
+    Pick<PermissionResource, "businessId" | "locationId" | "workerId">
+  >,
+) {
+  return hasPermission(
+    actor,
+    PERMISSIONS.APPOINTMENTS_OVERRIDE_CONFLICTS,
+    resource,
   );
 }
 

@@ -138,25 +138,26 @@ model Role {
 }
 
 model Business {
-  id                        String                     @id @default(cuid())
-  slug                      String                     @unique
-  settings                  BusinessSettings?
-  memberships               BusinessMembership[]
-  services                  Service[]
-  serviceCategories         ServiceCategory[]
-  workers                   Worker[]
-  appointments              Appointment[]
-  bookings                  Booking[]
-  clients                   Client[]
-  locations                 Location[]
-  locationSettings          LocationSettings[]
-  locationMemberships       LocationMembership[]
-  workerLocationAssignments WorkerLocationAssignment[]
-  workerTransfers           WorkerTransfer[]
-  permissionOverrides       PermissionOverride[]
-  shiftPresets              ShiftPreset[]
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
+  id                          String                       @id @default(cuid())
+  slug                        String                       @unique
+  settings                    BusinessSettings?
+  memberships                 BusinessMembership[]
+  services                    Service[]
+  serviceCategories           ServiceCategory[]
+  workers                     Worker[]
+  appointments                Appointment[]
+  bookings                    Booking[]
+  clients                     Client[]
+  locations                   Location[]
+  locationSettings            LocationSettings[]
+  locationMemberships         LocationMembership[]
+  workerLocationAssignments   WorkerLocationAssignment[]
+  workerTransfers             WorkerTransfer[]
+  permissionOverrides         PermissionOverride[]
+  appointmentOverlapOverrides AppointmentOverlapOverride[]
+  shiftPresets                ShiftPreset[]
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
 }
 
 model Client {
@@ -182,23 +183,24 @@ model Client {
 }
 
 model BusinessMembership {
-  id                         String                     @unique @default(cuid())
-  businessId                 String
-  userId                     String
-  roleId                     Int
-  business                   Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  user                       User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role                       Role                       @relation(fields: [roleId], references: [id])
-  businessRole               BusinessRole               @default(MEMBER)
-  status                     MembershipStatus           @default(ACTIVE)
-  locationMemberships        LocationMembership[]
-  permissionOverrides        PermissionOverride[]       @relation("PermissionGrantee")
-  grantedPermissionOverrides PermissionOverride[]       @relation("PermissionGrantor")
-  createdWorkerAssignments   WorkerLocationAssignment[] @relation("WorkerAssignmentCreator")
-  requestedTransfers         WorkerTransfer[]           @relation("TransferRequester")
-  decidedTransfers           WorkerTransfer[]           @relation("TransferDecider")
-  createdAt                  DateTime                   @default(now())
-  joinedAt                   DateTime?
+  id                          String                       @unique @default(cuid())
+  businessId                  String
+  userId                      String
+  roleId                      Int
+  business                    Business                     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user                        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                        Role                         @relation(fields: [roleId], references: [id])
+  businessRole                BusinessRole                 @default(MEMBER)
+  status                      MembershipStatus             @default(ACTIVE)
+  locationMemberships         LocationMembership[]
+  permissionOverrides         PermissionOverride[]         @relation("PermissionGrantee")
+  grantedPermissionOverrides  PermissionOverride[]         @relation("PermissionGrantor")
+  createdWorkerAssignments    WorkerLocationAssignment[]   @relation("WorkerAssignmentCreator")
+  requestedTransfers          WorkerTransfer[]             @relation("TransferRequester")
+  decidedTransfers            WorkerTransfer[]             @relation("TransferDecider")
+  appointmentOverlapOverrides AppointmentOverlapOverride[] @relation("AppointmentOverlapOverrideActor")
+  createdAt                   DateTime                     @default(now())
+  joinedAt                    DateTime?
 
   @@id([businessId, userId])
   @@index([userId])
@@ -206,39 +208,40 @@ model BusinessMembership {
 }
 
 model Location {
-  id                   String                     @id @default(cuid())
-  businessId           String
-  business             Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  slug                 String
-  name                 String
-  addressLine1         String?
-  addressLine2         String?
-  postalCode           String?
-  city                 String?
-  countryCode          String                     @default("HR")
-  contactEmail         String?
-  contactPhone         String?
-  timezone             String                     @default("Europe/Zagreb")
-  status               LocationStatus             @default(ACTIVE)
-  publicBookingEnabled Boolean                    @default(true)
-  settings             LocationSettings?
-  openingHours         LocationOpeningHour[]
-  closures             LocationClosure[]
-  services             LocationService[]
-  memberships          LocationMembership[]
-  workerAssignments    WorkerLocationAssignment[]
-  workerShifts         WorkerShift[]
-  workerBreaks         WorkerBreak[]
-  shiftPresets         ShiftPreset[]
-  scheduleExceptions   WorkerScheduleException[]
-  appointments         Appointment[]
-  bookings             Booking[]
-  outgoingTransfers    WorkerTransfer[]           @relation("TransferSource")
-  incomingTransfers    WorkerTransfer[]           @relation("TransferDestination")
-  permissionOverrides  PermissionOverride[]
-  createdAt            DateTime                   @default(now())
-  updatedAt            DateTime                   @updatedAt
-  archivedAt           DateTime?
+  id                          String                       @id @default(cuid())
+  businessId                  String
+  business                    Business                     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  slug                        String
+  name                        String
+  addressLine1                String?
+  addressLine2                String?
+  postalCode                  String?
+  city                        String?
+  countryCode                 String                       @default("HR")
+  contactEmail                String?
+  contactPhone                String?
+  timezone                    String                       @default("Europe/Zagreb")
+  status                      LocationStatus               @default(ACTIVE)
+  publicBookingEnabled        Boolean                      @default(true)
+  settings                    LocationSettings?
+  openingHours                LocationOpeningHour[]
+  closures                    LocationClosure[]
+  services                    LocationService[]
+  memberships                 LocationMembership[]
+  workerAssignments           WorkerLocationAssignment[]
+  workerShifts                WorkerShift[]
+  workerBreaks                WorkerBreak[]
+  shiftPresets                ShiftPreset[]
+  scheduleExceptions          WorkerScheduleException[]
+  appointments                Appointment[]
+  bookings                    Booking[]
+  outgoingTransfers           WorkerTransfer[]             @relation("TransferSource")
+  incomingTransfers           WorkerTransfer[]             @relation("TransferDestination")
+  permissionOverrides         PermissionOverride[]
+  appointmentOverlapOverrides AppointmentOverlapOverride[]
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
+  archivedAt                  DateTime?
 
   @@unique([businessId, slug])
   @@unique([id, businessId])
@@ -667,36 +670,37 @@ model Booking {
 }
 
 model Appointment {
-  id                     String                     @id @default(cuid())
+  id                     String                       @id @default(cuid())
   userId                 String? // Optional: For registered users who book appointments
-  user                   User?                      @relation(fields: [userId], references: [id])
+  user                   User?                        @relation(fields: [userId], references: [id])
   serviceId              Int
-  service                Service                    @relation(fields: [serviceId, businessId], references: [id, businessId])
+  service                Service                      @relation(fields: [serviceId, businessId], references: [id, businessId])
   workerId               Int
-  worker                 Worker                     @relation(fields: [workerId, businessId], references: [id, businessId])
-  dateCreated            DateTime                   @default(now())
-  startTime              DateTime                   @db.Timestamptz(3)
-  endTime                DateTime                   @db.Timestamptz(3)
+  worker                 Worker                       @relation(fields: [workerId, businessId], references: [id, businessId])
+  dateCreated            DateTime                     @default(now())
+  startTime              DateTime                     @db.Timestamptz(3)
+  endTime                DateTime                     @db.Timestamptz(3)
   name                   String
   phone                  String
   email                  String?
   description            String?
   price                  Float?
-  status                 AppointmentStatus          @default(PENDING)
-  updatedAt              DateTime                   @updatedAt
+  status                 AppointmentStatus            @default(PENDING)
+  updatedAt              DateTime                     @updatedAt
   businessId             String
-  business               Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business               Business                     @relation(fields: [businessId], references: [id], onDelete: Cascade)
   locationId             String
-  location               Location                   @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Restrict)
+  location               Location                     @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Restrict)
   clientId               String?
-  client                 Client?                    @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
+  client                 Client?                      @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
   idempotencyKey         String?
   idempotencyFingerprint String?
-  bookedWithAnyWorker    Boolean                    @default(false)
+  bookedWithAnyWorker    Boolean                      @default(false)
   bookingId              String?
   bookingSequence        Int?
-  booking                Booking?                   @relation(fields: [bookingId, businessId, locationId], references: [id, businessId, locationId], onDelete: Cascade)
+  booking                Booking?                     @relation(fields: [bookingId, businessId, locationId], references: [id, businessId, locationId], onDelete: Cascade)
   confirmationTokens     BookingConfirmationToken[]
+  overlapOverrides       AppointmentOverlapOverride[]
 
   @@unique([businessId, idempotencyKey])
   @@unique([bookingId, bookingSequence])
@@ -708,6 +712,32 @@ model Appointment {
   @@index([businessId, status, startTime])
   @@index([workerId, startTime, endTime])
   @@index([status, startTime])
+}
+
+model AppointmentOverlapOverride {
+  id                        String              @id @default(cuid())
+  businessId                String
+  locationId                String
+  appointmentId             String
+  performedByMembershipId   String?
+  conflictingAppointmentIds String[]
+  reason                    String
+  previousWorkerId          Int?
+  previousStartTime         DateTime?           @db.Timestamptz(3)
+  previousEndTime           DateTime?           @db.Timestamptz(3)
+  requestedWorkerId         Int
+  requestedStartTime        DateTime            @db.Timestamptz(3)
+  requestedEndTime          DateTime            @db.Timestamptz(3)
+  business                  Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location                  Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  appointment               Appointment         @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  performedBy               BusinessMembership? @relation("AppointmentOverlapOverrideActor", fields: [performedByMembershipId], references: [id], onDelete: SetNull)
+  createdAt                 DateTime            @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([locationId, createdAt])
+  @@index([appointmentId, createdAt])
+  @@index([performedByMembershipId, createdAt])
 }
 
 model BookingConfirmationToken {

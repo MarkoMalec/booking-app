@@ -80,6 +80,44 @@ void test("staff appointment updates accept lifecycle status changes", () => {
   assert.equal(result.success, true);
 });
 
+void test("staff appointment updates accept an explicit resized end time", () => {
+  const result = modifyAppointmentSchema.safeParse({
+    ...schedulingFields,
+    id: "cm7w3pdo0006128v6vn1s8z5",
+    endTime: "2026-08-25T11:30:00.000Z",
+  });
+
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(
+      result.data.endTime?.toISOString(),
+      "2026-08-25T11:30:00.000Z",
+    );
+  }
+});
+
+void test("admin appointment contracts accept an explicit overlap override", () => {
+  const result = modifyAppointmentSchema.safeParse({
+    ...schedulingFields,
+    id: "cm7w3pdo0006128v6vn1s8z5",
+    allowOverlap: true,
+    overlapReason: "Manual scheduler overlap override",
+  });
+
+  assert.equal(result.success, true);
+  if (result.success) assert.equal(result.data.allowOverlap, true);
+});
+
+void test("public appointment contracts cannot request an overlap override", () => {
+  const result = createAppointmentSchema.safeParse({
+    ...schedulingFields,
+    phone: "+385991112222",
+    allowOverlap: true,
+  });
+
+  assert.equal(result.success, false);
+});
+
 void test("admin calendar creation requires the client name", () => {
   const result = createAdminAppointmentSchema.safeParse({
     ...schedulingFields,

@@ -32,7 +32,10 @@ export const env = createEnv({
    * isn't built with invalid env vars. To expose them to the client, prefix them with
    * `NEXT_PUBLIC_`.
    */
-  client: {},
+  client: {
+    NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
+  },
 
   /**
    * You can't destruct `process.env` as a regular object in the Next.js edge runtimes (e.g.
@@ -45,6 +48,8 @@ export const env = createEnv({
     AUTH_URL: process.env.AUTH_URL,
     DEFAULT_BUSINESS_SLUG: process.env.DEFAULT_BUSINESS_SLUG,
     PUBLIC_BOOKING_ALLOWED_ORIGINS: process.env.PUBLIC_BOOKING_ALLOWED_ORIGINS,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NODE_ENV: process.env.NODE_ENV,
   },
   /**

@@ -359,7 +359,7 @@ export function SlothHero() {
           preload="auto"
           tabIndex={-1}
           aria-hidden="true"
-          className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-80px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
+          className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-250px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
         />
         <Image
           src="/assets/sloth-poses/center-newer.jpg"
@@ -386,9 +386,16 @@ export function SlothHero() {
         className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 [background:radial-gradient(360px_circle_at_var(--cursor-x)_var(--cursor-y),rgba(255,255,255,0.36),transparent_72%)] motion-reduce:hidden ${isTracking ? "lg:opacity-100" : ""}`}
       /> */}
 
-      <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[780px] sm:items-center sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
-        <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-end">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
+      <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[85svh] sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
+        <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-center">
+          {/* <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d86f3d] opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d86f3d]" />
+            </span>
+            Rezervacije bez stresa
+          </div> */}
+          <div className="mb-6 inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d86f3d] opacity-60 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d86f3d]" />

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AppointmentStatus } from "@prisma/client";
 import { getAllAppointments } from "~/lib/getAllAppointments";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { appointmentReadWhere } from "~/lib/authorization/scopes";
@@ -29,6 +30,12 @@ export async function GET(request: NextRequest) {
   }
   const appointments = await getAllAppointments({
     ...appointmentReadWhere(context),
+    status: {
+      notIn: [
+        AppointmentStatus.CANCELLED_CLIENT,
+        AppointmentStatus.CANCELLED_SALON,
+      ],
+    },
     startTime: range.startTime,
   });
   return NextResponse.json({ appointments });

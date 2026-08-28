@@ -8,7 +8,17 @@ import {
   SchedulingError,
 } from "~/lib/scheduling/slotGenerator";
 import { getDashboardApiContext } from "~/lib/location/context";
-import { canManageAppointment } from "~/lib/authorization/check";
+import {
+  canManageAppointment,
+  canOverrideAppointmentConflicts,
+} from "~/lib/authorization/check";
+import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
+import {
+  BLOCKING_APPOINTMENT_STATUSES,
+  enableAppointmentOverlapOverride,
+  findAppointmentConflicts,
+  recordAppointmentOverlapOverride,
+} from "~/lib/scheduling/appointmentOverlapOverride";
 
 function isOverlapError(error: unknown): boolean {
   return (
@@ -23,7 +33,10 @@ function isOverlapError(error: unknown): boolean {
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
   const context = await getDashboardApiContext();
   if (!context) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 },
+    );
   }
   const businessId = context.business.id;
 
@@ -39,7 +52,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const appointment = await prisma.$transaction(async (transaction) => {
+    const result = await prisma.$transaction(async (transaction) => {
       const existing = await transaction.appointment.findFirst({
         where: { id: parsed.data.id, businessId },
         select: {
@@ -48,6 +61,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
           startTime: true,
           endTime: true,
           price: true,
+          status: true,
           locationId: true,
           bookingId: true,
           booking: {
@@ -91,6 +105,16 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       ) {
         return "FORBIDDEN" as const;
       }
+      if (
+        parsed.data.allowOverlap &&
+        !canOverrideAppointmentConflicts(context.actor, {
+          businessId,
+          locationId: targetLocationId,
+          workerId: parsed.data.workerId,
+        })
+      ) {
+        return "OVERLAP_FORBIDDEN" as const;
+      }
 
       const workerIds = [
         ...new Set([existing.workerId, parsed.data.workerId]),
@@ -98,15 +122,23 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       for (const workerId of workerIds) {
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(20260825, ${workerId}::integer)`;
       }
+      if (parsed.data.allowOverlap) {
+        await enableAppointmentOverlapOverride(transaction);
+      }
 
       const scheduleChanged =
+        existing.locationId !== targetLocationId ||
         existing.workerId !== parsed.data.workerId ||
         existing.serviceId !== parsed.data.serviceId ||
-        existing.startTime.getTime() !== parsed.data.startTime.getTime();
+        existing.startTime.getTime() !== parsed.data.startTime.getTime() ||
+        (parsed.data.endTime !== undefined &&
+          existing.endTime.getTime() !== parsed.data.endTime.getTime());
+      const targetStatus = parsed.data.status ?? existing.status;
+      const statusChanged = targetStatus !== existing.status;
       if (
-        scheduleChanged &&
         existing.booking &&
-        existing.booking.appointments.length > 1
+        existing.booking.appointments.length > 1 &&
+        (scheduleChanged || (parsed.data.allowOverlap && statusChanged))
       ) {
         return "GROUP_SCHEDULE" as const;
       }
@@ -117,8 +149,10 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
             workerId: parsed.data.workerId,
             serviceId: parsed.data.serviceId,
             startTime: parsed.data.startTime,
+            endTime: parsed.data.endTime,
             excludeAppointmentId: parsed.data.id,
             ignoreBookingWindow: true,
+            allowAppointmentOverlap: parsed.data.allowOverlap,
             database: transaction,
           })
         : {
@@ -126,6 +160,19 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
             endTime: existing.endTime.toISOString(),
             price: existing.price,
           };
+      const conflictRelevantChange = scheduleChanged || statusChanged;
+      const conflicts =
+        parsed.data.allowOverlap &&
+        conflictRelevantChange &&
+        BLOCKING_APPOINTMENT_STATUSES.includes(targetStatus)
+          ? await findAppointmentConflicts(transaction, {
+              businessId,
+              workerId: parsed.data.workerId,
+              startTime: new Date(resolved.startTime),
+              endTime: new Date(resolved.endTime),
+              excludeAppointmentId: parsed.data.id,
+            })
+          : [];
       const selectedClient = parsed.data.clientId
         ? await transaction.client.findFirst({
             where: {
@@ -149,7 +196,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
                 (parsed.data.email.length > 0 ? parsed.data.email : null),
             }
           : {}),
-        ...(parsed.data.status ? { status: parsed.data.status } : {}),
+        ...(statusChanged ? { status: targetStatus } : {}),
       };
       if (existing.bookingId && existing.booking?.appointments.length) {
         await transaction.booking.update({
@@ -162,7 +209,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
               ? { email: sharedData.email }
               : {}),
             ...(parsed.data.clientId ? { clientId: parsed.data.clientId } : {}),
-            ...(parsed.data.status ? { status: parsed.data.status } : {}),
+            ...(statusChanged ? { status: targetStatus } : {}),
             ...(scheduleChanged && existing.booking.appointments.length === 1
               ? {
                   startTime: resolved.startTime,
@@ -177,26 +224,51 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
           data: sharedData,
         });
       }
-      return transaction.appointment.update({
+      const appointment = await transaction.appointment.update({
         where: { id: parsed.data.id },
         data: {
-          workerId: parsed.data.workerId,
-          locationId: targetLocationId,
-          serviceId: parsed.data.serviceId,
-          startTime: resolved.startTime,
-          endTime: resolved.endTime,
+          ...(scheduleChanged
+            ? {
+                workerId: parsed.data.workerId,
+                locationId: targetLocationId,
+                serviceId: parsed.data.serviceId,
+                startTime: resolved.startTime,
+                endTime: resolved.endTime,
+                price: resolved.price,
+              }
+            : {}),
           ...sharedData,
-          price: resolved.price,
         },
       });
+      if (parsed.data.allowOverlap && conflictRelevantChange) {
+        await recordAppointmentOverlapOverride(transaction, {
+          businessId,
+          locationId: targetLocationId,
+          appointmentId: appointment.id,
+          performedByMembershipId: context.actor.membershipId,
+          conflictingAppointmentIds: conflicts.map((conflict) => conflict.id),
+          reason:
+            parsed.data.overlapReason ?? "Manual scheduler overlap override",
+          previousWorkerId: existing.workerId,
+          previousStartTime: existing.startTime,
+          previousEndTime: existing.endTime,
+          requestedWorkerId: parsed.data.workerId,
+          requestedStartTime: new Date(resolved.startTime),
+          requestedEndTime: new Date(resolved.endTime),
+        });
+      }
+      return {
+        appointment,
+        locationIds: [...new Set([existing.locationId, targetLocationId])],
+      };
     });
-    if (appointment === "FORBIDDEN") {
+    if (result === "FORBIDDEN") {
       return NextResponse.json(
         { error: "You cannot modify this appointment." },
         { status: 403 },
       );
     }
-    if (appointment === "GROUP_SCHEDULE") {
+    if (result === "GROUP_SCHEDULE") {
       return NextResponse.json(
         {
           error:
@@ -205,12 +277,19 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
         { status: 409 },
       );
     }
-    if (!appointment)
+    if (result === "OVERLAP_FORBIDDEN") {
+      return NextResponse.json(
+        { error: "You cannot override appointment conflicts." },
+        { status: 403 },
+      );
+    }
+    if (!result)
       return NextResponse.json(
         { error: "Appointment not found." },
         { status: 404 },
       );
-    return NextResponse.json(appointment);
+    await broadcastAppointmentInvalidation(result.locationIds);
+    return NextResponse.json(result.appointment);
   } catch (error) {
     if (error instanceof SyntaxError) {
       return NextResponse.json(

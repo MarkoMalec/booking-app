@@ -173,11 +173,14 @@ export const createAdminAppointmentSchema = z
     locationId: z.string().trim().min(1).max(128).optional(),
     clientId: z.string().min(1).max(64).optional(),
     phone: z.string().trim().max(30).optional().default(""),
+    allowOverlap: z.boolean().optional().default(false),
+    overlapReason: z.string().trim().min(1).max(240).optional(),
   })
   .strict();
 
 export const modifyAppointmentSchema = createAdminAppointmentSchema.extend({
   id: z.string().cuid(),
+  endTime: z.coerce.date().optional(),
   status: z.nativeEnum(AppointmentStatus).optional(),
 });
 

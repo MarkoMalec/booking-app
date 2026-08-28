@@ -81,6 +81,16 @@ export function AppSidebar({
       title: "Kalendar",
       url: url("/termini/kalendar"),
       icon: CalendarDays,
+      items: [
+        {
+          title: "Postojeći kalendar",
+          url: url("/termini/kalendar"),
+        },
+        {
+          title: "Novi scheduler (preview)",
+          url: url("/termini/scheduler-preview"),
+        },
+      ],
     },
   ];
   const workspaceItems = [

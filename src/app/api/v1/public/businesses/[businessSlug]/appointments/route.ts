@@ -20,6 +20,7 @@ import {
   SchedulingError,
 } from "~/lib/public-booking/createAppointment";
 import { resolvePublicLocation } from "~/lib/location/context";
+import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
 
 const MAX_BODY_BYTES = 16 * 1024;
 type RouteContext = { params: Promise<{ businessSlug: string }> };
@@ -110,6 +111,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       data: parsed.data,
       idempotencyKey: idempotencyKey.data,
     });
+    if (!result.replayed) {
+      await broadcastAppointmentInvalidation([location.id]);
+    }
     const confirmationUrl = new URL("/confirmation", request.nextUrl.origin);
     confirmationUrl.searchParams.set("token", result.confirmationToken);
     return publicJson(

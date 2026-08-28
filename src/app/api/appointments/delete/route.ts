@@ -5,13 +5,17 @@ import { z } from "zod";
 import { prisma } from "~/lib/prisma";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { canManageAppointment } from "~/lib/authorization/check";
+import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
 
 const requestSchema = z.object({ id: z.string().cuid() }).strict();
 
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const context = await getDashboardApiContext();
   if (!context) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 },
+    );
   }
 
   let body: unknown;
@@ -55,20 +59,24 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       );
     }
     const groupedAppointments = existing.booking?.appointments ?? [existing];
-    if (groupedAppointments.some(
-      (appointment) =>
-        !canManageAppointment(context.actor, {
-          businessId: context.business.id,
-          locationId: appointment.locationId,
-          workerId: appointment.workerId,
-        }),
-    )) {
+    if (
+      groupedAppointments.some(
+        (appointment) =>
+          !canManageAppointment(context.actor, {
+            businessId: context.business.id,
+            locationId: appointment.locationId,
+            workerId: appointment.workerId,
+          }),
+      )
+    ) {
       return NextResponse.json(
         { error: "You cannot cancel this appointment." },
         { status: 403 },
       );
     }
-    const cancelledIds = groupedAppointments.map((appointment) => appointment.id);
+    const cancelledIds = groupedAppointments.map(
+      (appointment) => appointment.id,
+    );
     await prisma.$transaction(async (transaction) => {
       await transaction.appointment.updateMany({
         where: { id: { in: cancelledIds }, businessId: context.business.id },
@@ -81,6 +89,9 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
         });
       }
     });
+    await broadcastAppointmentInvalidation(
+      groupedAppointments.map((appointment) => appointment.locationId),
+    );
     return NextResponse.json({
       id: existing.id,
       bookingId: existing.bookingId,

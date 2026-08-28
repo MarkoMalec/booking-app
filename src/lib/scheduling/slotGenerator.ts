@@ -116,6 +116,10 @@ export interface SlotOptions {
   database?: SchedulingDatabase;
   /** Internal-only cadence override used to validate chained service starts. */
   stepMinutesOverride?: number;
+  /** Internal-only duration used when an administrator resizes an event. */
+  durationOverride?: number;
+  /** Internal-only policy for an authorized manual scheduler override. */
+  allowAppointmentOverlap?: boolean;
 }
 
 export interface GeneratedSlot {
@@ -445,6 +449,7 @@ async function generateSlotCandidates(
     return [];
   }
   const duration =
+    opts.durationOverride ??
     workerService.customDuration ??
     locationService.durationOverride ??
     workerService.service.duration;
@@ -506,10 +511,12 @@ async function generateSlotCandidates(
       end: entry.endsAt,
     })),
     ...closures.map((entry) => ({ start: entry.startsAt, end: entry.endsAt })),
-    ...appointments.map((entry) => ({
-      start: entry.startTime,
-      end: entry.endTime,
-    })),
+    ...(opts.allowAppointmentOverlap
+      ? []
+      : appointments.map((entry) => ({
+          start: entry.startTime,
+          end: entry.endTime,
+        }))),
   ];
 
   const locationEligibilityIntervals: Interval[] = [
@@ -1162,6 +1169,8 @@ export async function resolveRequestedSlot(input: {
   workerId: number;
   serviceId: number;
   startTime: Date;
+  endTime?: Date;
+  allowAppointmentOverlap?: boolean;
   excludeAppointmentId?: string;
   ignoreBookingWindow?: boolean;
   enforcePublicSlotPolicy?: boolean;
@@ -1171,6 +1180,21 @@ export async function resolveRequestedSlot(input: {
     throw new SchedulingError(
       "INVALID_TIME",
       "The requested start time is invalid.",
+    );
+  }
+
+  const requestedDuration = input.endTime
+    ? (input.endTime.getTime() - input.startTime.getTime()) / 60_000
+    : undefined;
+  if (
+    requestedDuration !== undefined &&
+    (!Number.isInteger(requestedDuration) ||
+      requestedDuration <= 0 ||
+      requestedDuration > 24 * 60)
+  ) {
+    throw new SchedulingError(
+      "INVALID_DURATION",
+      "The requested appointment duration must be between 1 and 1440 whole minutes.",
     );
   }
 
@@ -1193,6 +1217,8 @@ export async function resolveRequestedSlot(input: {
     date,
     excludeAppointmentId: input.excludeAppointmentId,
     ignoreBookingWindow: input.ignoreBookingWindow,
+    durationOverride: requestedDuration,
+    allowAppointmentOverlap: input.allowAppointmentOverlap,
     database,
   };
   const candidates = input.enforcePublicSlotPolicy
