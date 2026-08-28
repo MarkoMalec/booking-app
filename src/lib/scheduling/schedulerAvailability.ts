@@ -1,4 +1,4 @@
-import type { SchedulerAvailability } from "@sloth/react-scheduler";
+import type { SchedulerAvailability } from "@sloth-scheduler/react";
 import { fromZonedTime } from "date-fns-tz";
 import { prisma } from "../prisma.ts";
 import {

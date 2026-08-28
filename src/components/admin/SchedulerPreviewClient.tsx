@@ -16,7 +16,7 @@ import {
   type SchedulerResource,
   type SchedulerSlotSelection,
   type SchedulerVisibleRange,
-} from "@sloth/react-scheduler";
+} from "@sloth-scheduler/react";
 import { fromZonedTime } from "date-fns-tz";
 import { useAppointmentRealtime } from "~/lib/hooks/useAppointmentRealtime";
 
