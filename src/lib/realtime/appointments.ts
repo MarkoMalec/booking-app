@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
 import { env } from "~/env";
 import { APPOINTMENT_REALTIME_EVENT } from "~/lib/realtime/constants";
+import type { AppointmentRealtimeChangeInput } from "~/lib/realtime/appointmentPayload";
 
 export function appointmentRealtimeTopic(locationId: string) {
   const secret = env.AUTH_SECRET;
@@ -26,8 +27,9 @@ export function appointmentRealtimeTopics(locationIds: readonly string[]) {
   ];
 }
 
-export async function broadcastAppointmentInvalidation(
+export async function broadcastAppointmentChange<TAppointment>(
   locationIds: readonly string[],
+  change: AppointmentRealtimeChangeInput<TAppointment>,
 ) {
   const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -37,6 +39,7 @@ export async function broadcastAppointmentInvalidation(
   const payload = JSON.stringify({
     revision: randomUUID(),
     changedAt: new Date().toISOString(),
+    ...change,
   });
 
   const responses = await Promise.allSettled(
@@ -60,4 +63,10 @@ export async function broadcastAppointmentInvalidation(
   return responses.every(
     (result) => result.status === "fulfilled" && result.value.ok,
   );
+}
+
+export function broadcastAppointmentInvalidation(
+  locationIds: readonly string[],
+) {
+  return broadcastAppointmentChange(locationIds, { action: "invalidate" });
 }

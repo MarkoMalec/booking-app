@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ResourceDirective,
   ResourcesDirective,
@@ -19,6 +19,14 @@ import {
 } from "@sloth-scheduler/react";
 import { fromZonedTime } from "date-fns-tz";
 import { useAppointmentRealtime } from "~/lib/hooks/useAppointmentRealtime";
+import type { AppointmentRealtimeChange } from "~/lib/realtime/appointmentPayload";
+import {
+  applyPendingEventOverlays,
+  mergeVersionedSnapshot,
+  type PendingEventOverlay,
+  upsertVersionedEvent,
+} from "~/lib/scheduling/optimisticEventStore";
+import { PerKeyMutationQueue } from "~/lib/scheduling/perKeyMutationQueue";
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING: "Na čekanju",
@@ -49,6 +57,7 @@ interface AppointmentRecord {
   email?: string | null;
   color?: string | null;
   dateCreated?: string | Date;
+  updatedAt?: string | Date;
   status: string;
   userId?: string | null;
   clientId?: string | null;
@@ -100,6 +109,12 @@ async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+function createMutationId() {
+  return typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : `mutation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function SchedulerPreviewClient({
   resourceWorkers,
   initialEvents,
@@ -113,8 +128,11 @@ export function SchedulerPreviewClient({
   timeZone,
   slotDuration,
 }: SchedulerPreviewClientProps) {
-  const [events, setEvents] =
+  const [serverEvents, setServerEvents] =
     useState<SchedulerEvent<AppointmentRecord>[]>(initialEvents);
+  const [pendingEvents, setPendingEvents] = useState<
+    Map<string, PendingEventOverlay<SchedulerEvent<AppointmentRecord>>>
+  >(new Map());
   const [schedulerAvailability, setSchedulerAvailability] =
     useState<SchedulerAvailability[]>(availability);
   const [activeDate, setActiveDate] = useState(date);
@@ -126,8 +144,11 @@ export function SchedulerPreviewClient({
     null,
   );
   const visibleRangeRef = useRef({ from: date, to: date });
-  const refreshVersionRef = useRef(0);
-  const visibleRangeRefreshVersionRef = useRef(0);
+  const appointmentFetchVersionRef = useRef(0);
+  const appointmentFetchControllerRef = useRef<AbortController | null>(null);
+  const pendingEventsRef = useRef(pendingEvents);
+  const eventMutationSequenceRef = useRef(new Map<string, number>());
+  const eventMutationQueueRef = useRef(new PerKeyMutationQueue());
 
   const appointmentToEvent = useCallback(
     (appointment: AppointmentRecord): SchedulerEvent<AppointmentRecord> => {
@@ -155,67 +176,181 @@ export function SchedulerPreviewClient({
     [resourceWorkers, services],
   );
 
+  const eventVersion = useCallback(
+    (event: SchedulerEvent<AppointmentRecord>) => {
+      const value = event.data?.updatedAt;
+      if (!value) return null;
+      const version = new Date(value).getTime();
+      return Number.isFinite(version) ? version : null;
+    },
+    [],
+  );
+
+  const events = useMemo(
+    () => applyPendingEventOverlays(serverEvents, pendingEvents),
+    [pendingEvents, serverEvents],
+  );
+
+  const setPendingEvent = useCallback(
+    (
+      eventId: string,
+      overlay: PendingEventOverlay<SchedulerEvent<AppointmentRecord>> | null,
+      expectedSequence?: number,
+    ) => {
+      const current = pendingEventsRef.current;
+      if (
+        expectedSequence !== undefined &&
+        current.get(eventId)?.sequence !== expectedSequence
+      ) {
+        return;
+      }
+      const next = new Map(current);
+      if (overlay) next.set(eventId, overlay);
+      else next.delete(eventId);
+      pendingEventsRef.current = next;
+      setPendingEvents(next);
+    },
+    [],
+  );
+
+  const invalidateAppointmentFetch = useCallback(() => {
+    appointmentFetchVersionRef.current += 1;
+    appointmentFetchControllerRef.current?.abort();
+    appointmentFetchControllerRef.current = null;
+  }, []);
+
+  const applyAppointmentSnapshot = useCallback(
+    (appointments: AppointmentRecord[]) => {
+      const incoming = appointments
+        .filter((appointment) => !CANCELLED_STATUSES.has(appointment.status))
+        .map(appointmentToEvent);
+      setServerEvents((current) =>
+        mergeVersionedSnapshot(current, incoming, eventVersion),
+      );
+    },
+    [appointmentToEvent, eventVersion],
+  );
+
+  const mergeServerAppointment = useCallback(
+    (appointment: AppointmentRecord) => {
+      const eventId = String(appointment.id);
+      setServerEvents((current) =>
+        CANCELLED_STATUSES.has(appointment.status)
+          ? current.filter((event) => String(event.id) !== eventId)
+          : upsertVersionedEvent(
+              current,
+              appointmentToEvent(appointment),
+              eventVersion,
+            ),
+      );
+    },
+    [appointmentToEvent, eventVersion],
+  );
+
+  const removeServerAppointments = useCallback((appointmentIds: string[]) => {
+    const removed = new Set(appointmentIds.map(String));
+    setServerEvents((current) =>
+      current.filter((event) => !removed.has(String(event.id))),
+    );
+  }, []);
+
+  const startAppointmentFetch = useCallback(() => {
+    appointmentFetchControllerRef.current?.abort();
+    const controller = new AbortController();
+    appointmentFetchControllerRef.current = controller;
+    return {
+      controller,
+      requestVersion: ++appointmentFetchVersionRef.current,
+    };
+  }, []);
+
   const refreshAppointments = useCallback(async () => {
-    const requestVersion = ++refreshVersionRef.current;
+    const { controller, requestVersion } = startAppointmentFetch();
     const { from, to } = visibleRangeRef.current;
     try {
       const response = await apiRequest<{ appointments: AppointmentRecord[] }>(
         `/api/admin/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        { signal: controller.signal },
       );
-      if (requestVersion !== refreshVersionRef.current) return;
-      setEvents(
-        response.appointments
-          .filter((appointment) => !CANCELLED_STATUSES.has(appointment.status))
-          .map(appointmentToEvent),
-      );
+      if (requestVersion !== appointmentFetchVersionRef.current) return;
+      applyAppointmentSnapshot(response.appointments);
       setLastSyncedAt(new Date());
       setBlockedMessage(null);
     } catch (error) {
-      if (requestVersion !== refreshVersionRef.current) return;
+      if (controller.signal.aborted) return;
+      if (requestVersion !== appointmentFetchVersionRef.current) return;
       setBlockedMessage(
         error instanceof Error
           ? error.message
           : "Termini se trenutačno ne mogu osvježiti.",
       );
     }
-  }, [appointmentToEvent]);
+  }, [applyAppointmentSnapshot, startAppointmentFetch]);
 
   const refreshVisibleRange = useCallback(async () => {
-    const requestVersion = ++visibleRangeRefreshVersionRef.current;
+    const { controller, requestVersion } = startAppointmentFetch();
     const { from, to } = visibleRangeRef.current;
     const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
     try {
       const [appointmentResponse, availabilityResponse] = await Promise.all([
         apiRequest<{ appointments: AppointmentRecord[] }>(
           `/api/admin/appointments?${query}`,
+          { signal: controller.signal },
         ),
         apiRequest<{ availability: SchedulerAvailability[] }>(
           `/api/admin/scheduler-availability?${query}`,
+          { signal: controller.signal },
         ),
       ]);
-      if (requestVersion !== visibleRangeRefreshVersionRef.current) return;
-      setEvents(
-        appointmentResponse.appointments
-          .filter((appointment) => !CANCELLED_STATUSES.has(appointment.status))
-          .map(appointmentToEvent),
-      );
+      if (requestVersion !== appointmentFetchVersionRef.current) return;
+      applyAppointmentSnapshot(appointmentResponse.appointments);
       setSchedulerAvailability(availabilityResponse.availability);
       setLastSyncedAt(new Date());
       setBlockedMessage(null);
     } catch (error) {
-      if (requestVersion !== visibleRangeRefreshVersionRef.current) return;
+      if (controller.signal.aborted) return;
+      if (requestVersion !== appointmentFetchVersionRef.current) return;
       setBlockedMessage(
         error instanceof Error
           ? error.message
           : "Podaci rasporeda trenutačno se ne mogu osvježiti.",
       );
     }
-  }, [appointmentToEvent]);
+  }, [applyAppointmentSnapshot, startAppointmentFetch]);
 
-  const realtimeStatus = useAppointmentRealtime({
-    topics: realtimeTopics,
-    onInvalidate: refreshAppointments,
-  });
+  const handleRealtimeChange = useCallback(
+    (change: AppointmentRealtimeChange<AppointmentRecord>) => {
+      invalidateAppointmentFetch();
+      if (
+        (change.action === "created" || change.action === "updated") &&
+        change.appointment
+      ) {
+        mergeServerAppointment(change.appointment);
+      } else if (change.action === "deleted") {
+        removeServerAppointments(
+          change.deletedAppointmentIds ??
+            (change.appointmentId ? [change.appointmentId] : []),
+        );
+      } else {
+        void refreshAppointments();
+        return;
+      }
+      setLastSyncedAt(new Date());
+    },
+    [
+      invalidateAppointmentFetch,
+      mergeServerAppointment,
+      refreshAppointments,
+      removeServerAppointments,
+    ],
+  );
+
+  const { status: realtimeStatus, clientId: realtimeClientId } =
+    useAppointmentRealtime<AppointmentRecord>({
+      topics: realtimeTopics,
+      onInvalidate: refreshAppointments,
+      onChange: handleRealtimeChange,
+    });
 
   const mutationPayload = (
     event: SchedulerEvent<AppointmentRecord>,
@@ -266,6 +401,36 @@ export function SchedulerPreviewClient({
     };
   };
 
+  const nextEventMutationSequence = (eventId: string) => {
+    const sequence = (eventMutationSequenceRef.current.get(eventId) ?? 0) + 1;
+    eventMutationSequenceRef.current.set(eventId, sequence);
+    return sequence;
+  };
+
+  function queueEventMutation(
+    eventId: string,
+    optimisticEvent: SchedulerEvent<AppointmentRecord>,
+    execute: (clientMutationId: string) => Promise<AppointmentRecord>,
+  ) {
+    const sequence = nextEventMutationSequence(eventId);
+    const clientMutationId = createMutationId();
+    setPendingEvent(eventId, { sequence, event: optimisticEvent });
+
+    return eventMutationQueueRef.current.enqueue(eventId, async () => {
+      try {
+        const appointment = await execute(clientMutationId);
+        invalidateAppointmentFetch();
+        mergeServerAppointment(appointment);
+        setPendingEvent(eventId, null, sequence);
+        setLastSyncedAt(new Date());
+        return appointment;
+      } catch (error) {
+        setPendingEvent(eventId, null, sequence);
+        throw error;
+      }
+    });
+  }
+
   const hasAppointmentCollision = (
     eventId: SchedulerId | null,
     workerId: SchedulerId,
@@ -307,45 +472,75 @@ export function SchedulerPreviewClient({
       return;
     }
 
+    const start = fromZonedTime(
+      `${selection.date}T${selection.startTime}:00`,
+      timeZone,
+    );
+    const end = fromZonedTime(
+      `${selection.date}T${selection.endTime}:00`,
+      timeZone,
+    );
+    const overlapRequested =
+      allowEventOverlap &&
+      hasAppointmentCollision(
+        null,
+        selection.resourceId,
+        start,
+        end,
+        "PENDING",
+      );
+    const clientMutationId = createMutationId();
+    const temporaryId = `pending:${clientMutationId}`;
+    const optimisticAppointment: AppointmentRecord = {
+      id: temporaryId,
+      name: "Novi termin",
+      startTime: start,
+      endTime: end,
+      description: "",
+      phone: "",
+      email: "",
+      status: "PENDING",
+      serviceId: Number(service.id),
+      workerId: Number(selection.resourceId),
+      locationId,
+      updatedAt: new Date(),
+    };
+    setPendingEvent(temporaryId, {
+      sequence: 1,
+      event: appointmentToEvent(optimisticAppointment),
+    });
+    setSelectedSlot(null);
+    setBlockedMessage(null);
+
     try {
-      const start = fromZonedTime(
-        `${selection.date}T${selection.startTime}:00`,
-        timeZone,
+      const appointment = await apiRequest<AppointmentRecord>(
+        "/api/appointments/create",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            locationId,
+            workerId: Number(selection.resourceId),
+            serviceId: Number(service.id),
+            startTime: start.toISOString(),
+            name: "Novi termin",
+            phone: "",
+            email: "",
+            description: "",
+            allowOverlap: overlapRequested,
+            ...(overlapRequested
+              ? { overlapReason: "Manual scheduler overlap override" }
+              : {}),
+            clientMutationId,
+            sourceClientId: realtimeClientId,
+          }),
+        },
       );
-      const end = fromZonedTime(
-        `${selection.date}T${selection.endTime}:00`,
-        timeZone,
-      );
-      const overlapRequested =
-        allowEventOverlap &&
-        hasAppointmentCollision(
-          null,
-          selection.resourceId,
-          start,
-          end,
-          "PENDING",
-        );
-      await apiRequest<AppointmentRecord>("/api/appointments/create", {
-        method: "POST",
-        body: JSON.stringify({
-          locationId,
-          workerId: Number(selection.resourceId),
-          serviceId: Number(service.id),
-          startTime: start.toISOString(),
-          name: "Novi termin",
-          phone: "",
-          email: "",
-          description: "",
-          allowOverlap: overlapRequested,
-          ...(overlapRequested
-            ? { overlapReason: "Manual scheduler overlap override" }
-            : {}),
-        }),
-      });
-      setSelectedSlot(null);
-      setBlockedMessage(null);
-      await refreshAppointments();
+      invalidateAppointmentFetch();
+      mergeServerAppointment(appointment);
+      setPendingEvent(temporaryId, null, 1);
+      setLastSyncedAt(new Date());
     } catch (error) {
+      setPendingEvent(temporaryId, null, 1);
       setBlockedMessage(
         error instanceof Error ? error.message : "Termin nije moguće stvoriti.",
       );
@@ -368,14 +563,22 @@ export function SchedulerPreviewClient({
       start,
       end,
     };
-    setEvents((current) =>
-      current.map((event) =>
-        String(event.id) === String(change.event.id) ? optimisticEvent : event,
-      ),
-    );
-    setBlockedMessage(null);
+    const eventId = String(change.event.id);
     const targetWorkerId =
       change.resourceValues?.resourceId ?? change.resourceId;
+    const targetServiceId =
+      change.resourceValues?.serviceId ??
+      change.event.resourceValues?.serviceId;
+    optimisticEvent.data = change.event.data
+      ? {
+          ...change.event.data,
+          startTime: start,
+          endTime: end,
+          workerId: Number(targetWorkerId),
+          serviceId: Number(targetServiceId),
+        }
+      : change.event.data;
+    setBlockedMessage(null);
     const overlapRequested =
       allowEventOverlap &&
       hasAppointmentCollision(
@@ -387,26 +590,28 @@ export function SchedulerPreviewClient({
       );
 
     try {
-      await apiRequest<AppointmentRecord>("/api/appointments/modify", {
-        method: "PATCH",
-        body: JSON.stringify(
-          mutationPayload(change.event, {
-            resourceId: change.resourceId,
-            resourceValues: change.resourceValues,
-            start,
-            end,
-            allowOverlap: overlapRequested,
+      await queueEventMutation(eventId, optimisticEvent, (clientMutationId) =>
+        apiRequest<AppointmentRecord>("/api/appointments/modify", {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...mutationPayload(optimisticEvent, {
+              resourceId: change.resourceId,
+              resourceValues: change.resourceValues,
+              start,
+              end,
+              allowOverlap: overlapRequested,
+            }),
+            clientMutationId,
+            sourceClientId: realtimeClientId,
           }),
-        ),
-      });
-      await refreshAppointments();
+        }),
+      );
     } catch (error) {
       setBlockedMessage(
         error instanceof Error
           ? error.message
           : "Promjenu termina nije moguće spremiti.",
       );
-      await refreshAppointments();
     }
   };
 
@@ -449,22 +654,49 @@ export function SchedulerPreviewClient({
         end,
         targetStatus,
       );
+    const workerId = Number(targetWorkerId);
+    const serviceId = Number(request.resourceValues.serviceId);
+    const appointment = request.event.data;
+    if (!appointment) {
+      throw new Error("Terminu nedostaju podaci potrebni za spremanje.");
+    }
+    const optimisticAppointment: AppointmentRecord = {
+      ...appointment,
+      name: request.title,
+      startTime: start,
+      endTime: end,
+      workerId,
+      serviceId,
+      phone: String(request.values.phone ?? appointment.phone ?? ""),
+      email: String(request.values.email ?? appointment.email ?? ""),
+      description: String(
+        request.values.description ?? appointment.description ?? "",
+      ),
+      status: targetStatus,
+    };
+    const optimisticEvent = appointmentToEvent(optimisticAppointment);
     try {
-      await apiRequest<AppointmentRecord>("/api/appointments/modify", {
-        method: "PATCH",
-        body: JSON.stringify(
-          mutationPayload(request.event, {
-            title: request.title,
-            resourceId: request.resourceId,
-            resourceValues: request.resourceValues,
-            start,
-            end,
-            values: request.values,
-            allowOverlap: overlapRequested,
+      await queueEventMutation(
+        String(request.event.id),
+        optimisticEvent,
+        (clientMutationId) =>
+          apiRequest<AppointmentRecord>("/api/appointments/modify", {
+            method: "PATCH",
+            body: JSON.stringify({
+              ...mutationPayload(optimisticEvent, {
+                title: request.title,
+                resourceId: request.resourceId,
+                resourceValues: request.resourceValues,
+                start,
+                end,
+                values: request.values,
+                allowOverlap: overlapRequested,
+              }),
+              clientMutationId,
+              sourceClientId: realtimeClientId,
+            }),
           }),
-        ),
-      });
-      await refreshAppointments();
+      );
     } catch (error) {
       const message =
         error instanceof Error
@@ -479,28 +711,44 @@ export function SchedulerPreviewClient({
     event: SchedulerEvent<AppointmentRecord>,
   ) => {
     if (!canManageAppointments) return;
-    setEvents((current) =>
-      current.filter((candidate) => String(candidate.id) !== String(event.id)),
-    );
+    const eventId = String(event.id);
+    const sequence = nextEventMutationSequence(eventId);
+    const clientMutationId = createMutationId();
+    setPendingEvent(eventId, { sequence, event: null });
     try {
-      await apiRequest("/api/appointments/delete", {
-        method: "DELETE",
-        body: JSON.stringify({ id: String(event.id) }),
-      });
+      const response = await eventMutationQueueRef.current.enqueue(
+        eventId,
+        () =>
+          apiRequest<{
+            cancelledAppointmentIds?: string[];
+          }>("/api/appointments/delete", {
+            method: "DELETE",
+            body: JSON.stringify({
+              id: eventId,
+              clientMutationId,
+              sourceClientId: realtimeClientId,
+            }),
+          }),
+      );
+      const deletedIds = response.cancelledAppointmentIds ?? [eventId];
+      invalidateAppointmentFetch();
+      removeServerAppointments(deletedIds);
+      for (const deletedId of deletedIds) {
+        setPendingEvent(String(deletedId), null);
+      }
       setSelectedEventId(null);
-      await refreshAppointments();
+      setLastSyncedAt(new Date());
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Termin nije moguće obrisati.";
       setBlockedMessage(message);
-      await refreshAppointments();
+      setPendingEvent(eventId, null, sequence);
       throw new Error(message);
     }
   };
 
   const handleVisibleRangeChange = (range: SchedulerVisibleRange) => {
     visibleRangeRef.current = { from: range.startDate, to: range.endDate };
-    refreshVersionRef.current += 1;
     void refreshVisibleRange();
   };
 
@@ -742,6 +990,50 @@ export function SchedulerPreviewClient({
           <ViewDirective option="TimelineDay" label="Dan vremenske trake" />
           <ViewDirective option="TimelineWeek" label="Tjedan vremenske trake" />
         </ViewsDirective>
+      </Scheduler>
+      Minimal scheduler retained as a backend-free diagnostic fixture.
+      <Scheduler
+        events={events}
+        availability={schedulerAvailability}
+        date={activeDate}
+        onDateChange={setActiveDate}
+        onVisibleRangeChange={handleVisibleRangeChange}
+        defaultView="day"
+        firstDayOfWeek={1}
+        persistenceKey="booking-app:scheduler-preview:view"
+        todayLabel="Danas"
+        previousLabel="Prethodno razdoblje"
+        nextLabel="Sljedeće razdoblje"
+        startTime="00:00"
+        endTime="23:59"
+        slotDuration={slotDuration}
+        hourHeight={150}
+        resourceMinWidth={100}
+        minContentWidth={375}
+        height="min(88vh, 1020px)"
+        initialScrollTime={7}
+        locale="hr-HR"
+        timeZone={timeZone}
+        eventLayout="stack"
+        allowSelection={canManageAppointments}
+        allowEventCreation={canManageAppointments}
+        allowEventDrag={canManageAppointments}
+        allowEventResize={canManageAppointments}
+        allowEventOverlap={allowEventOverlap}
+      >
+        <ResourcesDirective>
+          <ResourceDirective
+            name="workers"
+            field="resourceId"
+            title="Djelatnik"
+            dataSource={resourceWorkers}
+            idField="id"
+            textField="name"
+            colorField="color"
+            avatarField="avatarUrl"
+            separators={{ width: "3px", color: "#111827a9" }}
+          />
+        </ResourcesDirective>
       </Scheduler>
     </div>
   );

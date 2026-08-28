@@ -1,5 +1,5 @@
 import { AppointmentStatus, Prisma } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "~/lib/prisma";
 import { createAdminAppointmentSchema } from "~/lib/scheduling/contracts";
@@ -16,7 +16,7 @@ import {
   canManageAppointment,
   canOverrideAppointmentConflicts,
 } from "~/lib/authorization/check";
-import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
+import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 import {
   enableAppointmentOverlapOverride,
   findAppointmentConflicts,
@@ -163,9 +163,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           price: true,
           status: true,
           dateCreated: true,
+          updatedAt: true,
           userId: true,
           clientId: true,
           locationId: true,
+          email: true,
+          bookingId: true,
+          bookingSequence: true,
         },
       });
       if (parsed.data.allowOverlap) {
@@ -185,7 +189,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return createdAppointment;
     });
 
-    await broadcastAppointmentInvalidation([appointment.locationId]);
+    after(() =>
+      broadcastAppointmentChange([appointment.locationId], {
+        action: "created",
+        appointmentId: appointment.id,
+        appointment,
+        clientMutationId: parsed.data.clientMutationId,
+        sourceClientId: parsed.data.sourceClientId,
+      }),
+    );
 
     return NextResponse.json(appointment, { status: 201 });
   } catch (error) {

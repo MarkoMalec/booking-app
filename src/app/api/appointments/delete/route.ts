@@ -1,13 +1,19 @@
 import { AppointmentStatus, Prisma } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "~/lib/prisma";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { canManageAppointment } from "~/lib/authorization/check";
-import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
+import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 
-const requestSchema = z.object({ id: z.string().cuid() }).strict();
+const requestSchema = z
+  .object({
+    id: z.string().cuid(),
+    clientMutationId: z.string().trim().min(1).max(128).optional(),
+    sourceClientId: z.string().trim().min(1).max(128).optional(),
+  })
+  .strict();
 
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const context = await getDashboardApiContext();
@@ -89,8 +95,17 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
         });
       }
     });
-    await broadcastAppointmentInvalidation(
-      groupedAppointments.map((appointment) => appointment.locationId),
+    after(() =>
+      broadcastAppointmentChange(
+        groupedAppointments.map((appointment) => appointment.locationId),
+        {
+          action: "deleted",
+          appointmentId: existing.id,
+          deletedAppointmentIds: cancelledIds,
+          clientMutationId: parsed.data.clientMutationId,
+          sourceClientId: parsed.data.sourceClientId,
+        },
+      ),
     );
     return NextResponse.json({
       id: existing.id,

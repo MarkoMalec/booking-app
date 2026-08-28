@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { env } from "~/env";
 import { APPOINTMENT_REALTIME_EVENT } from "~/lib/realtime/constants";
+import {
+  isAppointmentRealtimeSelfEcho,
+  parseAppointmentRealtimeChange,
+  type AppointmentRealtimeChange,
+} from "~/lib/realtime/appointmentPayload";
 
 export type AppointmentRealtimeStatus =
   | "disabled"
@@ -12,9 +17,12 @@ export type AppointmentRealtimeStatus =
   | "reconnecting"
   | "error";
 
-interface UseAppointmentRealtimeOptions {
+interface UseAppointmentRealtimeOptions<TAppointment> {
   topics: readonly string[];
   onInvalidate: () => void | Promise<void>;
+  onChange?: (
+    change: AppointmentRealtimeChange<TAppointment>,
+  ) => void | Promise<void>;
 }
 
 let browserClient: ReturnType<typeof createClient> | null = null;
@@ -31,14 +39,24 @@ function getBrowserClient() {
   return browserClient;
 }
 
-export function useAppointmentRealtime({
+function createClientId() {
+  return typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : `scheduler-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function useAppointmentRealtime<TAppointment = unknown>({
   topics,
   onInvalidate,
-}: UseAppointmentRealtimeOptions) {
+  onChange,
+}: UseAppointmentRealtimeOptions<TAppointment>) {
   const [status, setStatus] = useState<AppointmentRealtimeStatus>("connecting");
+  const clientIdRef = useRef<string>(createClientId());
   const invalidateRef = useRef(onInvalidate);
+  const changeRef = useRef(onChange);
   const topicsKey = [...new Set(topics)].sort().join("|");
   invalidateRef.current = onInvalidate;
+  changeRef.current = onChange;
 
   useEffect(() => {
     const supabase = getBrowserClient();
@@ -60,12 +78,25 @@ export function useAppointmentRealtime({
         void invalidateRef.current();
       }, 80);
     };
+    const receiveChange = (message: unknown) => {
+      if (!active) return;
+      const change = parseAppointmentRealtimeChange<TAppointment>(message);
+      if (!change || change.action === "invalidate") {
+        invalidate();
+        return;
+      }
+      if (isAppointmentRealtimeSelfEcho(change, clientIdRef.current)) {
+        return;
+      }
+      if (changeRef.current) void changeRef.current(change);
+      else invalidate();
+    };
 
     setStatus("connecting");
     for (const topic of activeTopics) {
       const channel = supabase
         .channel(topic)
-        .on("broadcast", { event: APPOINTMENT_REALTIME_EVENT }, invalidate)
+        .on("broadcast", { event: APPOINTMENT_REALTIME_EVENT }, receiveChange)
         .subscribe((nextStatus) => {
           if (!active) return;
           if (nextStatus === "SUBSCRIBED") {
@@ -100,5 +131,5 @@ export function useAppointmentRealtime({
     };
   }, [topicsKey]);
 
-  return status;
+  return { status, clientId: clientIdRef.current };
 }

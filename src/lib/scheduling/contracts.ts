@@ -175,6 +175,8 @@ export const createAdminAppointmentSchema = z
     phone: z.string().trim().max(30).optional().default(""),
     allowOverlap: z.boolean().optional().default(false),
     overlapReason: z.string().trim().min(1).max(240).optional(),
+    clientMutationId: z.string().trim().min(1).max(128).optional(),
+    sourceClientId: z.string().trim().min(1).max(128).optional(),
   })
   .strict();
 

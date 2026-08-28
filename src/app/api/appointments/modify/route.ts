@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "~/lib/prisma";
 import { modifyAppointmentSchema } from "~/lib/scheduling/contracts";
@@ -12,7 +12,7 @@ import {
   canManageAppointment,
   canOverrideAppointmentConflicts,
 } from "~/lib/authorization/check";
-import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
+import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 import {
   BLOCKING_APPOINTMENT_STATUSES,
   enableAppointmentOverlapOverride,
@@ -288,7 +288,15 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
         { error: "Appointment not found." },
         { status: 404 },
       );
-    await broadcastAppointmentInvalidation(result.locationIds);
+    after(() =>
+      broadcastAppointmentChange(result.locationIds, {
+        action: "updated",
+        appointmentId: result.appointment.id,
+        appointment: result.appointment,
+        clientMutationId: parsed.data.clientMutationId,
+        sourceClientId: parsed.data.sourceClientId,
+      }),
+    );
     return NextResponse.json(result.appointment);
   } catch (error) {
     if (error instanceof SyntaxError) {

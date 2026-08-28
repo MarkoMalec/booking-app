@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { after } from "next/server";
 import type { NextRequest } from "next/server";
 import { resolvePublicBusiness } from "~/lib/business/context";
 import {
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       idempotencyKey: idempotencyKey.data,
     });
     if (!result.replayed) {
-      await broadcastAppointmentInvalidation([location.id]);
+      after(() => broadcastAppointmentInvalidation([location.id]));
     }
     const confirmationUrl = new URL("/confirmation", request.nextUrl.origin);
     confirmationUrl.searchParams.set("token", result.confirmationToken);
