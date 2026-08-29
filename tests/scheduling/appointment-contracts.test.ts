@@ -165,7 +165,7 @@ void test("service catalog validates duration and pricing", () => {
   );
 });
 
-void test("worker service assignment accepts safe individual duration and price", () => {
+void test("worker service assignment accepts safe individual duration, price and interval", () => {
   assert.equal(
     workerServicesSchema.safeParse({
       services: [
@@ -174,6 +174,7 @@ void test("worker service assignment accepts safe individual duration and price"
           enabled: true,
           customDuration: 45,
           customPrice: 42.5,
+          slotIntervalMinutes: 20,
         },
         { serviceId: 4, enabled: false, customDuration: null },
       ],
@@ -194,6 +195,19 @@ void test("worker service assignment accepts safe individual duration and price"
           enabled: true,
           customDuration: 45,
           customPrice: -1,
+        },
+      ],
+    }).success,
+    false,
+  );
+  assert.equal(
+    workerServicesSchema.safeParse({
+      services: [
+        {
+          serviceId: 3,
+          enabled: true,
+          customDuration: null,
+          slotIntervalMinutes: 121,
         },
       ],
     }).success,

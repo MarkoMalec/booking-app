@@ -8,6 +8,7 @@ export const PERMISSIONS = {
   LOCATION_VIEW: "location.view",
   LOCATION_MANAGE: "location.manage",
   LOCATION_SETTINGS_MANAGE: "location.settings.manage",
+  BOOKING_INTERVALS_MANAGE: "booking.intervals.manage",
   WORKERS_VIEW: "workers.view",
   WORKERS_MANAGE: "workers.manage",
   SCHEDULES_VIEW: "schedules.view",
@@ -104,6 +105,14 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Postavke lokacije",
     description:
       "Može uređivati kontakt, radno vrijeme i booking pravila lokacije.",
+    scope: "LOCATION",
+    managerDelegable: false,
+  },
+  {
+    key: PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+    label: "Razmaci između rezervacija",
+    description:
+      "Može uređivati razmak lokacije te posebne razmake usluga i djelatnika na lokaciji.",
     scope: "LOCATION",
     managerDelegable: false,
   },

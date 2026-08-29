@@ -24,7 +24,7 @@ export default async function UslugeTab({
     notFound();
   const businessId = context.business.id;
 
-  const [user, services, settings] = await Promise.all([
+  const [user, services, settings, locationSettings] = await Promise.all([
     getWorkerServiceAssignments(businessId, userId, location.id),
     prisma.service.findMany({
       relationLoadStrategy: "join",
@@ -42,6 +42,10 @@ export default async function UslugeTab({
       where: { businessId },
       select: { currency: true },
     }),
+    prisma.locationSettings.findUniqueOrThrow({
+      where: { locationId: location.id },
+      select: { slotIntervalMinutes: true },
+    }),
   ]);
   if (!user?.workerProfile) notFound();
   const assignments = new Map(
@@ -51,6 +55,11 @@ export default async function UslugeTab({
     <WorkerServicesEditor
       workerId={user.workerProfile.id}
       currency={settings.currency}
+      canManageBookingIntervals={hasPermission(
+        context.actor,
+        PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+        { businessId, locationId: location.id },
+      )}
       services={services.map((service) => ({
         id: service.id,
         name: service.name,
@@ -61,6 +70,12 @@ export default async function UslugeTab({
         enabled: assignments.has(service.id),
         customDuration: assignments.get(service.id)?.customDuration ?? null,
         customPrice: assignments.get(service.id)?.customPrice ?? null,
+        defaultSlotIntervalMinutes:
+          service.locations[0]?.slotIntervalMinutes ??
+          locationSettings.slotIntervalMinutes,
+        slotIntervalMinutes:
+          assignments.get(service.id)?.locationSettings[0]
+            ?.slotIntervalMinutes ?? null,
       }))}
     />
   );

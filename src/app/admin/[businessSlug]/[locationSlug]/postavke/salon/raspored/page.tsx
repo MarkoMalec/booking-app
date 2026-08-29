@@ -60,6 +60,11 @@ export default async function SalonSchedulingPage() {
 
   return (
     <BusinessScheduleEditor
+      canManageBookingIntervals={hasPermission(
+        context.actor,
+        PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+        { businessId: context.business.id, locationId: location.id },
+      )}
       initialSettings={{
         timezone: data.timezone,
         bookingHorizonDays: data.settings.bookingHorizonDays,

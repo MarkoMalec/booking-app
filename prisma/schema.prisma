@@ -138,26 +138,27 @@ model Role {
 }
 
 model Business {
-  id                          String                       @id @default(cuid())
-  slug                        String                       @unique
-  settings                    BusinessSettings?
-  memberships                 BusinessMembership[]
-  services                    Service[]
-  serviceCategories           ServiceCategory[]
-  workers                     Worker[]
-  appointments                Appointment[]
-  bookings                    Booking[]
-  clients                     Client[]
-  locations                   Location[]
-  locationSettings            LocationSettings[]
-  locationMemberships         LocationMembership[]
-  workerLocationAssignments   WorkerLocationAssignment[]
-  workerTransfers             WorkerTransfer[]
-  permissionOverrides         PermissionOverride[]
-  appointmentOverlapOverrides AppointmentOverlapOverride[]
-  shiftPresets                ShiftPreset[]
-  createdAt                   DateTime                     @default(now())
-  updatedAt                   DateTime                     @updatedAt
+  id                            String                         @id @default(cuid())
+  slug                          String                         @unique
+  settings                      BusinessSettings?
+  memberships                   BusinessMembership[]
+  services                      Service[]
+  serviceCategories             ServiceCategory[]
+  workers                       Worker[]
+  appointments                  Appointment[]
+  bookings                      Booking[]
+  clients                       Client[]
+  locations                     Location[]
+  locationSettings              LocationSettings[]
+  locationMemberships           LocationMembership[]
+  workerLocationAssignments     WorkerLocationAssignment[]
+  workerTransfers               WorkerTransfer[]
+  permissionOverrides           PermissionOverride[]
+  appointmentOverlapOverrides   AppointmentOverlapOverride[]
+  shiftPresets                  ShiftPreset[]
+  workerLocationServiceSettings WorkerLocationServiceSetting[]
+  createdAt                     DateTime                       @default(now())
+  updatedAt                     DateTime                       @updatedAt
 }
 
 model Client {
@@ -208,21 +209,21 @@ model BusinessMembership {
 }
 
 model Location {
-  id                          String                       @id @default(cuid())
+  id                          String                         @id @default(cuid())
   businessId                  String
-  business                    Business                     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business                    Business                       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   slug                        String
   name                        String
   addressLine1                String?
   addressLine2                String?
   postalCode                  String?
   city                        String?
-  countryCode                 String                       @default("HR")
+  countryCode                 String                         @default("HR")
   contactEmail                String?
   contactPhone                String?
-  timezone                    String                       @default("Europe/Zagreb")
-  status                      LocationStatus               @default(ACTIVE)
-  publicBookingEnabled        Boolean                      @default(true)
+  timezone                    String                         @default("Europe/Zagreb")
+  status                      LocationStatus                 @default(ACTIVE)
+  publicBookingEnabled        Boolean                        @default(true)
   settings                    LocationSettings?
   openingHours                LocationOpeningHour[]
   closures                    LocationClosure[]
@@ -235,12 +236,13 @@ model Location {
   scheduleExceptions          WorkerScheduleException[]
   appointments                Appointment[]
   bookings                    Booking[]
-  outgoingTransfers           WorkerTransfer[]             @relation("TransferSource")
-  incomingTransfers           WorkerTransfer[]             @relation("TransferDestination")
+  outgoingTransfers           WorkerTransfer[]               @relation("TransferSource")
+  incomingTransfers           WorkerTransfer[]               @relation("TransferDestination")
   permissionOverrides         PermissionOverride[]
   appointmentOverlapOverrides AppointmentOverlapOverride[]
-  createdAt                   DateTime                     @default(now())
-  updatedAt                   DateTime                     @updatedAt
+  workerServiceSettings       WorkerLocationServiceSetting[]
+  createdAt                   DateTime                       @default(now())
+  updatedAt                   DateTime                       @updatedAt
   archivedAt                  DateTime?
 
   @@unique([businessId, slug])
@@ -353,15 +355,17 @@ model Service {
 }
 
 model LocationService {
-  id               String   @id @default(cuid())
-  businessId       String
-  locationId       String
-  serviceId        Int
-  enabled          Boolean  @default(true)
-  priceOverride    Float?
-  durationOverride Int?
-  location         Location @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
-  service          Service  @relation(fields: [serviceId, businessId], references: [id, businessId], onDelete: Cascade)
+  id                  String                         @id @default(cuid())
+  businessId          String
+  locationId          String
+  serviceId           Int
+  enabled             Boolean                        @default(true)
+  priceOverride       Float?
+  durationOverride    Int?
+  slotIntervalMinutes Int?
+  location            Location                       @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  service             Service                        @relation(fields: [serviceId, businessId], references: [id, businessId], onDelete: Cascade)
+  workerSettings      WorkerLocationServiceSetting[]
 
   @@unique([locationId, serviceId])
   @@index([businessId, serviceId])
@@ -379,22 +383,23 @@ model ServiceCategory {
 }
 
 model Worker {
-  id                  Int                        @id @default(autoincrement())
-  userId              String                     @unique // Each worker is tied to a user
-  user                User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  services            WorkerService[] // Many-to-many relationship with services
-  appointments        Appointment[] // Appointments assigned to this worker
-  availability        WorkerAvailability[] // Legacy recurring availability
-  shifts              WorkerShift[]
-  breaks              WorkerBreak[]
-  scheduleExceptions  WorkerScheduleException[]
-  color               String?
-  businessId          String
-  business            Business                   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  status              WorkerStatus               @default(ACTIVE)
-  archivedAt          DateTime?
-  locationAssignments WorkerLocationAssignment[]
-  transfers           WorkerTransfer[]
+  id                      Int                            @id @default(autoincrement())
+  userId                  String                         @unique // Each worker is tied to a user
+  user                    User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services                WorkerService[] // Many-to-many relationship with services
+  appointments            Appointment[] // Appointments assigned to this worker
+  availability            WorkerAvailability[] // Legacy recurring availability
+  shifts                  WorkerShift[]
+  breaks                  WorkerBreak[]
+  scheduleExceptions      WorkerScheduleException[]
+  color                   String?
+  businessId              String
+  business                Business                       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status                  WorkerStatus                   @default(ACTIVE)
+  archivedAt              DateTime?
+  locationAssignments     WorkerLocationAssignment[]
+  transfers               WorkerTransfer[]
+  locationServiceSettings WorkerLocationServiceSetting[]
 
   @@unique([id, businessId])
   @@index([businessId])
@@ -452,15 +457,35 @@ model WorkerTransfer {
 }
 
 model WorkerService {
-  id             Int     @id @default(autoincrement())
-  workerId       Int
-  serviceId      Int
-  customDuration Int? // Optional: Override the default service duration for this worker
-  customPrice    Float? // Optional: Override the default service price for this worker
-  worker         Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  service        Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id               Int                            @id @default(autoincrement())
+  workerId         Int
+  serviceId        Int
+  customDuration   Int? // Optional: Override the default service duration for this worker
+  customPrice      Float? // Optional: Override the default service price for this worker
+  worker           Worker                         @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  service          Service                        @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  locationSettings WorkerLocationServiceSetting[]
 
   @@unique([workerId, serviceId]) // Ensure a worker can only be linked to a service once
+}
+
+model WorkerLocationServiceSetting {
+  id                  String          @id @default(cuid())
+  businessId          String
+  locationId          String
+  workerId            Int
+  serviceId           Int
+  slotIntervalMinutes Int
+  business            Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location            Location        @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  worker              Worker          @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Cascade)
+  locationService     LocationService @relation(fields: [locationId, serviceId], references: [locationId, serviceId], onDelete: Cascade)
+  workerService       WorkerService   @relation(fields: [workerId, serviceId], references: [workerId, serviceId], onDelete: Cascade)
+  updatedAt           DateTime        @updatedAt
+
+  @@unique([locationId, workerId, serviceId])
+  @@index([businessId, locationId])
+  @@index([workerId, serviceId])
 }
 
 model WorkerAvailability {

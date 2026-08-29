@@ -118,8 +118,10 @@ async function saveJson(url: string, value: unknown) {
 
 export function BusinessScheduleEditor({
   initialSettings,
+  canManageBookingIntervals,
 }: {
   initialSettings: BusinessSettings;
+  canManageBookingIntervals: boolean;
 }) {
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
@@ -129,8 +131,12 @@ export function BusinessScheduleEditor({
     setSaving(true);
     setMessage(null);
     try {
+      const settingsPayload: Partial<BusinessSettings> = { ...settings };
+      if (!canManageBookingIntervals) {
+        delete settingsPayload.slotIntervalMinutes;
+      }
       await saveJson("/api/admin/scheduling/settings", {
-        ...settings,
+        ...settingsPayload,
         closures: settings.closures.map((closure) => ({
           ...closure,
           startsAt: toInstant(closure.startsAt),
@@ -194,9 +200,11 @@ export function BusinessScheduleEditor({
             label="Razmak početaka (minute)"
             type="number"
             value={String(settings.slotIntervalMinutes)}
+            disabled={!canManageBookingIntervals}
             onChange={(value) =>
               setSettings({ ...settings, slotIntervalMinutes: Number(value) })
             }
+            description="Zadana mreža početaka i najmanji razmak oko rezervacija. Usluga ili djelatnik mogu imati vlastitu vrijednost."
           />
         </div>
 
@@ -406,11 +414,15 @@ function LabeledInput({
   value,
   type = "text",
   onChange,
+  disabled = false,
+  description,
 }: {
   label: string;
   value: string;
   type?: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
+  description?: string;
 }) {
   return (
     <label className="space-y-1 text-sm font-medium">
@@ -418,8 +430,14 @@ function LabeledInput({
       <Input
         type={type}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       />
+      {description && (
+        <span className="block text-xs font-normal text-muted-foreground">
+          {description}
+        </span>
+      )}
     </label>
   );
 }

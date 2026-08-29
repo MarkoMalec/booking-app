@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "~/lib/prisma";
 import { workerServicesSchema } from "~/lib/scheduling/contracts";
-import { requireLocationPermission } from "~/lib/api/authorization";
+import {
+  permissionDeniedResponse,
+  requireLocationPermission,
+} from "~/lib/api/authorization";
+import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 
 type Context = { params: Promise<{ workerId: string }> };
@@ -26,6 +30,17 @@ export async function PUT(request: NextRequest, context: Context) {
       },
       { status: 400 },
     );
+  if (
+    parsed.data.services.some(
+      (entry) => entry.slotIntervalMinutes !== undefined,
+    ) &&
+    !hasPermission(access.context.actor, PERMISSIONS.BOOKING_INTERVALS_MANAGE, {
+      businessId: access.context.business.id,
+      locationId: access.location.id,
+    })
+  ) {
+    return permissionDeniedResponse();
+  }
 
   const serviceIds = parsed.data.services.map((entry) => entry.serviceId);
   const [workerExists, existingServices] = await Promise.all([
@@ -33,7 +48,21 @@ export async function PUT(request: NextRequest, context: Context) {
       where: {
         id: workerId,
         businessId: access.context.business.id,
-        locationAssignments: { some: { locationId: access.location.id } },
+        OR: [
+          {
+            locationAssignments: { some: { locationId: access.location.id } },
+          },
+          {
+            transfers: {
+              some: {
+                destinationLocationId: access.location.id,
+                status: "APPROVED",
+                startsAt: { lte: new Date() },
+                endsAt: { gt: new Date() },
+              },
+            },
+          },
+        ],
       },
     }),
     prisma.service.findMany({
@@ -79,6 +108,33 @@ export async function PUT(request: NextRequest, context: Context) {
           customPrice: entry.customPrice,
         },
       });
+      if (entry.slotIntervalMinutes === null) {
+        await transaction.workerLocationServiceSetting.deleteMany({
+          where: {
+            locationId: access.location.id,
+            workerId,
+            serviceId: entry.serviceId,
+          },
+        });
+      } else if (entry.slotIntervalMinutes !== undefined) {
+        await transaction.workerLocationServiceSetting.upsert({
+          where: {
+            locationId_workerId_serviceId: {
+              locationId: access.location.id,
+              workerId,
+              serviceId: entry.serviceId,
+            },
+          },
+          create: {
+            businessId: access.context.business.id,
+            locationId: access.location.id,
+            workerId,
+            serviceId: entry.serviceId,
+            slotIntervalMinutes: entry.slotIntervalMinutes,
+          },
+          update: { slotIntervalMinutes: entry.slotIntervalMinutes },
+        });
+      }
     }
     return transaction.workerService.findMany({
       where: { workerId },

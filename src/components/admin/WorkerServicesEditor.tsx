@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Clock3, LoaderCircle, Scissors, WalletCards } from "lucide-react";
+import {
+  Clock3,
+  LoaderCircle,
+  Scissors,
+  TimerReset,
+  WalletCards,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
@@ -25,16 +31,20 @@ type ServiceOption = {
   enabled: boolean;
   customDuration: number | null;
   customPrice: number | null;
+  defaultSlotIntervalMinutes: number;
+  slotIntervalMinutes: number | null;
 };
 
 export function WorkerServicesEditor({
   workerId,
   services: initialServices,
   currency,
+  canManageBookingIntervals,
 }: {
   workerId: number;
   services: ServiceOption[];
   currency: string;
+  canManageBookingIntervals: boolean;
 }) {
   const [services, setServices] = useState(initialServices);
   const [saving, setSaving] = useState(false);
@@ -57,6 +67,13 @@ export function WorkerServicesEditor({
             enabled: service.enabled,
             customDuration: service.enabled ? service.customDuration : null,
             customPrice: service.enabled ? service.customPrice : null,
+            ...(canManageBookingIntervals
+              ? {
+                  slotIntervalMinutes: service.enabled
+                    ? service.slotIntervalMinutes
+                    : null,
+                }
+              : {}),
           })),
         }),
       });
@@ -77,11 +94,11 @@ export function WorkerServicesEditor({
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-semibold">
-          Usluge, individualna trajanja i cijene
+          Usluge, individualna trajanja, cijene i razmaci
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Uključite usluge koje djelatnik pruža. Prazna individualna vrijednost
-          koristi zadano trajanje ili cijenu usluge na lokaciji.
+          koristi zadano trajanje, cijenu ili razmak usluge na lokaciji.
         </p>
       </div>
       {services.length === 0 ? (
@@ -183,7 +200,38 @@ export function WorkerServicesEditor({
                       })
                     }
                   />
-                  <span className="text-sm text-muted-foreground">{currency}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {currency}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center gap-3 rounded-lg border bg-background p-3">
+                  <TimerReset className="size-5 text-muted-foreground" />
+                  <div className="flex-1">
+                    <Label htmlFor={`slot-interval-${service.id}`}>
+                      Razmak početaka za djelatnika
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Zadano za uslugu: {service.defaultSlotIntervalMinutes} min
+                    </p>
+                  </div>
+                  <Input
+                    id={`slot-interval-${service.id}`}
+                    className="w-24"
+                    type="number"
+                    min={5}
+                    max={120}
+                    disabled={!service.enabled || !canManageBookingIntervals}
+                    value={service.slotIntervalMinutes ?? ""}
+                    placeholder={String(service.defaultSlotIntervalMinutes)}
+                    onChange={(event) =>
+                      update(service.id, {
+                        slotIntervalMinutes: event.target.value
+                          ? Number(event.target.value)
+                          : null,
+                      })
+                    }
+                  />
+                  <span className="text-sm text-muted-foreground">min</span>
                 </div>
                 {service.enabled && service.customDuration !== null && (
                   <p className="mt-2 text-xs font-medium text-primary">

@@ -196,6 +196,11 @@ export const getWorkerServiceAssignments = cache(
                 serviceId: true,
                 customDuration: true,
                 customPrice: true,
+                locationSettings: {
+                  where: { businessId, locationId },
+                  select: { slotIntervalMinutes: true },
+                  take: 1,
+                },
               },
             },
           },

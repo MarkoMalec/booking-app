@@ -78,6 +78,13 @@ export const workerServicesSchema = z
             .nullable()
             .optional()
             .default(null),
+          slotIntervalMinutes: z
+            .number()
+            .int()
+            .min(5)
+            .max(120)
+            .nullable()
+            .optional(),
         }),
       )
       .max(500),
@@ -203,7 +210,7 @@ export const businessSettingsSchema = z
     timezone: z.string().trim().min(1).max(100),
     bookingHorizonDays: z.number().int().min(1).max(365),
     minimumLeadMinutes: z.number().int().min(0).max(10080),
-    slotIntervalMinutes: z.number().int().min(5).max(120),
+    slotIntervalMinutes: z.number().int().min(5).max(120).optional(),
     onlineBookingSlotMode: z.enum(ONLINE_BOOKING_SLOT_MODES),
     multiServiceBookingMode: z.enum([
       "SINGLE_SERVICE",

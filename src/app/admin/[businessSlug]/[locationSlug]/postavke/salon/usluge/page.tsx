@@ -33,7 +33,7 @@ export default async function ServicesSettingsPage() {
       </div>
     );
   }
-  const [services, categories, settings] = await Promise.all([
+  const [services, categories, settings, locationSettings] = await Promise.all([
     prisma.service.findMany({
       relationLoadStrategy: "join",
       where: { businessId },
@@ -54,6 +54,12 @@ export default async function ServicesSettingsPage() {
       where: { businessId },
       select: { currency: true },
     }),
+    context.activeLocation
+      ? prisma.locationSettings.findUnique({
+          where: { locationId: context.activeLocation.id },
+          select: { slotIntervalMinutes: true },
+        })
+      : Promise.resolve(null),
   ]);
   return (
     <div className="mx-auto w-full max-w-6xl space-y-12 pb-12">
@@ -77,6 +83,14 @@ export default async function ServicesSettingsPage() {
         <LocationServiceManager
           locationName={context.activeLocation.name}
           currency={settings.currency}
+          canManageBookingIntervals={hasPermission(
+            context.actor,
+            PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+            {
+              businessId,
+              locationId: context.activeLocation.id,
+            },
+          )}
           initialServices={services.map((service) => {
             const locationService = service.locations
               ? service.locations[0]
@@ -90,6 +104,9 @@ export default async function ServicesSettingsPage() {
               enabled: locationService?.enabled ?? true,
               priceOverride: locationService?.priceOverride ?? null,
               durationOverride: locationService?.durationOverride ?? null,
+              defaultSlotIntervalMinutes:
+                locationSettings?.slotIntervalMinutes ?? 15,
+              slotIntervalMinutes: locationService?.slotIntervalMinutes ?? null,
             };
           })}
         />

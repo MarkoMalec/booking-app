@@ -18,16 +18,20 @@ type LocationServiceItem = {
   enabled: boolean;
   priceOverride: number | null;
   durationOverride: number | null;
+  defaultSlotIntervalMinutes: number;
+  slotIntervalMinutes: number | null;
 };
 
 export function LocationServiceManager({
   locationName,
   currency,
   initialServices,
+  canManageBookingIntervals,
 }: {
   locationName: string;
   currency: string;
   initialServices: LocationServiceItem[];
+  canManageBookingIntervals: boolean;
 }) {
   const [items, setItems] = useState(initialServices);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -46,6 +50,9 @@ export function LocationServiceManager({
           enabled: item.enabled,
           priceOverride: item.priceOverride,
           durationOverride: item.durationOverride,
+          ...(canManageBookingIntervals
+            ? { slotIntervalMinutes: item.slotIntervalMinutes }
+            : {}),
         }),
       });
       const body = (await response.json()) as { error?: string };
@@ -70,7 +77,7 @@ export function LocationServiceManager({
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Uključite usluge iz poslovnog kataloga i po potrebi postavite lokalnu
-          cijenu ili trajanje.
+          cijenu, trajanje ili razmak između rezervacija.
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -129,6 +136,30 @@ export function LocationServiceManager({
                     })
                   }
                 />
+              </label>
+              <label className="text-xs text-muted-foreground sm:col-span-2">
+                Razmak početaka (min)
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min="5"
+                  max="120"
+                  disabled={!canManageBookingIntervals || !item.enabled}
+                  placeholder={String(item.defaultSlotIntervalMinutes)}
+                  value={item.slotIntervalMinutes ?? ""}
+                  onChange={(event) =>
+                    update(item.id, {
+                      slotIntervalMinutes:
+                        event.target.value === ""
+                          ? null
+                          : Number(event.target.value),
+                    })
+                  }
+                />
+                <span className="mt-1 block">
+                  Prazno koristi lokaciju ({item.defaultSlotIntervalMinutes}{" "}
+                  min).
+                </span>
               </label>
               <Button
                 size="sm"

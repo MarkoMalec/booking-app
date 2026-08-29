@@ -68,6 +68,13 @@ void test("manager manages all appointments and workers only at managed location
     true,
   );
   assert.equal(
+    hasPermission(manager, PERMISSIONS.BOOKING_INTERVALS_MANAGE, {
+      businessId: "business-a",
+      locationId: "location-a",
+    }),
+    true,
+  );
+  assert.equal(
     canManageAppointment(manager, {
       businessId: "business-a",
       locationId: "location-b",

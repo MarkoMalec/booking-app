@@ -1,79 +1,25 @@
 "use client";
 
+import type { ComponentPropsWithoutRef } from "react";
+
 import { cn } from "~/lib/utils";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
-import { useTransitionState } from "next-transition-router";
-import { useRef } from "react";
+import { useTitleAnimation } from "~/components/ui/use-title-animation";
 
-export function TitleH2({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className: string;
-}) {
-  const { isReady } = useTransitionState();
-  const ref = useRef<HTMLHeadingElement | null>(null);
+type TitleH2Props = ComponentPropsWithoutRef<"h2">;
 
-  useGSAP(
-    () => {
-      if (!ref.current) return;
-
-      const spans = gsap.utils.toArray(
-        ref.current.querySelectorAll("span")
-      ) as HTMLSpanElement[];
-
-      if (spans.length === 0) return;
-
-      if (isReady) {
-        gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: ref.current,
-              start: "-100px bottom",
-              end: "-100px bottom",
-            //   onLeaveBack: () => {
-            //     gsap.to(ref.current, {
-            //       autoAlpha: 0,
-            //       y: "120%",
-            //       ease: "circ.out",
-            //       stagger: {
-            //         each: 0.2,
-            //       },
-            //     });
-            //   },
-            //   onEnter: () => {
-            //     gsap.to(ref.current, {
-            //       autoAlpha: 1,
-            //       y: "0%",
-            //       ease: "circ.out",
-            //       stagger: {
-            //         each: 0.2,
-            //       },
-            //     });
-            //   },
-            },
-          })
-          .set(ref.current, {
-            autoAlpha: 1,
-          })
-          .from(spans, {
-            y: "120%",
-            duration: 0.6,
-            ease: "circ.out",
-            stagger: {
-              each: 0.2,
-            },
-          });
-      }
-    },
-    { scope: ref },
-  );
+export function TitleH2({ children, className, ...props }: TitleH2Props) {
+  const ref = useTitleAnimation();
 
   return (
-    <h2 ref={ref} className={cn(className, "invisible")}>
-      <div className="overflow-hidden py-2">{children}</div>
+    <h2
+      ref={ref}
+      className={cn(
+        className,
+        "invisible text-wrap [font-kerning:none] [text-rendering:optimizeSpeed]",
+      )}
+      {...props}
+    >
+      {children}
     </h2>
   );
 }

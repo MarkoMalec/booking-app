@@ -12,6 +12,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
+import { Title } from "~/components/ui/title";
+
 const FRAME_RATE = 24;
 const LOOP_DURATION = 180 / FRAME_RATE;
 const SOURCE_WIDTH = 1920;
@@ -403,12 +405,12 @@ export function SlothHero() {
             Rezervacije bez stresa
           </div>
 
-          <h1 className="max-w-[9ch] text-balance text-[clamp(3.4rem,6.3vw,6.75rem)] font-semibold leading-[0.88] tracking-[-0.07em]">
+          <Title className="max-w-[9ch] text-balance text-[clamp(3.4rem,6.3vw,6.75rem)] font-semibold leading-[0.88] tracking-[-0.07em]">
             Vaš raspored,
             <span className="mt-2 block font-normal italic text-[#d86f3d]">
               bez žurbe.
             </span>
-          </h1>
+          </Title>
         </div>
 
         <div className="mt-7 max-w-xl sm:max-w-[34rem] xl:col-start-3 xl:mt-0 xl:max-w-[23rem] xl:self-end xl:justify-self-end">

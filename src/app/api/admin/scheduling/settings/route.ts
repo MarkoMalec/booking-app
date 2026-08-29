@@ -4,6 +4,8 @@ import { prisma } from "~/lib/prisma";
 import { businessSettingsSchema } from "~/lib/scheduling/contracts";
 import { requireLocationPermission } from "~/lib/api/authorization";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { hasPermission } from "~/lib/authorization/check";
+import { permissionDeniedResponse } from "~/lib/api/authorization";
 
 export async function GET() {
   const access = await requireLocationPermission(
@@ -48,6 +50,15 @@ export async function PUT(request: NextRequest) {
       { status: 400 },
     );
   }
+  if (
+    parsed.data.slotIntervalMinutes !== undefined &&
+    !hasPermission(access.context.actor, PERMISSIONS.BOOKING_INTERVALS_MANAGE, {
+      businessId,
+      locationId,
+    })
+  ) {
+    return permissionDeniedResponse();
+  }
 
   try {
     new Intl.DateTimeFormat("en", { timeZone: parsed.data.timezone }).format();
@@ -89,10 +100,12 @@ export async function PUT(request: NextRequest) {
     const bookingSettings = {
       bookingHorizonDays: settings.bookingHorizonDays,
       minimumLeadMinutes: settings.minimumLeadMinutes,
-      slotIntervalMinutes: settings.slotIntervalMinutes,
       onlineBookingSlotMode: settings.onlineBookingSlotMode,
       multiServiceBookingMode: settings.multiServiceBookingMode,
       maxInterServiceWaitMinutes: settings.maxInterServiceWaitMinutes,
+      ...(settings.slotIntervalMinutes === undefined
+        ? {}
+        : { slotIntervalMinutes: settings.slotIntervalMinutes }),
     };
     await transaction.locationSettings.upsert({
       where: { locationId },

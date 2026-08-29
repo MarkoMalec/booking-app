@@ -16,10 +16,26 @@ function schedulingDatabase(input: {
   mode: OnlineBookingSlotMode;
   workerDurations: Record<number, number>;
   withLunchBreak?: boolean;
+  appointments?: Array<{
+    startTime: Date;
+    endTime: Date;
+    serviceId: number;
+  }>;
+  locationInterval?: number;
+  serviceInterval?: number | null;
+  workerInterval?: number | null;
 }) {
-  const appointments = [
-    { startTime: local("09:05"), endTime: local("10:20") },
-    { startTime: local("12:30"), endTime: local("14:40") },
+  const appointments = input.appointments ?? [
+    {
+      startTime: local("09:05"),
+      endTime: local("10:15"),
+      serviceId: SERVICE_ID,
+    },
+    {
+      startTime: local("12:35"),
+      endTime: local("14:40"),
+      serviceId: SERVICE_ID,
+    },
   ];
 
   return {
@@ -30,7 +46,7 @@ function schedulingDatabase(input: {
         settings: {
           bookingHorizonDays: 14,
           minimumLeadMinutes: 0,
-          slotIntervalMinutes: 5,
+          slotIntervalMinutes: input.locationInterval ?? 5,
           onlineBookingSlotMode: input.mode,
           multiServiceBookingMode: "ALLOW_DIFFERENT_WORKERS",
           maxInterServiceWaitMinutes: 0,
@@ -64,10 +80,20 @@ function schedulingDatabase(input: {
             serviceId: SERVICE_ID,
             customDuration: input.workerDurations[args.where.workerId!],
             customPrice: null,
+            locationSettings:
+              input.workerInterval == null
+                ? []
+                : [{ slotIntervalMinutes: input.workerInterval }],
             service: {
               duration: 10,
               price: 10,
-              locations: [{ durationOverride: null, priceOverride: null }],
+              locations: [
+                {
+                  durationOverride: null,
+                  priceOverride: null,
+                  slotIntervalMinutes: input.serviceInterval ?? null,
+                },
+              ],
             },
           },
         ];
@@ -156,7 +182,55 @@ void test("adjacent mode exposes only slots next to existing blockers once ancho
     slots.map((slot) => new Date(slot.startTime).getTime()),
   );
 
-  assert.equal(starts.has(local("14:40").getTime()), true);
+  assert.equal(starts.has(local("14:45").getTime()), true);
   assert.equal(starts.has(local("16:00").getTime()), false);
   assert.equal(starts.has(local("15:00").getTime()), false);
+});
+
+void test("booking separation uses worker, then service, then location precedence", async () => {
+  const appointments = [
+    {
+      startTime: local("12:00"),
+      endTime: local("13:00"),
+      serviceId: SERVICE_ID,
+    },
+  ];
+  const startsFor = async (overrides: {
+    serviceInterval?: number;
+    workerInterval?: number;
+  }) =>
+    new Set(
+      (
+        await generatePublicSlots({
+          businessId: BUSINESS_ID,
+          locationId: LOCATION_ID,
+          workerId: 3,
+          serviceIds: [SERVICE_ID],
+          date: DATE,
+          ignoreBookingWindow: true,
+          database: schedulingDatabase({
+            mode: "ALL",
+            workerDurations: { 3: 30 },
+            appointments,
+            locationInterval: 5,
+            ...overrides,
+          }) as never,
+        })
+      ).map((slot) => new Date(slot.startTime).getTime()),
+    );
+
+  const locationStarts = await startsFor({});
+  assert.equal(locationStarts.has(local("13:00").getTime()), false);
+  assert.equal(locationStarts.has(local("13:05").getTime()), true);
+
+  const serviceStarts = await startsFor({ serviceInterval: 10 });
+  assert.equal(serviceStarts.has(local("13:05").getTime()), false);
+  assert.equal(serviceStarts.has(local("13:10").getTime()), true);
+
+  const workerStarts = await startsFor({
+    serviceInterval: 10,
+    workerInterval: 15,
+  });
+  assert.equal(workerStarts.has(local("13:10").getTime()), false);
+  assert.equal(workerStarts.has(local("13:15").getTime()), true);
 });

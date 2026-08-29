@@ -142,7 +142,7 @@ void test("multi-worker mode builds a complete ordered back-to-back itinerary", 
 });
 
 void test("configured wait is enforced against the complete itinerary", async () => {
-  const blocked = { startTime: local("09:30"), endTime: local("09:40") };
+  const blocked = { startTime: local("09:25"), endTime: local("09:35") };
   const withTenMinutes = await generatePublicSlots({
     ...options,
     database: database({
@@ -219,5 +219,8 @@ void test("a flexible six-service basket remains a bounded complete search", asy
   });
   assert.equal(slots.length, 1);
   assert.equal(slots[0]?.segments.length, 6);
-  assert.equal(new Set(slots[0]?.segments.map((segment) => segment.workerId)).size, 1);
+  assert.equal(
+    new Set(slots[0]?.segments.map((segment) => segment.workerId)).size,
+    1,
+  );
 });

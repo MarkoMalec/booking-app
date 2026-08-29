@@ -1,51 +1,25 @@
 "use client";
 
+import type { ComponentPropsWithoutRef } from "react";
+
 import { cn } from "~/lib/utils";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
-import { useTransitionState } from "next-transition-router";
-import { useRef } from "react";
+import { useTitleAnimation } from "~/components/ui/use-title-animation";
 
-export function Title({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className: string;
-}) {
-  const { isReady } = useTransitionState();
-  const ref = useRef<HTMLHeadingElement | null>(null);
+type TitleProps = ComponentPropsWithoutRef<"h1">;
 
-  useGSAP(
-    () => {
-      if (isReady) {
-        gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: ref.current,
-              start: "top bottom",
-              end: "top bottom",
-            },
-          })
-          .set(ref.current, {
-            autoAlpha: 1,
-          })
-          .from("span", {
-            y: "120%",
-            duration: 0.6,
-            ease: "circ.out",
-            stagger: {
-              each: 0.2,
-            },
-          });
-      }
-    },
-    { scope: ref },
-  );
+export function Title({ children, className, ...props }: TitleProps) {
+  const ref = useTitleAnimation();
 
   return (
-    <div ref={ref} className={cn(className, "invisible overflow-hidden")}>
+    <h1
+      ref={ref}
+      className={cn(
+        className,
+        "invisible text-wrap [font-kerning:none] [text-rendering:optimizeSpeed]",
+      )}
+      {...props}
+    >
       {children}
-    </div>
+    </h1>
   );
 }

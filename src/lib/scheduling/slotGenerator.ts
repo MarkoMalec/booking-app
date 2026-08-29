@@ -21,6 +21,7 @@ const BLOCKING_STATUSES: AppointmentStatus[] = [
   AppointmentStatus.CHECKED_IN,
   AppointmentStatus.IN_PROGRESS,
 ];
+const MAX_SLOT_INTERVAL_MINUTES = 120;
 
 type ClockInterval = { startsAt: string; endsAt: string };
 type SchedulingDatabase = Pick<
@@ -298,21 +299,20 @@ async function generateSlotCandidates(
       where: {
         workerId: opts.workerId,
         worker: { businessId: opts.businessId, status: "ACTIVE" },
-        service: {
-          businessId: opts.businessId,
-          locations: {
-            some: {
-              businessId: opts.businessId,
-              locationId: opts.locationId,
-              enabled: true,
-            },
-          },
-        },
+        service: { businessId: opts.businessId },
       },
       select: {
         serviceId: true,
         customDuration: true,
         customPrice: true,
+        locationSettings: {
+          where: {
+            businessId: opts.businessId,
+            locationId: opts.locationId,
+          },
+          select: { slotIntervalMinutes: true },
+          take: 1,
+        },
         service: {
           select: {
             duration: true,
@@ -321,9 +321,13 @@ async function generateSlotCandidates(
               where: {
                 businessId: opts.businessId,
                 locationId: opts.locationId,
-                enabled: true,
               },
-              select: { durationOverride: true, priceOverride: true },
+              select: {
+                enabled: true,
+                durationOverride: true,
+                priceOverride: true,
+                slotIntervalMinutes: true,
+              },
             },
           },
         },
@@ -426,13 +430,17 @@ async function generateSlotCandidates(
         workerId: opts.workerId,
         businessId: opts.businessId,
         status: { in: BLOCKING_STATUSES },
-        startTime: { lt: dayEnd },
-        endTime: { gt: dayStart },
+        startTime: {
+          lt: addMinutes(dayEnd, MAX_SLOT_INTERVAL_MINUTES),
+        },
+        endTime: {
+          gt: addMinutes(dayStart, -MAX_SLOT_INTERVAL_MINUTES),
+        },
         ...(opts.excludeAppointmentId
           ? { id: { not: opts.excludeAppointmentId } }
           : {}),
       },
-      select: { startTime: true, endTime: true },
+      select: { startTime: true, endTime: true, serviceId: true },
       orderBy: { startTime: "asc" },
     }),
   ]);
@@ -444,6 +452,7 @@ async function generateSlotCandidates(
   if (
     !workerService ||
     !locationService ||
+    locationService.enabled === false ||
     (!regularAssignment && !temporaryTransfer)
   ) {
     return [];
@@ -453,6 +462,11 @@ async function generateSlotCandidates(
     workerService.customDuration ??
     locationService.durationOverride ??
     workerService.service.duration;
+  const effectiveSlotInterval = (service: (typeof workerServices)[number]) =>
+    service.locationSettings?.[0]?.slotIntervalMinutes ??
+    service.service.locations[0]?.slotIntervalMinutes ??
+    settings.slotIntervalMinutes;
+  const slotIntervalMinutes = effectiveSlotInterval(workerService);
   if (!Number.isInteger(duration) || duration <= 0 || duration > 24 * 60) {
     throw new SchedulingError(
       "INVALID_DURATION",
@@ -461,6 +475,7 @@ async function generateSlotCandidates(
   }
   const shortestServiceMinutes = Math.min(
     ...workerServices
+      .filter((entry) => entry.service.locations[0]?.enabled !== false)
       .map(
         (entry) =>
           entry.customDuration ??
@@ -513,10 +528,22 @@ async function generateSlotCandidates(
     ...closures.map((entry) => ({ start: entry.startsAt, end: entry.endsAt })),
     ...(opts.allowAppointmentOverlap
       ? []
-      : appointments.map((entry) => ({
-          start: entry.startTime,
-          end: entry.endTime,
-        }))),
+      : appointments.map((entry) => {
+          const appointmentService = workerServices.find(
+            (service) => service.serviceId === entry.serviceId,
+          );
+          const appointmentInterval = appointmentService
+            ? effectiveSlotInterval(appointmentService)
+            : settings.slotIntervalMinutes;
+          const separationMinutes = Math.max(
+            slotIntervalMinutes,
+            appointmentInterval,
+          );
+          return {
+            start: addMinutes(entry.startTime, -separationMinutes),
+            end: addMinutes(entry.endTime, separationMinutes),
+          };
+        })),
   ];
 
   const locationEligibilityIntervals: Interval[] = [
@@ -564,7 +591,7 @@ async function generateSlotCandidates(
   const now = opts.now ?? new Date();
   const earliestStart = addMinutes(now, settings.minimumLeadMinutes);
   const horizonEnd = addMinutes(now, settings.bookingHorizonDays * 24 * 60);
-  const step = opts.stepMinutesOverride ?? settings.slotIntervalMinutes;
+  const step = opts.stepMinutesOverride ?? slotIntervalMinutes;
   const slots: SlotCandidate[] = [];
   const bookedMinutes = bookedMinutesInDay(appointments, dayStart, dayEnd);
 
