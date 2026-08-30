@@ -159,8 +159,8 @@ export function ServiceManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Usluge i kategorije
           </h1>
           <p className="mt-2 text-muted-foreground">
@@ -168,15 +168,15 @@ export function ServiceManager({
             postavljaju se na profilu djelatnika.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline">
+              <Button variant="outline" className="flex-1 sm:flex-none">
                 <Tags />
                 Nova kategorija
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
               <DialogHeader>
                 <DialogTitle>Nova kategorija</DialogTitle>
                 <DialogDescription>
@@ -189,7 +189,7 @@ export function ServiceManager({
                   onChange={(event) => setCategoryName(event.target.value)}
                 />
               </Field>
-              <DialogFooter>
+              <DialogFooter className="gap-2 sm:gap-0">
                 <Button
                   onClick={createCategory}
                   disabled={saving || categoryName.trim().length < 2}
@@ -199,7 +199,7 @@ export function ServiceManager({
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          <Button onClick={openCreate}>
+          <Button className="flex-1 sm:flex-none" onClick={openCreate}>
             <Plus />
             Nova usluga
           </Button>
@@ -231,7 +231,7 @@ export function ServiceManager({
             >
               <CardHeader>
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle className="text-lg">{service.name}</CardTitle>
                     <CardDescription className="mt-1">
                       {service.category?.name ?? "Bez kategorije"}
@@ -242,6 +242,7 @@ export function ServiceManager({
                     variant="ghost"
                     onClick={() => openEdit(service)}
                     aria-label={`Uredi ${service.name}`}
+                    className="shrink-0"
                   >
                     <Pencil className="size-4" />
                   </Button>
@@ -253,7 +254,7 @@ export function ServiceManager({
                     ? service.description
                     : "Nema opisa."}
                 </p>
-                <div className="mt-5 flex items-center justify-between border-t pt-4">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
                   <span className="flex items-center gap-1.5 text-sm">
                     <Clock3 className="size-4 text-muted-foreground" />
                     {service.duration} min
@@ -275,7 +276,7 @@ export function ServiceManager({
       )}
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {editingId ? "Uredi uslugu" : "Nova usluga"}
@@ -347,7 +348,7 @@ export function ServiceManager({
               </Select>
             </Field>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEditorOpen(false)}>
               Odustani
             </Button>

@@ -3,6 +3,10 @@ import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
+import {
+  waitlistSettingsFrom,
+  WAITLIST_SETTINGS_SELECT,
+} from "~/lib/waitlist/settings";
 
 export default async function SalonSchedulingPage() {
   const context = await getDashboardPageContext();
@@ -38,6 +42,7 @@ export default async function SalonSchedulingPage() {
           onlineBookingSlotMode: true,
           multiServiceBookingMode: true,
           maxInterServiceWaitMinutes: true,
+          ...WAITLIST_SETTINGS_SELECT,
         },
       },
       openingHours: {
@@ -57,15 +62,18 @@ export default async function SalonSchedulingPage() {
     },
   });
   if (!data.settings) return null;
+  const waitlist = waitlistSettingsFrom(data.settings);
 
   return (
     <BusinessScheduleEditor
+      waitlistEntitled={context.entitlements.features.waitlist}
       canManageBookingIntervals={hasPermission(
         context.actor,
         PERMISSIONS.BOOKING_INTERVALS_MANAGE,
         { businessId: context.business.id, locationId: location.id },
       )}
       initialSettings={{
+        ...waitlist,
         timezone: data.timezone,
         bookingHorizonDays: data.settings.bookingHorizonDays,
         minimumLeadMinutes: data.settings.minimumLeadMinutes,

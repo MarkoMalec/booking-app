@@ -14,6 +14,7 @@ import {
   canOverrideAppointmentConflicts,
 } from "~/lib/authorization/check";
 import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
+import { refillFromWaitlist } from "~/lib/waitlist/triggers";
 import {
   BLOCKING_APPOINTMENT_STATUSES,
   enableAppointmentOverlapOverride,
@@ -263,6 +264,21 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       return {
         appointment,
         locationIds: [...new Set([existing.locationId, targetLocationId])],
+        // Moving an appointment, or taking it out of a blocking status,
+        // frees its old window exactly like cancelling it does — so the
+        // waiting list gets the same chance at it either way.
+        freed:
+          scheduleChanged ||
+          (BLOCKING_APPOINTMENT_STATUSES.includes(existing.status) &&
+            !BLOCKING_APPOINTMENT_STATUSES.includes(targetStatus))
+            ? [
+                {
+                  locationId: existing.locationId,
+                  startTime: existing.startTime,
+                  endTime: existing.endTime,
+                },
+              ]
+            : [],
       };
     });
     if (result === "FORBIDDEN") {
@@ -292,13 +308,16 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
         { status: 404 },
       );
     after(() =>
-      broadcastAppointmentChange(result.locationIds, {
-        action: "updated",
-        appointmentId: result.appointment.id,
-        appointment: result.appointment,
-        clientMutationId: parsed.data.clientMutationId,
-        sourceClientId: parsed.data.sourceClientId,
-      }),
+      Promise.all([
+        broadcastAppointmentChange(result.locationIds, {
+          action: "updated",
+          appointmentId: result.appointment.id,
+          appointment: result.appointment,
+          clientMutationId: parsed.data.clientMutationId,
+          sourceClientId: parsed.data.sourceClientId,
+        }),
+        refillFromWaitlist({ businessId, freed: result.freed }),
+      ]),
     );
     return NextResponse.json(result.appointment);
   } catch (error) {

@@ -59,7 +59,7 @@ export default async function WorkerPage({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <SummaryCard
           icon={Scissors}
           label="Aktivne usluge"
@@ -86,12 +86,14 @@ export default async function WorkerPage({
             <CardDescription>Brzi pregled osnovnih podataka.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p className="flex items-center gap-2">
-              <Mail className="size-4 text-muted-foreground" />
-              {user.email ?? "Nije uneseno"}
+            <p className="flex items-start gap-2">
+              <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 break-all">
+                {user.email ?? "Nije uneseno"}
+              </span>
             </p>
             <p className="flex items-center gap-2">
-              <Phone className="size-4 text-muted-foreground" />
+              <Phone className="size-4 shrink-0 text-muted-foreground" />
               {user.phone ?? "Nije uneseno"}
             </p>
             <p className="rounded-lg bg-muted/50 p-3 text-muted-foreground">
@@ -124,15 +126,17 @@ export default async function WorkerPage({
                 {visibleAppointments.map((appointment) => (
                   <div
                     key={appointment.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-0"
+                    className="flex items-start justify-between gap-3 py-3 first:pt-0"
                   >
-                    <div>
-                      <p className="font-medium">{appointment.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {appointment.name}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
                         {appointment.service.name}
                       </p>
                     </div>
-                    <time className="text-right text-sm">
+                    <time className="shrink-0 text-right text-sm">
                       {formatInTimeZone(
                         appointment.startTime,
                         timezone,
@@ -176,11 +180,11 @@ function SummaryCard({
   return (
     <Link href={href}>
       <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-        <CardContent className="flex items-center gap-4 p-5">
-          <div className="rounded-xl bg-primary/10 p-3 text-primary">
+        <CardContent className="flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+          <div className="shrink-0 rounded-xl bg-primary/10 p-2.5 text-primary sm:p-3">
             <Icon className="size-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-2xl font-semibold">{value}</p>
             <p className="text-sm text-muted-foreground">{label}</p>
           </div>

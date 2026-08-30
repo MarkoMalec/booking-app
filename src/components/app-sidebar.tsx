@@ -1,27 +1,31 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   BriefcaseBusiness,
   CalendarClock,
   CalendarDays,
   CalendarOff,
   Code2,
+  Hourglass,
   ContactRound,
   KeyRound,
   LayoutDashboard,
+  Mail,
   MapPinned,
   Palette,
   Repeat2,
   Scissors,
   Settings2,
+  Sparkles,
   UsersRound,
 } from "lucide-react";
 
 import { LocationSwitcher } from "~/components/admin/LocationSwitcher";
-import { NavMain } from "~/components/nav-main";
+import { NavMain, type NavItem } from "~/components/nav-main";
 import { NavUser } from "~/components/nav-user";
+import { resolveActiveNavUrl } from "~/lib/admin/routes";
 import {
   Sidebar,
   SidebarContent,
@@ -38,6 +42,8 @@ export function AppSidebar({
   canManageTeam,
   canManageSchedules,
   canViewClients,
+  canViewWaitlist,
+  waitlistOpenCount,
   canManageSettings,
   canManageServices,
   canManageBusinessSettings,
@@ -54,6 +60,9 @@ export function AppSidebar({
   canManageTeam: boolean;
   canManageSchedules: boolean;
   canViewClients: boolean;
+  canViewWaitlist: boolean;
+  /** Clients currently waiting at the active location, for the nav badge. */
+  waitlistOpenCount: number;
   canManageSettings: boolean;
   canManageServices: boolean;
   canManageBusinessSettings: boolean;
@@ -62,6 +71,7 @@ export function AppSidebar({
   canManageTransfers: boolean;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const routeLocationSlug = pathname.split("/").filter(Boolean)[2];
   const locationSlug =
     routeLocationSlug &&
@@ -71,7 +81,15 @@ export function AppSidebar({
       : (locations[0]?.slug ?? "all");
   const base = `/admin/${encodeURIComponent(businessSlug)}/${encodeURIComponent(locationSlug)}`;
   const url = (path = "") => `${base}${path}`;
-  const everydayNavigation = [
+  /**
+   * Grouped by how often a group is opened, not by which table it edits.
+   *
+   * "Svakodnevni rad" is what a receptionist touches every shift; scheduling
+   * the team lives with the team; anything set once and rarely revisited sits
+   * in "Postavke" at the bottom. Nothing nests unless the child is a filtered
+   * view of its parent, which keeps one entry — and only one — highlighted.
+   */
+  const workspaceItems: NavItem[] = [
     {
       title: "Pregled",
       url: base,
@@ -82,9 +100,36 @@ export function AppSidebar({
       url: url("/termini/kalendar"),
       icon: CalendarDays,
     },
+    ...(canViewWaitlist
+      ? [
+          {
+            title: "Lista čekanja",
+            url: url("/lista-cekanja"),
+            icon: Hourglass,
+            badge: waitlistOpenCount > 0 ? waitlistOpenCount : undefined,
+          },
+        ]
+      : []),
+    ...(canViewClients
+      ? [
+          {
+            title: "Klijenti",
+            url: url("/klijenti"),
+            icon: ContactRound,
+          },
+        ]
+      : []),
   ];
-  const workspaceItems = [
-    ...everydayNavigation,
+  const teamItems: NavItem[] = [
+    ...(canManageTeam
+      ? [
+          {
+            title: "Djelatnici",
+            url: url("/djelatnici"),
+            icon: UsersRound,
+          },
+        ]
+      : []),
     ...(canManageSchedules
       ? [
           {
@@ -109,26 +154,6 @@ export function AppSidebar({
           },
         ]
       : []),
-    ...(canViewClients
-      ? [
-          {
-            title: "Klijenti",
-            url: url("/klijenti"),
-            icon: ContactRound,
-          },
-        ]
-      : []),
-  ];
-  const teamItems = [
-    ...(canManageTeam
-      ? [
-          {
-            title: "Djelatnici",
-            url: url("/djelatnici"),
-            icon: UsersRound,
-          },
-        ]
-      : []),
     ...(canManageTransfers
       ? [
           {
@@ -138,17 +163,8 @@ export function AppSidebar({
           },
         ]
       : []),
-    ...(canManagePermissions
-      ? [
-          {
-            title: "Uloge i ovlasti",
-            url: url("/ovlasti"),
-            icon: KeyRound,
-          },
-        ]
-      : []),
   ];
-  const businessItems = [
+  const businessItems: NavItem[] = [
     ...(canManageLocations
       ? [
           {
@@ -162,7 +178,7 @@ export function AppSidebar({
       ? [
           {
             title: "Usluge i kategorije",
-            url: url("/postavke/salon/usluge"),
+            url: url("/postavke/poslovanje/usluge"),
             icon: Scissors,
           },
         ]
@@ -171,32 +187,13 @@ export function AppSidebar({
       ? [
           {
             title: "Radno vrijeme",
-            url: url("/postavke/salon/raspored"),
+            url: url("/postavke/poslovanje/raspored"),
             icon: CalendarClock,
           },
         ]
       : []),
-    ...(canManageBusinessSettings
-      ? [
-          {
-            title: "Postavke poslovanja",
-            url: url("/postavke/salon"),
-            icon: BriefcaseBusiness,
-            items: [
-              {
-                title: "Identitet",
-                url: url("/postavke/salon/identitet"),
-              },
-              {
-                title: "E-mail predlošci",
-                url: url("/postavke/salon/email-predlosci"),
-              },
-            ],
-          },
-        ]
-      : []),
   ];
-  const onlineBookingItems = canManageBusinessSettings
+  const onlineBookingItems: NavItem[] = canManageBusinessSettings
     ? [
         {
           title: "Izgled forme",
@@ -210,11 +207,71 @@ export function AppSidebar({
         },
       ]
     : [];
+  const settingsItems: NavItem[] = [
+    ...(canManageBusinessSettings
+      ? [
+          {
+            title: "Podaci o poslovanju",
+            url: url("/postavke/poslovanje"),
+            icon: BriefcaseBusiness,
+          },
+          {
+            title: "Identitet",
+            url: url("/postavke/poslovanje/identitet"),
+            icon: Sparkles,
+          },
+          {
+            title: "E-mail predlošci",
+            url: url("/postavke/poslovanje/email-predlosci"),
+            icon: Mail,
+          },
+        ]
+      : []),
+    ...(canManagePermissions
+      ? [
+          {
+            title: "Uloge i ovlasti",
+            url: url("/ovlasti"),
+            icon: KeyRound,
+          },
+        ]
+      : []),
+  ];
   const canOpenSettings =
     canManageSettings ||
     canManageServices ||
     canManageBusinessSettings ||
     canManageTeam;
+  const allSettingsItems: NavItem[] = canOpenSettings
+    ? [
+        {
+          title: "Sve postavke",
+          url: url("/postavke"),
+          icon: Settings2,
+        },
+        ...settingsItems,
+      ]
+    : settingsItems;
+
+  const groups = [
+    { label: "Svakodnevni rad", items: workspaceItems },
+    { label: "Tim", items: teamItems },
+    { label: "Poslovanje", items: businessItems },
+    { label: "Online rezervacije", items: onlineBookingItems },
+    { label: "Postavke", items: allSettingsItems },
+  ];
+  // Resolved once across every group: a group on its own cannot tell that a
+  // deeper page belongs to an entry in a different group.
+  const activeUrl = resolveActiveNavUrl(
+    pathname,
+    searchParams.toString(),
+    groups.flatMap((group) =>
+      group.items.flatMap((item) => [
+        item.url,
+        ...(item.items?.map((subItem) => subItem.url) ?? []),
+      ]),
+    ),
+  );
 
   return (
     <Sidebar variant="inset" {...props}>
@@ -228,25 +285,16 @@ export function AppSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain label="Svakodnevni rad" items={workspaceItems} />
-        {teamItems.length > 0 && <NavMain label="Tim" items={teamItems} />}
-        {businessItems.length > 0 && (
-          <NavMain label="Poslovanje" items={businessItems} />
-        )}
-        {onlineBookingItems.length > 0 && (
-          <NavMain label="Online rezervacije" items={onlineBookingItems} />
-        )}
-        {canOpenSettings && (
-          <NavMain
-            label="Postavke"
-            items={[
-              {
-                title: "Sve postavke",
-                url: url("/postavke"),
-                icon: Settings2,
-              },
-            ]}
-          />
+        {groups.map(
+          (group) =>
+            group.items.length > 0 && (
+              <NavMain
+                key={group.label}
+                label={group.label}
+                items={group.items}
+                activeUrl={activeUrl}
+              />
+            ),
         )}
       </SidebarContent>
       <SidebarFooter>

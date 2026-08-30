@@ -468,11 +468,11 @@ export function AbsenceOverview({
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 pb-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-primary">Tim i dostupnost</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             Odsutnosti
           </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
@@ -482,6 +482,7 @@ export function AbsenceOverview({
         </div>
         {manageableLocations.length > 0 && (
           <Button
+            className="w-full shrink-0 sm:w-auto"
             onClick={() =>
               openCreate(typeFilter === "ALL" ? "VACATION" : typeFilter)
             }
@@ -499,14 +500,14 @@ export function AbsenceOverview({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label} className="shadow-sm">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
+            <CardContent className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
+              <div className="shrink-0 rounded-xl bg-primary/10 p-2 text-primary sm:p-2.5">
                 <stat.icon className="size-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-2xl font-semibold tabular-nums">
                   {stat.value}
                 </p>
@@ -526,8 +527,8 @@ export function AbsenceOverview({
                 Filtrirajte po vrsti, djelatniku ili godini.
               </CardDescription>
             </div>
-            <div className="grid gap-2 sm:grid-cols-[minmax(180px,1fr)_180px_110px]">
-              <div className="relative">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_minmax(0,180px)_minmax(0,110px)]">
+              <div className="relative sm:col-span-2 xl:col-span-1">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={query}
@@ -563,14 +564,14 @@ export function AbsenceOverview({
               </Select>
             </div>
           </div>
-          <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1">
+          <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((filter) => (
               <button
                 key={filter.value}
                 type="button"
                 onClick={() => setTypeFilter(filter.value)}
                 className={cn(
-                  "min-w-fit rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground",
+                  "min-w-fit shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground",
                   typeFilter === filter.value &&
                     "bg-background text-foreground shadow-sm",
                 )}
@@ -602,7 +603,7 @@ export function AbsenceOverview({
                 return (
                   <article
                     key={absence.id}
-                    className="grid gap-4 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(220px,1fr)_minmax(260px,1.25fr)_minmax(150px,.7fr)_auto] lg:items-center"
+                    className="grid min-w-0 gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(220px,1fr)_minmax(260px,1.25fr)_minmax(150px,.7fr)_auto] lg:items-center lg:gap-4"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar className="size-10 border">
@@ -675,7 +676,7 @@ export function AbsenceOverview({
                       variant="outline"
                       disabled={!canEdit}
                       onClick={() => openEdit(absence)}
-                      className="justify-self-start lg:justify-self-end"
+                      className="w-full sm:w-auto sm:justify-self-start lg:justify-self-end"
                     >
                       <Pencil className="size-3.5" /> Uredi
                     </Button>
@@ -696,7 +697,7 @@ export function AbsenceOverview({
           }
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {form?.id ? "Uredi odsutnost" : "Dodaj odsutnost"}

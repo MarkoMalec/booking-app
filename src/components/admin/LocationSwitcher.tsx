@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { useSidebar } from "~/components/ui/sidebar";
 
 type LocationOption = { id: string; name: string; slug: string };
 
@@ -26,6 +27,7 @@ export function LocationSwitcher({
   locations: LocationOption[];
   canUseAll: boolean;
 }) {
+  const { isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const segments = pathname.split("/").filter(Boolean);
@@ -65,10 +67,15 @@ export function LocationSwitcher({
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-64" align="start" side="right">
+      <DropdownMenuContent
+        className="w-[min(16rem,calc(100vw-2rem))]"
+        align="start"
+        side={isMobile ? "bottom" : "right"}
+        sideOffset={isMobile ? 6 : 4}
+      >
         <DropdownMenuLabel>Aktivna lokacija</DropdownMenuLabel>
         {canUseAll && (
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
             <Link href={locationHref("all")}>
               <Building2 className="size-4" />
               <span className="flex-1">Sve lokacije</span>
@@ -78,7 +85,11 @@ export function LocationSwitcher({
         )}
         {canUseAll && <DropdownMenuSeparator />}
         {locations.map((location) => (
-          <DropdownMenuItem key={location.id} asChild>
+          <DropdownMenuItem
+            key={location.id}
+            asChild
+            onSelect={() => setOpenMobile(false)}
+          >
             <Link href={locationHref(location.slug)}>
               <MapPin className="size-4" />
               <span className="flex-1 truncate">{location.name}</span>

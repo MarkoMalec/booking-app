@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LoaderCircle, MailCheck } from "lucide-react";
+import { Hourglass, LoaderCircle, MailCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
 import {
@@ -30,6 +30,7 @@ export function CancelAppointmentDialog({
   const [notifyClient, setNotifyClient] = useState(notifyByDefault);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState(false);
+  const [waiting, setWaiting] = useState(0);
 
   useEffect(() => {
     if (request) {
@@ -37,6 +38,29 @@ export function CancelAppointmentDialog({
       setReason("");
     }
   }, [request, notifyByDefault]);
+
+  // What the freed slot is worth. Asked here rather than after the fact,
+  // because "3 clients are waiting for this" is what makes staff comfortable
+  // letting the cancellation go through.
+  useEffect(() => {
+    setWaiting(0);
+    if (!request) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/admin/waitlist/waiting?appointmentId=${encodeURIComponent(request.appointmentId)}`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) return;
+        const body = (await response.json()) as { waiting?: number };
+        setWaiting(body.waiting ?? 0);
+      } catch {
+        // A missing hint must never block a cancellation.
+      }
+    })();
+    return () => controller.abort();
+  }, [request]);
 
   const confirm = async () => {
     if (!request) return;
@@ -60,7 +84,7 @@ export function CancelAppointmentDialog({
         if (!open && !working) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Otkazati termin?</DialogTitle>
           <DialogDescription>
@@ -70,6 +94,18 @@ export function CancelAppointmentDialog({
         </DialogHeader>
 
         <div className="space-y-3">
+          {waiting > 0 && (
+            <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
+              <Hourglass className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="text-sm">
+                {waiting === 1
+                  ? "1 klijent s liste čekanja"
+                  : `${waiting} klijenata s liste čekanja`}{" "}
+                traži termin u ovom razdoblju. Čim otkažete, provjerit ćemo kome
+                oslobođeni termin stvarno odgovara i javiti se umjesto vas.
+              </p>
+            </div>
+          )}
           <label className="flex items-center justify-between gap-4 rounded-xl border p-3">
             <span className="flex items-start gap-3">
               <MailCheck className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -102,7 +138,7 @@ export function CancelAppointmentDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" disabled={working} onClick={onClose}>
             Odustani
           </Button>

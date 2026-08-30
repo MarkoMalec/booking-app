@@ -47,7 +47,7 @@ export default async function EmailTemplatesPage() {
       identityHref={adminPath(
         context.business.slug,
         context.activeLocation?.slug ?? "all",
-        "postavke/salon/identitet",
+        "postavke/poslovanje/identitet",
       )}
     />
   );

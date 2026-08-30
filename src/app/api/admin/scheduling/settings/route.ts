@@ -32,6 +32,7 @@ export async function GET() {
     timezone: location.timezone,
     openingHours: location.openingHours,
     closures: location.closures,
+    waitlistEntitled: access.context.entitlements.features.waitlist,
   });
 }
 
@@ -58,6 +59,20 @@ export async function PUT(request: NextRequest) {
     })
   ) {
     return permissionDeniedResponse();
+  }
+
+  if (
+    parsed.data.waitlistEnabled &&
+    !access.context.entitlements.features.waitlist
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Lista čekanja nije uključena u vaš paket. Aktivirajte pretplatu za tu mogućnost.",
+        code: "PLAN_LIMIT_REACHED",
+      },
+      { status: 402 },
+    );
   }
 
   try {
@@ -103,6 +118,11 @@ export async function PUT(request: NextRequest) {
       onlineBookingSlotMode: settings.onlineBookingSlotMode,
       multiServiceBookingMode: settings.multiServiceBookingMode,
       maxInterServiceWaitMinutes: settings.maxInterServiceWaitMinutes,
+      waitlistEnabled: settings.waitlistEnabled,
+      waitlistMode: settings.waitlistMode,
+      waitlistResponseMinutes: settings.waitlistResponseMinutes,
+      waitlistMaxOffersPerSlot: settings.waitlistMaxOffersPerSlot,
+      waitlistMaxPerClient: settings.waitlistMaxPerClient,
       ...(settings.slotIntervalMinutes === undefined
         ? {}
         : { slotIntervalMinutes: settings.slotIntervalMinutes }),

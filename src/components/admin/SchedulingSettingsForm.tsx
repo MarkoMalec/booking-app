@@ -5,7 +5,16 @@ import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { Switch } from "~/components/ui/switch";
 import type { OnlineBookingSlotMode } from "~/lib/scheduling/slotRanking";
+import {
+  MAX_WAITLIST_RESPONSE_MINUTES,
+  MIN_WAITLIST_RESPONSE_MINUTES,
+  responseWindowLabel,
+  WAITLIST_MODE_LABELS,
+  type WaitlistSettings,
+} from "~/lib/waitlist/settings";
+import { WAITLIST_MODES } from "~/lib/waitlist/contracts";
 import { SchedulingOptimizationExample } from "./SchedulingOptimizationExample";
 
 const DAYS = [
@@ -45,7 +54,7 @@ const SLOT_MODE_OPTIONS: {
   },
 ];
 
-type BusinessSettings = {
+type BusinessSettings = WaitlistSettings & {
   timezone: string;
   bookingHorizonDays: number;
   minimumLeadMinutes: number;
@@ -119,9 +128,12 @@ async function saveJson(url: string, value: unknown) {
 export function BusinessScheduleEditor({
   initialSettings,
   canManageBookingIntervals,
+  waitlistEntitled = true,
 }: {
   initialSettings: BusinessSettings;
   canManageBookingIntervals: boolean;
+  /** False when the plan does not include the waiting list. */
+  waitlistEntitled?: boolean;
 }) {
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
@@ -154,9 +166,11 @@ export function BusinessScheduleEditor({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-8 pb-12">
       <div>
-        <h1 className="text-3xl font-semibold">Dostupnost i radno vrijeme</h1>
+        <h1 className="text-2xl font-semibold sm:text-3xl">
+          Dostupnost i radno vrijeme
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Termini se nude samo unutar radnog vremena odabrane lokacije. Smjene,
           pauze i odsutnosti uređuju se zasebno na profilu svakog djelatnika.
@@ -167,7 +181,7 @@ export function BusinessScheduleEditor({
         <p className="rounded-md border bg-background p-3 text-sm">{message}</p>
       )}
 
-      <section className="space-y-5 rounded-xl border bg-card p-5">
+      <section className="space-y-5 rounded-xl border bg-card p-4 sm:p-5">
         <div>
           <h2 className="text-xl font-semibold">Postavke lokacije</h2>
           <p className="text-sm text-muted-foreground">
@@ -336,10 +350,10 @@ export function BusinessScheduleEditor({
           {settings.openingHours.map((hours, index) => (
             <div
               key={hours.dayOfWeek}
-              className="grid items-center gap-3 rounded-md border p-3 sm:grid-cols-[140px_90px_1fr_1fr]"
+              className="grid grid-cols-2 items-center gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,140px)_minmax(0,90px)_minmax(0,1fr)_minmax(0,1fr)]"
             >
-              <span>{DAYS[hours.dayOfWeek]}</span>
-              <label className="flex items-center gap-2 text-sm">
+              <span className="font-medium">{DAYS[hours.dayOfWeek]}</span>
+              <label className="flex items-center justify-end gap-2 text-sm sm:justify-start">
                 <input
                   type="checkbox"
                   checked={!hours.isClosed}
@@ -392,6 +406,14 @@ export function BusinessScheduleEditor({
             </div>
           ))}
         </div>
+
+        <WaitlistSettingsCard
+          settings={settings}
+          entitled={waitlistEntitled}
+          onChange={(patch) =>
+            setSettings((current) => ({ ...current, ...patch }))
+          }
+        />
 
         <DateRanges
           title="Praznici i zatvaranja lokacije"
@@ -459,7 +481,10 @@ function DateRanges({
     <div className="space-y-2">
       <h3 className="font-medium">{title}</h3>
       {ranges.map((range, index) => (
-        <div key={index} className="grid gap-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+        <div
+          key={index}
+          className="grid min-w-0 gap-2 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:border-0 lg:p-0"
+        >
           <Input
             type="datetime-local"
             value={toLocalInput(range.startsAt)}
@@ -487,6 +512,7 @@ function DateRanges({
             }
           />
           <Input
+            className="sm:col-span-2 lg:col-span-1"
             placeholder="Razlog"
             value={range.reason}
             onChange={(event) =>
@@ -504,6 +530,7 @@ function DateRanges({
             variant="outline"
             size="icon"
             aria-label="Ukloni"
+            className="justify-self-end sm:col-span-2 lg:col-span-1"
             onClick={() =>
               onChange(ranges.filter((_, entryIndex) => entryIndex !== index))
             }
@@ -515,6 +542,7 @@ function DateRanges({
       <Button
         type="button"
         variant="outline"
+        className="w-full sm:w-auto"
         onClick={() => {
           const start = new Date();
           start.setMinutes(0, 0, 0);
@@ -531,6 +559,213 @@ function DateRanges({
       >
         <Plus /> {addLabel}
       </Button>
+    </div>
+  );
+}
+
+const RESPONSE_PRESETS = [15, 30, 60, 120, 240, 1440];
+
+/**
+ * Waiting-list rules for one location.
+ *
+ * It lives here rather than in a settings page of its own because it is the
+ * same decision as the rest of this screen: what the location does with the
+ * time it has. The mode is the only choice that really matters, so it is the
+ * one presented as a choice; everything else follows from it and is hidden
+ * until it applies.
+ */
+function WaitlistSettingsCard({
+  settings,
+  entitled,
+  onChange,
+}: {
+  settings: WaitlistSettings;
+  entitled: boolean;
+  onChange: (patch: Partial<WaitlistSettings>) => void;
+}) {
+  const automatic = settings.waitlistMode !== "MANUAL";
+
+  return (
+    <div id="lista-cekanja" className="space-y-4 rounded-xl border p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="font-medium">Lista čekanja</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Kad se termin oslobodi, sustav provjeri kojim klijentima s liste
+            stvarno odgovara — po usluzi, trajanju, djelatniku i traženom
+            razdoblju — i javi im se umjesto vas.
+          </p>
+        </div>
+        <label className="flex shrink-0 items-center gap-3 text-sm">
+          <span className="font-medium">
+            {settings.waitlistEnabled ? "Uključeno" : "Isključeno"}
+          </span>
+          <Switch
+            checked={settings.waitlistEnabled}
+            disabled={!entitled}
+            onCheckedChange={(waitlistEnabled) => onChange({ waitlistEnabled })}
+          />
+        </label>
+      </div>
+
+      {!entitled && (
+        <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          Lista čekanja nije uključena u vaš paket. Aktivirajte pretplatu da je
+          možete uključiti.
+        </p>
+      )}
+
+      {settings.waitlistEnabled && (
+        <>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Kome se javljamo kad se termin oslobodi?
+            </p>
+            {WAITLIST_MODES.map((mode) => {
+              const label = WAITLIST_MODE_LABELS[mode];
+              return (
+                <label
+                  key={mode}
+                  className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
+                    settings.waitlistMode === mode
+                      ? "border-primary bg-primary/5"
+                      : "hover:bg-muted/50"
+                  }`}
+                >
+                  <input
+                    className="mt-1"
+                    type="radio"
+                    name="waitlist-mode"
+                    checked={settings.waitlistMode === mode}
+                    onChange={() => onChange({ waitlistMode: mode })}
+                  />
+                  <span>
+                    <span className="block font-medium">{label.name}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {label.description}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+
+          {automatic && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium">
+                Rok za odgovor
+                <select
+                  className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm font-normal"
+                  value={
+                    RESPONSE_PRESETS.includes(settings.waitlistResponseMinutes)
+                      ? settings.waitlistResponseMinutes
+                      : "custom"
+                  }
+                  onChange={(event) => {
+                    if (event.target.value === "custom") return;
+                    onChange({
+                      waitlistResponseMinutes: Number(event.target.value),
+                    });
+                  }}
+                >
+                  {RESPONSE_PRESETS.map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {responseWindowLabel(minutes)}
+                    </option>
+                  ))}
+                  {!RESPONSE_PRESETS.includes(
+                    settings.waitlistResponseMinutes,
+                  ) && (
+                    <option value="custom">
+                      {responseWindowLabel(settings.waitlistResponseMinutes)}
+                    </option>
+                  )}
+                </select>
+                <span className="mt-1 block font-normal text-muted-foreground">
+                  {settings.waitlistMode === "SEQUENTIAL"
+                    ? "Termin je za to vrijeme rezerviran samo za tog klijenta i nitko ga drugi ne može uzeti."
+                    : "Nakon isteka obavijest prestaje vrijediti, a termin ide sljedećoj skupini s liste."}
+                </span>
+              </label>
+
+              {settings.waitlistMode === "ALL_AT_ONCE" && (
+                <label className="text-sm font-medium">
+                  Najviše obavijesti po terminu
+                  <Input
+                    className="mt-1 font-normal"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={settings.waitlistMaxOffersPerSlot}
+                    onChange={(event) =>
+                      onChange({
+                        waitlistMaxOffersPerSlot: Math.max(
+                          1,
+                          Math.min(50, Number(event.target.value) || 1),
+                        ),
+                      })
+                    }
+                  />
+                  <span className="mt-1 block font-normal text-muted-foreground">
+                    Koliko klijenata s liste istovremeno dobiva isti termin.
+                    Više znači brže popunjavanje, ali i više klijenata koji su
+                    zakasnili.
+                  </span>
+                </label>
+              )}
+
+              <label className="text-sm font-medium">
+                Najviše prijava po klijentu
+                <Input
+                  className="mt-1 font-normal"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={settings.waitlistMaxPerClient}
+                  onChange={(event) =>
+                    onChange({
+                      waitlistMaxPerClient: Math.max(
+                        1,
+                        Math.min(20, Number(event.target.value) || 1),
+                      ),
+                    })
+                  }
+                />
+                <span className="mt-1 block font-normal text-muted-foreground">
+                  Sprječava da jedan klijent zauzme cijelu listu s više
+                  otvorenih zahtjeva.
+                </span>
+              </label>
+
+              <label className="text-sm font-medium sm:col-span-2">
+                Rok u minutama
+                <Input
+                  className="mt-1 font-normal"
+                  type="number"
+                  min={MIN_WAITLIST_RESPONSE_MINUTES}
+                  max={MAX_WAITLIST_RESPONSE_MINUTES}
+                  value={settings.waitlistResponseMinutes}
+                  onChange={(event) =>
+                    onChange({
+                      waitlistResponseMinutes: Math.max(
+                        MIN_WAITLIST_RESPONSE_MINUTES,
+                        Math.min(
+                          MAX_WAITLIST_RESPONSE_MINUTES,
+                          Number(event.target.value) ||
+                            MIN_WAITLIST_RESPONSE_MINUTES,
+                        ),
+                      ),
+                    })
+                  }
+                />
+                <span className="mt-1 block font-normal text-muted-foreground">
+                  Za precizno podešavanje ako vam ponuđeni izbor ne odgovara.
+                </span>
+              </label>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -5,6 +5,10 @@ import {
   type BookingEmailContext,
 } from "~/lib/email/bookingEmailData";
 import { loadEmailSettings, sendBookingEmail } from "~/lib/email/send";
+import {
+  buildWaitlistEmailData,
+  type WaitlistEmailTarget,
+} from "~/lib/email/waitlistEmailData";
 
 /**
  * One entry point per booking e-mail. Every function resolves the booking,
@@ -137,4 +141,101 @@ export function reportNotification(
     }
     return result;
   });
+}
+
+/* ------------------------------------------------------------------ *
+ * Waiting list
+ * ------------------------------------------------------------------ */
+
+async function dispatchWaitlist(
+  type: EmailTemplateType,
+  target: WaitlistEmailTarget,
+  options: {
+    tokens?: { manageToken?: string; offerToken?: string };
+    isEnabled?: (
+      automation: Awaited<ReturnType<typeof loadEmailSettings>>["automation"],
+    ) => boolean;
+    decorate?: (data: BookingEmailData) => BookingEmailData;
+  } = {},
+): Promise<NotificationOutcome> {
+  let context: Awaited<ReturnType<typeof buildWaitlistEmailData>>;
+  try {
+    context = await buildWaitlistEmailData(target, options.tokens ?? {});
+  } catch (error) {
+    return {
+      sent: false,
+      reason: "NOT_FOUND",
+      error: error instanceof Error ? error.message : undefined,
+    };
+  }
+  if (!context) return { sent: false, reason: "NOT_FOUND" };
+  if (!context.recipientEmail) return { sent: false, reason: "NO_RECIPIENT" };
+
+  const settings = await loadEmailSettings(context.businessId);
+  if (options.isEnabled && !options.isEnabled(settings.automation)) {
+    return { sent: false, reason: "DISABLED" };
+  }
+
+  const result = await sendBookingEmail({
+    businessId: context.businessId,
+    type,
+    to: context.recipientEmail,
+    data: options.decorate ? options.decorate(context.data) : context.data,
+    settings: settings.templates,
+  });
+  return result.ok
+    ? { sent: true, id: result.id }
+    : { sent: false, reason: result.reason, error: result.error };
+}
+
+/** Automatic: a client joined the list. Governed by `sendWaitlistJoined`. */
+export function sendWaitlistJoinedNotification(
+  entryId: string,
+  manageToken: string,
+) {
+  return dispatchWaitlist(
+    "WAITLIST_JOINED",
+    { entryId },
+    {
+      tokens: { manageToken },
+      isEnabled: (automation) => automation.sendWaitlistJoined,
+    },
+  );
+}
+
+/**
+ * The offer itself. Never suppressed by an automation flag: whether offers go
+ * out at all is the location's waiting-list mode, and an offer nobody is told
+ * about would leave the slot held for a client who never heard of it.
+ */
+export function sendWaitlistOfferNotification(
+  offerId: string,
+  offerToken: string,
+) {
+  return dispatchWaitlist("WAITLIST_OFFER", { offerId }, {
+    tokens: { offerToken },
+  });
+}
+
+/** Courtesy closure. Governed by `sendWaitlistClosed`. */
+export function sendWaitlistClosedNotification(
+  entryId: string,
+  reason?: string | null,
+) {
+  return dispatchWaitlist(
+    "WAITLIST_CLOSED",
+    { entryId },
+    {
+      isEnabled: (automation) => automation.sendWaitlistClosed,
+      decorate: (data) =>
+        reason
+          ? {
+              ...data,
+              waitlist: data.waitlist
+                ? { ...data.waitlist, closedReason: reason }
+                : data.waitlist,
+            }
+          : data,
+    },
+  );
 }

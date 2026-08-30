@@ -12,7 +12,10 @@ function addCorsHeaders(request: NextRequest, response: NextResponse) {
     "Access-Control-Allow-Headers",
     "Content-Type, Idempotency-Key",
   );
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.headers.set(
+    "Access-Control-Allow-Methods",
+    "GET, POST, DELETE, OPTIONS",
+  );
   response.headers.set("Access-Control-Max-Age", "86400");
   return response;
 }

@@ -94,12 +94,12 @@ export function PermissionManager({
   currentMembershipId: string;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <p className="text-sm font-medium text-primary">
           Pristup i odgovornost
         </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
           Uloge i posebne ovlasti
         </h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
@@ -128,14 +128,14 @@ export function PermissionManager({
             if (!groupMembers.length) return null;
             return (
               <section key={group.key} className="space-y-3">
-                <div className="flex items-end justify-between gap-4 border-b pb-3">
-                  <div>
+                <div className="flex items-end justify-between gap-3 border-b pb-3">
+                  <div className="min-w-0">
                     <h2 className="text-lg font-semibold">{group.label}</h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       {group.description}
                     </p>
                   </div>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                     {groupMembers.length}
                   </span>
                 </div>
@@ -288,7 +288,7 @@ function MemberPermissionCard({
       <Collapsible defaultOpen={false}>
         <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="size-11">
+            <Avatar className="size-11 shrink-0">
               <AvatarImage src={member.image ?? undefined} />
               <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
@@ -309,7 +309,7 @@ function MemberPermissionCard({
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-3 sm:items-end">
+          <div className="flex flex-col gap-3 sm:shrink-0 sm:items-end">
             {canManageRoles && !isCurrentUser && (
               <div className="flex flex-col gap-2 sm:items-end">
                 <RoleToggle
@@ -334,7 +334,7 @@ function MemberPermissionCard({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="group gap-2"
+                  className="group w-full gap-2 sm:w-auto"
                 >
                   <ShieldCheck className="size-4" />
                   Ovlasti
@@ -370,7 +370,7 @@ function MemberPermissionCard({
                   {member.permissions.map((permission) => (
                     <div
                       key={permission.key}
-                      className="flex items-start justify-between gap-4 rounded-xl border p-3"
+                      className="flex items-start justify-between gap-3 rounded-xl border p-3"
                     >
                       <div>
                         <p className="text-sm font-medium">

@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit",
     "test": "TS_NODE_TRANSPILE_ONLY=true node --test --loader ts-node/esm tests/**/*.test.ts",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache"
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
+    "db:reset-tenants": "TS_NODE_TRANSPILE_ONLY=true node --env-file=.env --loader ts-node/esm scripts/reset-tenants.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.2",
@@ -48,7 +49,7 @@
     "@radix-ui/react-switch": "^1.1.3",
     "@radix-ui/react-tabs": "^1.1.3",
     "@radix-ui/react-tooltip": "^1.1.7",
-    "@sloth-scheduler/react": "0.1.0-alpha.2",
+    "@sloth-scheduler/react": "^0.1.0-alpha.3",
     "@supabase/supabase-js": "^2.112.4",
     "@syncfusion/ej2-base": "^31.1.20",
     "@syncfusion/ej2-cldr-data": "^31.1.17",

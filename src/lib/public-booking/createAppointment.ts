@@ -23,6 +23,14 @@ type PublicBusiness = {
 
 export class IdempotencyConflictError extends Error {}
 
+/** The offer was answered, withdrawn or handed to somebody else meanwhile. */
+export class WaitlistOfferUnavailableError extends Error {
+  constructor() {
+    super("The waiting-list offer is no longer open.");
+    this.name = "WaitlistOfferUnavailableError";
+  }
+}
+
 function requestFingerprint(
   business: PublicBusiness,
   data: PublicAppointmentRequest,
@@ -64,6 +72,16 @@ export async function createPublicAppointment(input: {
   business: PublicBusiness;
   data: PublicAppointmentRequest;
   idempotencyKey: string;
+  /**
+   * Set when the booking comes off the waiting list.
+   *
+   * With `offerId`, the offer is claimed inside the same transaction as the
+   * booking, so two clients racing for one freed slot can never both end up
+   * holding it: the loser's claim rolls back with the booking that lost the
+   * advisory lock. Without one, staff booked the slot for the client by hand
+   * and there is no race to settle -- only the entry to close.
+   */
+  waitlist?: { entryId: string; offerId?: string };
 }) {
   const fingerprint = requestFingerprint(input.business, input.data);
 
@@ -104,6 +122,7 @@ export async function createPublicAppointment(input: {
       requestedSegments: input.data.segments,
       workerId: input.data.workerId,
       database: transaction,
+      excludeWaitlistOfferId: input.waitlist?.offerId,
     });
     const client = await upsertClientFromContact({
       database: transaction,
@@ -160,14 +179,99 @@ export async function createPublicAppointment(input: {
       },
       select: { id: true },
     });
+    if (input.waitlist) {
+      await closeWaitlistEntryOnBooking(transaction, {
+        waitlist: input.waitlist,
+        bookingId: booking.id,
+        workerIds,
+        startTime: resolved.startTime,
+        endTime: resolved.endTime,
+      });
+    }
     const confirmationToken = await issueConfirmationToken(transaction, {
       bookingId: booking.id,
     });
-    return {
-      bookingId: booking.id,
-      confirmationToken,
-      replayed: false,
-    };
+    return { bookingId: booking.id, confirmationToken, replayed: false };
+  });
+}
+
+/**
+ * Closes the waiting-list entry the booking came from and retires every other
+ * pending offer that pointed at the same window.
+ *
+ * Those entries go back into the queue rather than being closed: losing a race
+ * is not the end of waiting. Nothing is e-mailed to them either — the claim
+ * page explains that the slot went to somebody else, and four "you lost"
+ * e-mails per freed slot is how a waiting list gets switched off.
+ */
+async function closeWaitlistEntryOnBooking(
+  transaction: Prisma.TransactionClient,
+  input: {
+    waitlist: { entryId: string; offerId?: string };
+    bookingId: string;
+    workerIds: number[];
+    startTime: string;
+    endTime: string;
+  },
+) {
+  const now = new Date();
+  const { entryId, offerId } = input.waitlist;
+  if (offerId) {
+    const claimed = await transaction.waitlistOffer.updateMany({
+      where: { id: offerId, status: "PENDING" },
+      data: {
+        status: "ACCEPTED",
+        holdsSlot: false,
+        respondedAt: now,
+        bookingId: input.bookingId,
+      },
+    });
+    if (claimed.count !== 1) throw new WaitlistOfferUnavailableError();
+  }
+
+  const closed = await transaction.waitlistEntry.updateMany({
+    where: { id: entryId, status: { in: ["ACTIVE", "OFFERED"] } },
+    data: {
+      status: "BOOKED",
+      bookingId: input.bookingId,
+      closedAt: now,
+      closedReason: "Termin je rezerviran s liste čekanja.",
+    },
+  });
+  if (closed.count !== 1) throw new WaitlistOfferUnavailableError();
+
+  // Whatever else this client was still deciding on is moot now that they are
+  // booked.
+  await transaction.waitlistOffer.updateMany({
+    where: {
+      entryId,
+      status: "PENDING",
+      ...(offerId ? { id: { not: offerId } } : {}),
+    },
+    data: { status: "EXPIRED", holdsSlot: false, respondedAt: now },
+  });
+
+  const superseded = await transaction.waitlistOffer.findMany({
+    where: {
+      entryId: { not: entryId },
+      status: "PENDING",
+      workerId: { in: input.workerIds },
+      startTime: { lt: new Date(input.endTime) },
+      endTime: { gt: new Date(input.startTime) },
+    },
+    select: { id: true, entryId: true },
+  });
+  if (superseded.length === 0) return;
+  await transaction.waitlistOffer.updateMany({
+    where: { id: { in: superseded.map((offer) => offer.id) } },
+    data: { status: "SUPERSEDED", holdsSlot: false, respondedAt: now },
+  });
+  await transaction.waitlistEntry.updateMany({
+    where: {
+      id: { in: [...new Set(superseded.map((offer) => offer.entryId))] },
+      status: "OFFERED",
+    },
+    data: { status: "ACTIVE" },
   });
 }
 

@@ -1,13 +1,13 @@
 # Booking e-mail templates
 
-Four transactional templates rendered to e-mail-safe HTML and sent with Resend.
+Seven transactional templates rendered to e-mail-safe HTML and sent with Resend.
 They are plain React components (`.tsx`) using table layout and inline styles —
 no React Email dependency — so they render identically in Gmail, Outlook,
 Apple Mail and mobile clients.
 
 ```
 src/emails/
-  templates/           the four e-mails
+  templates/           the seven e-mails
   components/          table-based building blocks (layout + content)
   theme.ts             design tokens + layout preset -> resolved theme
   shared.tsx           booking summary, itinerary, calendar link
@@ -35,8 +35,10 @@ const result = await sendBookingEmail({
     },
     previous: { startTime, endTime }, // BOOKING_CHANGED only
     cancellationReason,               // BOOKING_CANCELLED only
+    waitlist: { window, serviceNames, workerName, respondBy, exclusive,
+                closedReason, actionUrl, declineUrl }, // WAITLIST_* only
     manageUrl,
-    rebookUrl,                        // BOOKING_CANCELLED only
+    rebookUrl,                        // BOOKING_CANCELLED and WAITLIST_CLOSED
   },
 });
 
@@ -67,10 +69,23 @@ All timestamps are ISO strings; every date is formatted in
 | Cancelled | Staff tick "Obavijesti klijenta" in the cancel dialog | Per action; the tick starts on/off per `notifyOnCancelByDefault` |
 | Reminder | The sweep at `/api/cron/booking-reminders` | `emailAutomation.sendBookingReminder` + `reminderLeadMinutes` (default 120) |
 | Changed | Only the explicit "Obavijesti klijenta o promjeni" action | Never automatic |
+| Lista čekanja — prijava | A client joins the waiting list | `emailAutomation.sendWaitlistJoined` (default on) |
+| Lista čekanja — oslobođen termin | A waiting-list offer is made | Never suppressed — it *is* the feature. Whether offers are made at all is the location's `waitlistMode` |
+| Lista čekanja — zatvoreno | A waiting-list request stops being open | `emailAutomation.sendWaitlistClosed` (default on) |
 
-`~/lib/email/notifications` is the single entry point for all four; it resolves
-the booking, applies the owner's rules and never throws, so a failed e-mail can
-never fail the booking action that triggered it.
+`~/lib/email/notifications` is the single entry point for all seven; it resolves
+the booking (or the waiting-list entry), applies the owner's rules and never
+throws, so a failed e-mail can never fail the action that triggered it.
+
+The three `WAITLIST_*` templates take the same `BookingEmailData` with a
+`waitlist` block added: the window the client asked for, the response deadline,
+and whether the slot is held for them alone. `WAITLIST_OFFER` also fills
+`booking` with the concrete offered slot, so it reuses `BookingSummary`
+untouched; the other two describe a request that has no slot yet and render
+`WaitlistRequestSummary` instead. `~/lib/email/waitlistEmailData` builds it, and
+the self-service links are only present when the caller still holds the raw
+token — which is correct: a closed request has nothing left to manage. See
+`~/lib/waitlist/README.md`.
 
 ### Notifying from the dashboard
 
@@ -98,10 +113,12 @@ optimistic scheduler state and page refreshes stay where they already are.
 ### Reminder sweep
 
 `GET /api/cron/booking-reminders` with `Authorization: Bearer $CRON_SECRET`.
-`vercel.json` schedules it every 15 minutes; any scheduler works as long as it
-runs at least as often as the shortest lead time you configure. Each booking is
-claimed by stamping `reminderSentAt` before sending, so overlapping runs cannot
+`vercel.json` schedules it daily; any scheduler works as long as it runs at
+least as often as the shortest lead time you configure. Each booking is claimed
+by stamping `reminderSentAt` before sending, so overlapping runs cannot
 double-send.
+
+The waiting list has its own, more frequent sweep at `/api/cron/waitlist`.
 
 ## Configuration
 
@@ -111,7 +128,7 @@ double-send.
 | `EMAIL_FROM` | Sender on a domain verified in Resend, e.g. `Emm Beauty <termini@emmbeauty.hr>`. |
 | `EMAIL_REPLY_TO` | Optional default reply-to. |
 | `APP_URL` | Absolute origin for links inside e-mails (falls back to `AUTH_URL`). |
-| `CRON_SECRET` | Shared secret for the reminder sweep. |
+| `CRON_SECRET` | Shared secret for the reminder and waiting-list sweeps. |
 
 ## Owner-editable design
 

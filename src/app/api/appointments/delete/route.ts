@@ -11,6 +11,7 @@ import {
   sendBookingCancelledNotification,
 } from "~/lib/email/notifications";
 import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
+import { refillFromWaitlist } from "~/lib/waitlist/triggers";
 
 const requestSchema = z
   .object({
@@ -59,10 +60,18 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
         locationId: true,
         workerId: true,
         bookingId: true,
+        startTime: true,
+        endTime: true,
         booking: {
           select: {
             appointments: {
-              select: { id: true, locationId: true, workerId: true },
+              select: {
+                id: true,
+                locationId: true,
+                workerId: true,
+                startTime: true,
+                endTime: true,
+              },
             },
           },
         },
@@ -93,6 +102,12 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     const cancelledIds = groupedAppointments.map(
       (appointment) => appointment.id,
     );
+    // The windows this cancellation just handed back to the schedule.
+    const freed = groupedAppointments.map((appointment) => ({
+      locationId: appointment.locationId,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+    }));
     await prisma.$transaction(async (transaction) => {
       await transaction.appointment.updateMany({
         where: { id: { in: cancelledIds }, businessId: context.business.id },
@@ -105,8 +120,11 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
         });
       }
     });
+    // Offers are made in `after()`: staff must never wait on slot generation,
+    // let alone on e-mail, to cancel an appointment.
     after(() =>
       Promise.all([
+        refillFromWaitlist({ businessId: context.business.id, freed }),
         broadcastAppointmentChange(
           groupedAppointments.map((appointment) => appointment.locationId),
           {

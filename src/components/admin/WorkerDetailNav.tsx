@@ -46,7 +46,7 @@ export function WorkerDetailNav({
       : []),
   ];
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1.5">
+    <nav className="-mx-0.5 flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((item) => {
         const active = pathname === item.href;
         return (
@@ -54,11 +54,11 @@ export function WorkerDetailNav({
             key={item.href}
             href={item.href}
             className={cn(
-              "flex min-w-fit items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-background hover:text-foreground",
+              "flex min-w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-background hover:text-foreground",
               active && "bg-background text-foreground shadow-sm",
             )}
           >
-            <item.icon className="size-4" />
+            <item.icon className="size-4 shrink-0" />
             {item.label}
           </Link>
         );

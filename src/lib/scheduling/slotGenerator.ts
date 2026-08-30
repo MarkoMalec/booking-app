@@ -35,6 +35,7 @@ type SchedulingDatabase = Pick<
   | "workerScheduleException"
   | "locationClosure"
   | "appointment"
+  | "waitlistOffer"
 >;
 
 function withSchedulingRequestCache(
@@ -101,6 +102,12 @@ function withSchedulingRequestCache(
           database.appointment.findMany(args),
         ),
     },
+    waitlistOffer: {
+      findMany: (args: Prisma.WaitlistOfferFindManyArgs) =>
+        remember(key("waitlistOffer", args), () =>
+          database.waitlistOffer.findMany(args),
+        ),
+    },
   } as unknown as SchedulingDatabase;
 }
 
@@ -121,6 +128,14 @@ export interface SlotOptions {
   durationOverride?: number;
   /** Internal-only policy for an authorized manual scheduler override. */
   allowAppointmentOverlap?: boolean;
+  /**
+   * Hide windows a pending waiting-list offer is holding. Set only on the
+   * public path: staff must keep seeing -- and be able to use -- the whole
+   * schedule, and a hold is a promise made to a client, not a real booking.
+   */
+  respectWaitlistHolds?: boolean;
+  /** The offer being claimed, whose own hold must not block its own slot. */
+  excludeWaitlistOfferId?: string;
 }
 
 export interface GeneratedSlot {
@@ -294,6 +309,7 @@ async function generateSlotCandidates(
     exceptions,
     closures,
     appointments,
+    waitlistHolds,
   ] = await Promise.all([
     database.workerService.findMany({
       where: {
@@ -443,6 +459,24 @@ async function generateSlotCandidates(
       select: { startTime: true, endTime: true, serviceId: true },
       orderBy: { startTime: "asc" },
     }),
+    opts.respectWaitlistHolds
+      ? database.waitlistOffer.findMany({
+          where: {
+            workerId: opts.workerId,
+            businessId: opts.businessId,
+            locationId: opts.locationId,
+            status: "PENDING",
+            holdsSlot: true,
+            expiresAt: { gt: opts.now ?? new Date() },
+            startTime: { lt: dayEnd },
+            endTime: { gt: dayStart },
+            ...(opts.excludeWaitlistOfferId
+              ? { id: { not: opts.excludeWaitlistOfferId } }
+              : {}),
+          },
+          select: { startTime: true, endTime: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const workerService = workerServices.find(
@@ -521,6 +555,10 @@ async function generateSlotCandidates(
   );
   const unavailableIntervals: Interval[] = [
     ...breakIntervals,
+    ...waitlistHolds.map((hold) => ({
+      start: hold.startTime,
+      end: hold.endTime,
+    })),
     ...exceptions.map((entry) => ({
       start: entry.startsAt,
       end: entry.endsAt,
@@ -988,6 +1026,7 @@ async function generatePublicSlotCandidates(opts: PublicSlotOptions): Promise<{
           workerId,
           maxSlots: undefined,
           stepMinutesOverride: 1,
+          respectWaitlistHolds: true,
           database: cachedDatabases.get(workerId) ?? database,
         },
         settings,
@@ -1018,6 +1057,7 @@ async function generatePublicSlotCandidates(opts: PublicSlotOptions): Promise<{
           serviceId: firstServiceId,
           workerId,
           maxSlots: undefined,
+          respectWaitlistHolds: true,
           database: cachedDatabases.get(workerId) ?? database,
         },
         settings,
@@ -1145,6 +1185,8 @@ export async function resolveRequestedPublicItinerary(input: {
   }>;
   workerId?: number;
   database?: SchedulingDatabase;
+  /** Set when a waiting client claims their own offer, so its hold is ignored. */
+  excludeWaitlistOfferId?: string;
 }): Promise<PublicGeneratedSlot> {
   const database = input.database ?? prisma;
   const settings = await getSettings(
@@ -1164,6 +1206,7 @@ export async function resolveRequestedPublicItinerary(input: {
     workerId: input.workerId,
     date,
     database,
+    excludeWaitlistOfferId: input.excludeWaitlistOfferId,
   });
   const requestedKey = input.requestedSegments
     .map(

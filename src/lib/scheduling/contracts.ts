@@ -1,6 +1,8 @@
 import { AppointmentStatus, WorkerScheduleExceptionType } from "@prisma/client";
 import { z } from "zod";
+import { CLIENT_NOTES_LIMIT } from "../clients/contracts.ts";
 import { publicBusinessSlugSchema } from "../public-booking/contracts.ts";
+import { waitlistSettingsSchema } from "../waitlist/settings.ts";
 import { ONLINE_BOOKING_SLOT_MODES } from "./slotRanking.ts";
 import { isValidBusinessDate } from "./intervals.ts";
 
@@ -140,7 +142,7 @@ export const clientSchema = z
     name: z.string().trim().min(1).max(100),
     phone: z.string().trim().max(30).optional().default(""),
     email: z.string().trim().email().max(254).optional().or(z.literal("")),
-    notes: z.string().trim().max(1000).optional().default(""),
+    notes: z.string().trim().max(CLIENT_NOTES_LIMIT).optional().default(""),
   })
   .strict()
   .refine((value) => Boolean(value.phone || value.email), {
@@ -224,6 +226,7 @@ export const businessSettingsSchema = z
       z.literal(10),
       z.literal(15),
     ]),
+    ...waitlistSettingsSchema.shape,
     openingHours: z.array(openingHourSchema).length(7),
     closures: z
       .array(

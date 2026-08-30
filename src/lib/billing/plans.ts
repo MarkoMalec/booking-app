@@ -31,6 +31,8 @@ export type PlanFeatures = {
   publicBooking: boolean;
   /** Transactional e-mail (confirmations, changes, cancellations, reminders). */
   emailSending: boolean;
+  /** Clients may join a waiting list and be offered slots that free up. */
+  waitlist: boolean;
 };
 
 export type Plan = {
@@ -70,6 +72,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     features: {
       publicBooking: false,
       emailSending: false,
+      waitlist: false,
     },
   },
   starter: {
@@ -79,7 +82,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     pricePerMonth: 25,
     pricePerExtraLocation: null,
     limits: { locations: 1, workers: 5, services: null, appointments: null },
-    features: { publicBooking: true, emailSending: true },
+    features: { publicBooking: true, emailSending: true, waitlist: true },
   },
   standard: {
     key: "standard",
@@ -88,7 +91,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     pricePerMonth: 50,
     pricePerExtraLocation: null,
     limits: { locations: 3, workers: 20, services: null, appointments: null },
-    features: { publicBooking: true, emailSending: true },
+    features: { publicBooking: true, emailSending: true, waitlist: true },
   },
   pro: {
     key: "pro",
@@ -97,7 +100,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     pricePerMonth: 70,
     pricePerExtraLocation: null,
     limits: UNLIMITED,
-    features: { publicBooking: true, emailSending: true },
+    features: { publicBooking: true, emailSending: true, waitlist: true },
   },
 };
 

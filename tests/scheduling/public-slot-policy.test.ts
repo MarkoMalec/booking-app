@@ -117,6 +117,7 @@ function schedulingDatabase(input: {
     workerScheduleException: { findMany: async () => [] },
     locationClosure: { findMany: async () => [] },
     appointment: { findMany: async () => appointments },
+    waitlistOffer: { findMany: async () => [] },
   };
 }
 

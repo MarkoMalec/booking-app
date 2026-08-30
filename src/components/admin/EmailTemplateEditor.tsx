@@ -377,6 +377,33 @@ export function EmailTemplateEditor({
                   setAutomation({ ...automation, notifyOnCancelByDefault })
                 }
               />
+
+              <div className="rounded-xl border border-dashed p-3">
+                <p className="text-sm font-medium">Lista čekanja</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Poruka o oslobođenom terminu uvijek se šalje — bez nje lista
+                  čekanja ne radi. Ovo su poruke oko nje. Kada i kome se javlja
+                  podešava se u postavkama lokacije.
+                </p>
+                <div className="mt-3 space-y-4">
+                  <ToggleRow
+                    title="Potvrda prijave na listu čekanja"
+                    description="Klijent dobiva potvrdu što je zatražio i poveznicu kojom se može odjaviti."
+                    checked={automation.sendWaitlistJoined}
+                    onCheckedChange={(sendWaitlistJoined) =>
+                      setAutomation({ ...automation, sendWaitlistJoined })
+                    }
+                  />
+                  <ToggleRow
+                    title="Obavijest o zatvaranju prijave"
+                    description="Kada traženo razdoblje istekne ili salon ukloni prijavu, klijent to sazna umjesto da čeka uzalud."
+                    checked={automation.sendWaitlistClosed}
+                    onCheckedChange={(sendWaitlistClosed) =>
+                      setAutomation({ ...automation, sendWaitlistClosed })
+                    }
+                  />
+                </div>
+              </div>
             </CardContent>
           </Card>
 

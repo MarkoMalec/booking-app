@@ -14,6 +14,7 @@ import { auth } from "~/server/auth";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { PlanStatusBanner } from "~/components/billing/PlanStatusBanner";
+import { prisma } from "~/lib/prisma";
 
 export default async function BusinessDashboardLayout({
   children,
@@ -34,6 +35,19 @@ export default async function BusinessDashboardLayout({
       }),
     );
 
+  const canViewWaitlist = hasAtAnyLocation(PERMISSIONS.WAITLIST_VIEW);
+  const waitlistOpenCount = canViewWaitlist
+    ? await prisma.waitlistEntry.count({
+        where: {
+          businessId: context.business.id,
+          status: { in: ["ACTIVE", "OFFERED"] },
+          ...(context.activeLocation
+            ? { locationId: context.activeLocation.id }
+            : { locationId: { in: context.locations.map(({ id }) => id) } }),
+        },
+      })
+    : 0;
+
   return (
     <SessionProvider>
       <ThemeProvider
@@ -42,7 +56,7 @@ export default async function BusinessDashboardLayout({
         disableTransitionOnChange
         enableSystem
       >
-        <SidebarProvider className="dashboard-theme">
+        <SidebarProvider className="dashboard-theme h-svh overflow-hidden">
           <AppSidebar
             user={session.user}
             businessSlug={context.business.slug}
@@ -52,6 +66,8 @@ export default async function BusinessDashboardLayout({
             canManageTeam={hasAtAnyLocation(PERMISSIONS.WORKERS_VIEW)}
             canManageSchedules={hasAtAnyLocation(PERMISSIONS.SCHEDULES_MANAGE)}
             canViewClients={hasAtAnyLocation(PERMISSIONS.CLIENTS_VIEW)}
+            canViewWaitlist={canViewWaitlist}
+            waitlistOpenCount={waitlistOpenCount}
             canManageSettings={hasAtAnyLocation(
               PERMISSIONS.LOCATION_SETTINGS_MANAGE,
             )}
@@ -72,15 +88,29 @@ export default async function BusinessDashboardLayout({
             )}
             canManageTransfers={hasAtAnyLocation(PERMISSIONS.TRANSFERS_CREATE)}
           />
-          <SidebarInset>
-            <header className="flex h-16 shrink-0 items-center gap-2">
-              <div className="flex items-center gap-2 px-4">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <BreadcrumbNavigation className="ml-7" />
+          {/*
+            The shell is exactly one viewport tall and never scrolls: the page
+            scrolls inside the inset instead, so the rounded frame and the
+            sidebar stay put no matter how long a page gets. `overflow-hidden`
+            here is what makes `rounded-xl` actually clip that scrolling
+            content; the scroll container itself is the div below.
+          */}
+          <SidebarInset className="min-w-0 max-w-full overflow-hidden">
+            <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background lg:h-16 lg:border-b-0 lg:bg-transparent">
+              <div className="flex min-w-0 flex-1 items-center gap-2 px-3 sm:px-4">
+                <SidebarTrigger className="-ml-1 size-9 shrink-0 lg:size-7" />
+                <Separator orientation="vertical" className="h-4 shrink-0" />
+                <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
               </div>
             </header>
-            <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+            {/*
+              `min-w-0` is what stops wide children (tables, planner grids, code
+              blocks) from stretching this flex item; `overflow-x-clip` — not
+              `hidden` — keeps them from scrolling the shell sideways while
+              leaving `overflow-y: auto` as the one scrollport on the page, so
+              sticky panels inside dashboard pages still stick.
+            */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 sm:px-4">
               <PlanStatusBanner
                 businessId={context.business.id}
                 userId={session.user.id}

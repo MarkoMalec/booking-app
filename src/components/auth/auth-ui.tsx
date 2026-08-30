@@ -19,6 +19,19 @@ export const authInputClass =
 export const authFloatingLabelClass =
   "pointer-events-none absolute start-2.5 top-0 z-10 origin-[0] -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55 duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:scale-100 peer-placeholder-shown:font-normal peer-placeholder-shown:text-[#183126]/40 peer-focus:top-0 peer-focus:scale-[0.8] peer-focus:font-medium peer-focus:text-[#d86f3d]";
 
+/* A Select trigger has no placeholder, so the floating-label trick has nothing
+   to key off. These two pair up instead: the trigger matches the inputs, and
+   the label simply starts life in the floated position. */
+export const authSelectClass =
+  "h-12 w-full rounded-xl border-[#183126]/15 bg-transparent px-3.5 text-[15px] text-[#183126] shadow-none transition-colors hover:border-[#183126]/30 focus:border-[#d86f3d] focus:outline-none focus:ring-4 focus:ring-[#d86f3d]/15 disabled:opacity-60";
+
+export const authStaticLabelClass =
+  "pointer-events-none absolute start-2.5 top-0 z-10 origin-[0] -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55";
+
+/* Secondary action for screens that pair one with the ember submit button. */
+export const authGhostClass =
+  "h-12 rounded-xl px-4 text-[15px] font-medium text-[#183126]/60 transition-colors hover:bg-[#183126]/[0.06] hover:text-[#183126] disabled:opacity-40";
+
 export const authSubmitClass =
   "group mt-6 h-12 w-full rounded-xl bg-[#d86f3d] text-[15px] font-medium tracking-[-0.01em] text-[#fffdf8] shadow-[0_16px_32px_-14px_rgba(216,111,61,0.85)] transition-all hover:-translate-y-0.5 hover:bg-[#c96032] hover:text-[#fffdf8] hover:shadow-[0_20px_38px_-14px_rgba(201,96,50,0.9)] focus-visible:ring-2 focus-visible:ring-[#183126]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] active:translate-y-0 disabled:translate-y-0 disabled:shadow-none";
 
@@ -80,7 +93,9 @@ export const AuthShell = ({
   panelPoints,
   children,
 }: AuthShellProps) => (
-  <div className="relative flex min-h-screen justify-center overflow-x-clip bg-[#f7eee2] px-4 py-10 sm:px-6">
+  // The landmark lives here rather than in a layout: these three screens are
+  // the only pages that render this shell, and none of them wrap it in one.
+  <main className="relative flex min-h-screen justify-center overflow-x-clip bg-[#f7eee2] px-4 py-10 sm:px-6">
     {/* Ambient brand glows */}
     <div
       aria-hidden
@@ -147,5 +162,5 @@ export const AuthShell = ({
         </div>
       </div>
     </div>
-  </div>
+  </main>
 );

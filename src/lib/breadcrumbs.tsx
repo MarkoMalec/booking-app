@@ -11,6 +11,7 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb";
 import { adminPath, parseAdminPathname } from "~/lib/admin/routes";
+import { cn } from "~/lib/utils";
 
 type BreadcrumbNavigationProps = {
   className?: string;
@@ -38,8 +39,9 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
       kalendar: "Kalendar",
       djelatnici: "Djelatnici",
       klijenti: "Klijenti",
+      "lista-cekanja": "Lista čekanja",
       postavke: "Postavke",
-      salon: "Salon",
+      poslovanje: "Poslovanje",
       usluge: "Usluge i kategorije",
       raspored: "Raspored",
       booking: "Izgled booking forme",
@@ -83,7 +85,7 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
   if (pathname === homeHref) {
     return (
       <Breadcrumb className={className}>
-        <BreadcrumbList>
+        <BreadcrumbList className="flex-nowrap">
           <BreadcrumbItem>
             <BreadcrumbLink href={homeHref} className="flex items-center">
               <Home className="h-4 w-4" />
@@ -95,25 +97,32 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
   }
 
   return (
-    <Breadcrumb className={className}>
-      <BreadcrumbList>
-        <BreadcrumbItem>
+    <Breadcrumb className={cn("min-w-0", className)}>
+      {/*
+        On phones the trail is collapsed to "home › current page" so the header
+        can never grow wider than the viewport; the full trail returns at sm.
+      */}
+      <BreadcrumbList className="min-w-0 flex-nowrap">
+        <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink href={homeHref} className="flex items-center">
             <Home className="h-4 w-4" />
           </BreadcrumbLink>
         </BreadcrumbItem>
-        <BreadcrumbSeparator />
+        <BreadcrumbSeparator className="shrink-0" />
         {breadcrumbs.map(({ href, label, isLastItem }) => {
           return (
-            <BreadcrumbItem key={href}>
+            <BreadcrumbItem
+              key={href}
+              className={cn("min-w-0", !isLastItem && "hidden sm:inline-flex")}
+            >
               {isLastItem ? (
-                label.replace(/-/g, " ")
+                <span className="truncate">{label.replace(/-/g, " ")}</span>
               ) : (
                 <>
-                  <BreadcrumbLink href={href}>
+                  <BreadcrumbLink href={href} className="whitespace-nowrap">
                     {label.replace(/-/g, "")}
                   </BreadcrumbLink>
-                  <BreadcrumbSeparator />
+                  <BreadcrumbSeparator className="shrink-0" />
                 </>
               )}
             </BreadcrumbItem>

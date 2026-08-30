@@ -19,6 +19,9 @@ export const EMAIL_TEMPLATE_TYPES = [
   "BOOKING_CHANGED",
   "BOOKING_CANCELLED",
   "BOOKING_REMINDER",
+  "WAITLIST_JOINED",
+  "WAITLIST_OFFER",
+  "WAITLIST_CLOSED",
 ] as const;
 export type EmailTemplateType = (typeof EMAIL_TEMPLATE_TYPES)[number];
 
@@ -73,6 +76,20 @@ export const EMAIL_TEMPLATE_LABELS: Record<
   BOOKING_REMINDER: {
     name: "Podsjetnik na termin",
     description: "Šalje se prije dolaska kao podsjetnik.",
+  },
+  WAITLIST_JOINED: {
+    name: "Lista čekanja — prijava",
+    description: "Potvrda da je klijent na listi čekanja i što je zatražio.",
+  },
+  WAITLIST_OFFER: {
+    name: "Lista čekanja — oslobođen termin",
+    description:
+      "Šalje se čim se oslobodi termin koji odgovara zahtjevu. Sadrži poveznicu za potvrdu.",
+  },
+  WAITLIST_CLOSED: {
+    name: "Lista čekanja — zatvoreno",
+    description:
+      "Šalje se kada prijava više nije aktivna: termin je preuzet, razdoblje je isteklo ili je prijava otkazana.",
   },
 };
 
@@ -179,6 +196,9 @@ export const DEFAULT_EMAIL_TEMPLATE_OPTIONS: Record<
   BOOKING_CHANGED: { layout: "NEW_YORK", includeCalendarLink: true },
   BOOKING_CANCELLED: { layout: "OSLO", includeCalendarLink: false },
   BOOKING_REMINDER: { layout: "KYOTO", includeCalendarLink: true },
+  WAITLIST_JOINED: { layout: "OSLO", includeCalendarLink: false },
+  WAITLIST_OFFER: { layout: "MILANO", includeCalendarLink: false },
+  WAITLIST_CLOSED: { layout: "OSLO", includeCalendarLink: false },
 };
 
 export const DEFAULT_EMAIL_TEMPLATE_SETTINGS: EmailTemplateSettings = {

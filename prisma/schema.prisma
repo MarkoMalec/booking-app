@@ -196,6 +196,38 @@ enum WorkerTransferStatus {
   REVOKED
 }
 
+/// How a location fills a freed slot from its waiting list.
+enum WaitlistMode {
+  /// Everyone whose request matches is notified at once; first to claim wins.
+  ALL_AT_ONCE
+  /// One client at a time, each holding the slot for a response window.
+  SEQUENTIAL
+  /// Nothing is sent automatically; staff pick who to offer it to.
+  MANUAL
+}
+
+enum WaitlistEntryStatus {
+  ACTIVE
+  OFFERED
+  BOOKED
+  EXPIRED
+  CANCELLED
+}
+
+enum WaitlistOfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  /// Somebody else claimed the same slot first.
+  SUPERSEDED
+}
+
+enum WaitlistSource {
+  ONLINE
+  STAFF
+}
+
 model Role {
   id          Int     @id @default(autoincrement())
   name        String  @unique // "ADMIN", "WORKER", "CUSTOMER"
@@ -227,15 +259,17 @@ model Business {
   shiftPresets                  ShiftPreset[]
   workerLocationServiceSettings WorkerLocationServiceSetting[]
   subscriptionEvents            SubscriptionEvent[]
+  waitlistEntries               WaitlistEntry[]
+  waitlistOffers                WaitlistOffer[]
 
-  createdAt                     DateTime                       @default(now())
-  updatedAt                     DateTime                       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Client {
-  id              String        @id @default(cuid())
+  id              String          @id @default(cuid())
   businessId      String
-  business        Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business        Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
   name            String
   phone           String?
   normalizedPhone String?
@@ -244,14 +278,22 @@ model Client {
   notes           String?
   appointments    Appointment[]
   bookings        Booking[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  waitlistEntries WaitlistEntry[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   deletedAt       DateTime?
+  /// Set when this profile lost a merge. It points at the profile that kept the
+  /// history, so an old link, bookmark or export still resolves to a real
+  /// client instead of dead-ending on an archived duplicate.
+  mergedIntoId    String?
+  mergedInto      Client?         @relation("ClientMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom      Client[]        @relation("ClientMerge")
 
   @@unique([businessId, normalizedPhone])
   @@unique([businessId, normalizedEmail])
   @@unique([id, businessId])
   @@index([businessId, name])
+  @@index([mergedIntoId])
 }
 
 model BusinessMembership {
@@ -312,6 +354,8 @@ model Location {
   permissionOverrides         PermissionOverride[]
   appointmentOverlapOverrides AppointmentOverlapOverride[]
   workerServiceSettings       WorkerLocationServiceSetting[]
+  waitlistEntries             WaitlistEntry[]
+  waitlistOffers              WaitlistOffer[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
   archivedAt                  DateTime?
@@ -333,6 +377,14 @@ model LocationSettings {
   onlineBookingSlotMode      OnlineBookingSlotMode   @default(ALL)
   multiServiceBookingMode    MultiServiceBookingMode @default(SINGLE_SERVICE)
   maxInterServiceWaitMinutes Int                     @default(0)
+  waitlistEnabled            Boolean                 @default(false)
+  waitlistMode               WaitlistMode            @default(ALL_AT_ONCE)
+  /// SEQUENTIAL: how long one client keeps the slot before it moves on.
+  waitlistResponseMinutes    Int                     @default(30)
+  /// ALL_AT_ONCE: how many clients are notified about the same freed slot.
+  waitlistMaxOffersPerSlot   Int                     @default(5)
+  /// How many open requests one client may hold at this location.
+  waitlistMaxPerClient       Int                     @default(3)
   updatedAt                  DateTime                @updatedAt
 
   @@unique([locationId, businessId])
@@ -484,6 +536,8 @@ model Worker {
   locationAssignments     WorkerLocationAssignment[]
   transfers               WorkerTransfer[]
   locationServiceSettings WorkerLocationServiceSetting[]
+  waitlistEntries         WaitlistEntry[]
+  waitlistOffers          WaitlistOffer[]
 
   @@unique([id, businessId])
   @@index([businessId])
@@ -775,6 +829,8 @@ model Booking {
   reminderSentAt         DateTime?                  @db.Timestamptz(3)
   appointments           Appointment[]
   confirmationTokens     BookingConfirmationToken[]
+  waitlistEntries        WaitlistEntry[]
+  waitlistOffers         WaitlistOffer[]
   createdAt              DateTime                   @default(now())
   updatedAt              DateTime                   @updatedAt
 
@@ -869,4 +925,94 @@ model BookingConfirmationToken {
 
   @@index([appointmentId, expiresAt])
   @@index([bookingId, expiresAt])
+}
+
+/// One client's standing request for a slot that is not on offer yet.
+///
+/// The request is a *window*, not a fixed time: a date range, an optional set
+/// of weekdays and an optional time-of-day range. Matching is done by the same
+/// slot generator the public booking form uses, so an entry is only ever
+/// offered a slot its services actually fit into.
+model WaitlistEntry {
+  id              String              @id @default(cuid())
+  businessId      String
+  business        Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId      String
+  location        Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  clientId        String?
+  client          Client?             @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
+  name            String
+  phone           String
+  email           String?
+  note            String?
+  /// Ordered, exactly as the booking form submits them.
+  serviceIds      Int[]
+  /// Null means "any available employee".
+  workerId        Int?
+  worker          Worker?             @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Restrict)
+  earliestDate    DateTime            @db.Date
+  latestDate      DateTime            @db.Date
+  /// Local weekdays (0 = Sunday). Empty means every day in the range.
+  daysOfWeek      Int[]
+  /// Local "HH:mm" bounds for the *start* of the slot. Null means unbounded.
+  earliestTime    String?
+  latestTime      String?
+  status          WaitlistEntryStatus @default(ACTIVE)
+  source          WaitlistSource      @default(ONLINE)
+  /// Higher wins when the queue is ordered. Staff bump a client with this.
+  priority        Int                 @default(0)
+  /// Hash of the self-service token in the "you are on the list" e-mail.
+  manageTokenHash String              @unique
+  notifiedCount   Int                 @default(0)
+  lastNotifiedAt  DateTime?           @db.Timestamptz(3)
+  /// Set once the entry converted into a real booking.
+  bookingId       String?
+  booking         Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  closedAt        DateTime?           @db.Timestamptz(3)
+  /// Why the entry left ACTIVE/OFFERED. Rendered to staff and to the client.
+  closedReason    String?
+  offers          WaitlistOffer[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([locationId, status, earliestDate, latestDate])
+  @@index([businessId, status, createdAt])
+  @@index([clientId, status])
+  @@index([bookingId])
+}
+
+/// One concrete slot offered to one waiting client, with the token that claims
+/// it. A SEQUENTIAL offer also *holds* the slot: while it is pending, the
+/// public slot generator hides that window so the promise can be kept.
+model WaitlistOffer {
+  id          String              @id @default(cuid())
+  businessId  String
+  business    Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId  String
+  location    Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  entryId     String
+  entry       WaitlistEntry       @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  workerId    Int
+  worker      Worker              @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Restrict)
+  startTime   DateTime            @db.Timestamptz(3)
+  endTime     DateTime            @db.Timestamptz(3)
+  /// The resolved itinerary, in the shape the booking API accepts back.
+  segments    Json
+  totalPrice  Float?
+  tokenHash   String              @unique
+  status      WaitlistOfferStatus @default(PENDING)
+  /// True while this offer blocks the window for everybody else.
+  holdsSlot   Boolean             @default(false)
+  /// Response deadline. Never later than the slot itself.
+  expiresAt   DateTime            @db.Timestamptz(3)
+  sentAt      DateTime?           @db.Timestamptz(3)
+  respondedAt DateTime?           @db.Timestamptz(3)
+  bookingId   String?
+  booking     Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  createdAt   DateTime            @default(now())
+
+  @@index([entryId, createdAt])
+  @@index([businessId, status, expiresAt])
+  @@index([locationId, status, startTime])
+  @@index([workerId, status, startTime, endTime])
 }

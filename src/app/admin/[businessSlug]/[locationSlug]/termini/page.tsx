@@ -38,19 +38,21 @@ const TerminiPage = async ({
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 pb-12">
       <div>
         <p className="text-sm font-medium text-primary">Rezervacije</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Termini</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+          Termini
+        </h1>
         <p className="mt-2 text-muted-foreground">
           Prikazano {appointments.length} od {total} termina.
         </p>
       </div>
-      <div className="rounded-xl border bg-card">
+      <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
         <AppointmentsTable appointments={appointments} />
       </div>
       {total > PAGE_SIZE && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {page > 1 ? (
             <Button asChild variant="outline">
               <Link href={`${base}?page=${page - 1}`}>Prethodna</Link>

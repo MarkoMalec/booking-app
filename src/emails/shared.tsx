@@ -170,3 +170,82 @@ export function DateHero({
     </table>
   );
 }
+
+const WEEKDAY_NAMES = [
+  "nedjelja",
+  "ponedjeljak",
+  "utorak",
+  "srijeda",
+  "četvrtak",
+  "petak",
+  "subota",
+] as const;
+
+/** "Termin počinje između" bounds, phrased the way the request was made. */
+export function waitlistTimeLabel(window: {
+  earliestTime?: string | null;
+  latestTime?: string | null;
+}) {
+  const { earliestTime, latestTime } = window;
+  if (earliestTime && latestTime) return `${earliestTime} – ${latestTime}`;
+  if (earliestTime) return `od ${earliestTime}`;
+  if (latestTime) return `do ${latestTime}`;
+  return "bilo kada tijekom radnog vremena";
+}
+
+/** The request itself, for the templates that have no concrete slot to show. */
+export function waitlistDetailEntries(
+  data: BookingEmailData,
+  formatter: EmailFormatter,
+): DetailEntry[] {
+  const waitlist = data.waitlist;
+  if (!waitlist) return [];
+  const { window } = waitlist;
+  const sameDay = window.earliestDate === window.latestDate;
+
+  return [
+    {
+      label: waitlist.serviceNames.length > 1 ? "Usluge" : "Usluga",
+      value: waitlist.serviceNames.join(" + "),
+    },
+    {
+      label: "Djelatnik",
+      value: waitlist.workerName ?? "Bilo tko slobodan",
+    },
+    {
+      label: sameDay ? "Datum" : "Razdoblje",
+      value: sameDay
+        ? formatter.date(window.earliestDate)
+        : `${formatter.shortDate(window.earliestDate)} – ${formatter.shortDate(window.latestDate)}`,
+    },
+    ...(window.daysOfWeek.length
+      ? [
+          {
+            label: "Samo danima",
+            value: [...window.daysOfWeek]
+              .sort()
+              .map((day) => WEEKDAY_NAMES[day] ?? "")
+              .filter(Boolean)
+              .join(", "),
+          },
+        ]
+      : []),
+    { label: "Vrijeme", value: waitlistTimeLabel(window) },
+    { label: "Lokacija", value: data.location.name, hint: data.location.address ?? null },
+  ];
+}
+
+/** Detail list describing what the client asked to be waited for. */
+export function WaitlistRequestSummary({
+  theme,
+  data,
+  formatter,
+}: {
+  theme: EmailTheme;
+  data: BookingEmailData;
+  formatter: EmailFormatter;
+}) {
+  return (
+    <DetailList theme={theme} entries={waitlistDetailEntries(data, formatter)} />
+  );
+}

@@ -164,6 +164,7 @@ function database() {
     workerBreak: { findMany: async () => [] },
     workerScheduleException: { findMany: async () => [] },
     locationClosure: { findMany: async () => [] },
+    waitlistOffer: { findMany: async () => [] },
     appointment: { findMany: async () => [] },
   };
 }

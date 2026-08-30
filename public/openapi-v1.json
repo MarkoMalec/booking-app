@@ -4,21 +4,31 @@
     "title": "Booking App Public API",
     "version": "1.0.0"
   },
-  "servers": [{ "url": "http://localhost:3001" }],
+  "servers": [
+    {
+      "url": "http://localhost:3001"
+    }
+  ],
   "paths": {
     "/api/v1/public/businesses/{businessSlug}/booking-catalog": {
       "get": {
         "summary": "Get the public booking catalog",
         "parameters": [
-          { "$ref": "#/components/parameters/BusinessSlug" },
-          { "$ref": "#/components/parameters/LocationSlug" }
+          {
+            "$ref": "#/components/parameters/BusinessSlug"
+          },
+          {
+            "$ref": "#/components/parameters/LocationSlug"
+          }
         ],
         "responses": {
           "200": {
             "description": "Public business, service, and worker presentation",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/BookingCatalog" }
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCatalog"
+                }
               }
             }
           }
@@ -29,26 +39,39 @@
       "get": {
         "summary": "Get bookable slots for a service and local date, optionally for one worker",
         "parameters": [
-          { "$ref": "#/components/parameters/BusinessSlug" },
-          { "$ref": "#/components/parameters/LocationSlug" },
+          {
+            "$ref": "#/components/parameters/BusinessSlug"
+          },
+          {
+            "$ref": "#/components/parameters/LocationSlug"
+          },
           {
             "name": "workerId",
             "in": "query",
             "required": false,
             "description": "Omit to combine eligible workers and return one concrete worker assignment per start time.",
-            "schema": { "type": "integer", "minimum": 1 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
           {
             "name": "serviceId",
             "in": "query",
             "required": true,
-            "schema": { "type": "integer", "minimum": 1 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
           {
             "name": "date",
             "in": "query",
             "required": true,
-            "schema": { "type": "string", "format": "date" }
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -56,7 +79,9 @@
             "description": "Slot-only response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Availability" }
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
               }
             }
           }
@@ -67,20 +92,30 @@
       "post": {
         "summary": "Create an idempotent public appointment",
         "parameters": [
-          { "$ref": "#/components/parameters/BusinessSlug" },
-          { "$ref": "#/components/parameters/LocationSlug" },
+          {
+            "$ref": "#/components/parameters/BusinessSlug"
+          },
+          {
+            "$ref": "#/components/parameters/LocationSlug"
+          },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": { "type": "string", "minLength": 8, "maxLength": 128 }
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateAppointment" }
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppointment"
+              }
             }
           }
         },
@@ -89,11 +124,15 @@
             "description": "Created with an opaque confirmation capability",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/AppointmentCreated" }
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentCreated"
+                }
               }
             }
           },
-          "409": { "description": "Slot or idempotency conflict" }
+          "409": {
+            "description": "Slot or idempotency conflict"
+          }
         }
       }
     },
@@ -105,7 +144,11 @@
             "name": "token",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 32, "maxLength": 128 }
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            }
           }
         ],
         "responses": {
@@ -113,11 +156,211 @@
             "description": "Customer-visible confirmation",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Confirmation" }
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmation"
+                }
               }
             }
           },
-          "404": { "description": "Invalid or expired token" }
+          "404": {
+            "description": "Invalid or expired token"
+          }
+        }
+      }
+    },
+    "/api/v1/public/businesses/{businessSlug}/waitlist": {
+      "post": {
+        "summary": "Join the waiting list for a period rather than a fixed time",
+        "description": "De-duplicated by the client and the requested window: submitting the same services over an overlapping period returns the existing entry with 200 instead of creating a second one. No Idempotency-Key is needed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessSlug"
+          },
+          {
+            "$ref": "#/components/parameters/LocationSlug"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWaitlistEntry"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added to the waiting list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "An equivalent open request already existed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid window, services or contact details"
+          },
+          "403": {
+            "description": "The waiting list is not available for this business"
+          }
+        }
+      }
+    },
+    "/api/v1/public/waitlist/offers/{token}": {
+      "get": {
+        "summary": "Read a waiting-list offer",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The offered slot and its response deadline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistOffer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid or expired token"
+          }
+        }
+      },
+      "post": {
+        "summary": "Claim or decline a waiting-list offer",
+        "description": "ACCEPT creates the booking and returns a confirmation capability, exactly like the appointments endpoint. Racing clients are settled server-side: the loser receives 409 and stays on the list.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPT",
+                      "DECLINE"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Claimed or declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistOfferAnswered"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token"
+          },
+          "409": {
+            "description": "The offer lapsed, or the slot went to somebody else"
+          }
+        }
+      }
+    },
+    "/api/v1/public/waitlist/entries/{token}": {
+      "get": {
+        "summary": "Read the client's own waiting-list request",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored request and its status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntry"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Invalid token"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Withdraw from the waiting list",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawn"
+          },
+          "409": {
+            "description": "The request was already closed"
+          }
         }
       }
     }
@@ -128,48 +371,133 @@
         "name": "businessSlug",
         "in": "path",
         "required": true,
-        "schema": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
       },
       "LocationSlug": {
         "name": "locationSlug",
         "in": "query",
         "required": false,
         "description": "Required when a business has multiple public locations; a sole public location is selected automatically.",
-        "schema": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
       }
     },
     "schemas": {
       "BookingCatalog": {
         "type": "object",
-        "required": ["version", "business", "categories"],
+        "required": [
+          "version",
+          "business",
+          "categories"
+        ],
         "properties": {
-          "version": { "const": "v1" },
+          "version": {
+            "const": "v1"
+          },
           "business": {
             "type": "object",
-            "required": ["slug", "name", "locations", "location", "appearance"],
+            "required": [
+              "slug",
+              "name",
+              "locations",
+              "location",
+              "appearance"
+            ],
             "properties": {
-              "slug": { "type": "string" },
-              "name": { "type": "string" },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
               "locations": {
                 "type": "array",
-                "items": { "$ref": "#/components/schemas/PublicLocation" }
+                "items": {
+                  "$ref": "#/components/schemas/PublicLocation"
+                }
               },
-              "location": { "$ref": "#/components/schemas/PublicLocation" },
-              "appearance": { "$ref": "#/components/schemas/BookingAppearance" }
+              "location": {
+                "$ref": "#/components/schemas/PublicLocation"
+              },
+              "appearance": {
+                "$ref": "#/components/schemas/BookingAppearance"
+              },
+              "waitlist": {
+                "type": "object",
+                "description": "Whether the location offers a waiting list, and the limits the form must respect.",
+                "required": [
+                  "enabled",
+                  "maxHorizonDays",
+                  "maxWindowDays",
+                  "exclusiveHold"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "maxHorizonDays": {
+                    "type": "integer",
+                    "description": "How far ahead a request may reach."
+                  },
+                  "maxWindowDays": {
+                    "type": "integer",
+                    "description": "Longest period one request may span."
+                  },
+                  "exclusiveHold": {
+                    "type": "boolean",
+                    "description": "The location notifies one client at a time and holds the slot for them."
+                  }
+                }
+              }
             }
           },
-          "categories": { "type": "array", "items": { "type": "object" } }
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
         }
       },
       "PublicLocation": {
         "type": "object",
-        "required": ["slug", "name", "address", "city", "contactPhone"],
+        "required": [
+          "slug",
+          "name",
+          "address",
+          "city",
+          "contactPhone"
+        ],
         "properties": {
-          "slug": { "type": "string" },
-          "name": { "type": "string" },
-          "address": { "type": ["string", "null"] },
-          "city": { "type": ["string", "null"] },
-          "contactPhone": { "type": ["string", "null"] }
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       },
       "BookingAppearance": {
@@ -189,30 +517,77 @@
           "cardShadow"
         ],
         "properties": {
-          "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "primaryColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
           "backgroundColor": {
             "type": "string",
             "pattern": "^#[0-9A-Fa-f]{6}$"
           },
-          "surfaceColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "borderColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "summaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "textColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "cornerRadius": { "type": "integer", "minimum": 0, "maximum": 32 },
-          "fontFamily": { "enum": ["POPPINS", "SYSTEM", "SERIF"] },
-          "density": { "enum": ["COMFORTABLE", "COMPACT"] },
-          "showLocationContact": { "type": "boolean" },
-          "showWorkerImages": { "type": "boolean" },
-          "cardShadow": { "type": "boolean" }
+          "surfaceColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "borderColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "summaryColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "textColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "cornerRadius": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "fontFamily": {
+            "enum": [
+              "POPPINS",
+              "SYSTEM",
+              "SERIF"
+            ]
+          },
+          "density": {
+            "enum": [
+              "COMFORTABLE",
+              "COMPACT"
+            ]
+          },
+          "showLocationContact": {
+            "type": "boolean"
+          },
+          "showWorkerImages": {
+            "type": "boolean"
+          },
+          "cardShadow": {
+            "type": "boolean"
+          }
         }
       },
       "Availability": {
         "type": "object",
-        "required": ["version", "businessSlug", "timezone", "slots"],
+        "required": [
+          "version",
+          "businessSlug",
+          "timezone",
+          "slots"
+        ],
         "properties": {
-          "version": { "const": "v1" },
-          "businessSlug": { "type": "string" },
-          "timezone": { "type": "string" },
+          "version": {
+            "const": "v1"
+          },
+          "businessSlug": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -225,11 +600,24 @@
                 "recommended"
               ],
               "properties": {
-                "startTime": { "type": "string", "format": "date-time" },
-                "endTime": { "type": "string", "format": "date-time" },
-                "timeZone": { "type": "string" },
-                "workerId": { "type": "integer", "minimum": 1 },
-                "recommended": { "type": "boolean" }
+                "startTime": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endTime": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "timeZone": {
+                  "type": "string"
+                },
+                "workerId": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "recommended": {
+                  "type": "boolean"
+                }
               }
             }
           }
@@ -238,20 +626,49 @@
       "CreateAppointment": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["workerId", "serviceId", "startTime", "name", "phone"],
+        "required": [
+          "workerId",
+          "serviceId",
+          "startTime",
+          "name",
+          "phone"
+        ],
         "properties": {
-          "workerId": { "type": "integer", "minimum": 1 },
+          "workerId": {
+            "type": "integer",
+            "minimum": 1
+          },
           "anyWorker": {
             "type": "boolean",
             "default": false,
             "description": "True when the customer chose no worker preference; workerId is the concrete assignment returned with the selected slot."
           },
-          "serviceId": { "type": "integer", "minimum": 1 },
-          "startTime": { "type": "string", "format": "date-time" },
-          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
-          "email": { "type": "string", "format": "email" },
-          "description": { "type": "string", "maxLength": 160 }
+          "serviceId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 30
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 160
+          }
         }
       },
       "AppointmentCreated": {
@@ -263,19 +680,346 @@
           "confirmationUrl"
         ],
         "properties": {
-          "version": { "const": "v1" },
-          "appointmentId": { "type": "string" },
-          "confirmationToken": { "type": "string" },
-          "confirmationUrl": { "type": "string", "format": "uri" }
+          "version": {
+            "const": "v1"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "confirmationToken": {
+            "type": "string"
+          },
+          "confirmationUrl": {
+            "type": "string",
+            "format": "uri"
+          }
         }
       },
       "Confirmation": {
         "type": "object",
-        "required": ["version", "business", "appointment"],
+        "required": [
+          "version",
+          "business",
+          "appointment"
+        ],
         "properties": {
-          "version": { "const": "v1" },
-          "business": { "type": "object" },
-          "appointment": { "type": "object" }
+          "version": {
+            "const": "v1"
+          },
+          "business": {
+            "type": "object"
+          },
+          "appointment": {
+            "type": "object"
+          }
+        }
+      },
+      "CreateWaitlistEntry": {
+        "type": "object",
+        "required": [
+          "serviceIds",
+          "earliestDate",
+          "latestDate",
+          "name",
+          "phone",
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "serviceIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "integer"
+            },
+            "description": "Ordered, exactly as the booking form submits them."
+          },
+          "workerId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null or omitted means any available employee."
+          },
+          "earliestDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "latestDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysOfWeek": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "Local weekdays (0 = Sunday). Empty means every day in the range."
+          },
+          "earliestTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "Local bound on when the appointment may start."
+          },
+          "latestTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 30
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Required: offers are delivered by e-mail and there is no other channel."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "WaitlistEntryCreated": {
+        "type": "object",
+        "required": [
+          "version",
+          "entryId",
+          "alreadyOnList"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "entryId": {
+            "type": "string"
+          },
+          "alreadyOnList": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WaitlistOffer": {
+        "type": "object",
+        "required": [
+          "version",
+          "business",
+          "offer",
+          "entry"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "business": {
+            "type": "object"
+          },
+          "offer": {
+            "type": "object",
+            "required": [
+              "status",
+              "startTime",
+              "endTime",
+              "expiresAt",
+              "claimable",
+              "segments"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "ACCEPTED",
+                  "DECLINED",
+                  "EXPIRED",
+                  "SUPERSEDED"
+                ]
+              },
+              "startTime": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endTime": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "claimable": {
+                "type": "boolean",
+                "description": "Evaluated at read time; a pending offer past its deadline is not claimable."
+              },
+              "totalPrice": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "segments": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "entry": {
+            "type": "object"
+          }
+        }
+      },
+      "WaitlistOfferAnswered": {
+        "type": "object",
+        "required": [
+          "version",
+          "status"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "confirmationToken": {
+            "type": "string"
+          },
+          "confirmationUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "WaitlistEntry": {
+        "type": "object",
+        "required": [
+          "version",
+          "business",
+          "entry"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "business": {
+            "type": "object"
+          },
+          "entry": {
+            "type": "object",
+            "required": [
+              "status",
+              "name",
+              "services",
+              "earliestDate",
+              "latestDate"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "OFFERED",
+                  "BOOKED",
+                  "EXPIRED",
+                  "CANCELLED"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "services": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "workerName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "earliestDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "latestDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "daysOfWeek": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "earliestTime": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "latestTime": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "closedReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
         }
       }
     }

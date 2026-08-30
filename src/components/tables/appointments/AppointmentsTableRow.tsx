@@ -34,9 +34,9 @@ export const AppointmentsTableRow = ({
           }}
         />
       </TableCell>
-      <TableCell>
+      <TableCell className="max-w-[16rem]">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-end justify-center overflow-hidden rounded-full bg-muted">
+          <div className="flex h-8 w-8 shrink-0 items-end justify-center overflow-hidden rounded-full bg-muted">
             <UserRound
               fill="grey"
               strokeWidth={0}
@@ -44,10 +44,10 @@ export const AppointmentsTableRow = ({
               className="-mb-[6px]"
             />
           </div>
-          {appointment.name}
+          <span className="truncate">{appointment.name}</span>
         </div>
       </TableCell>
-      <TableCell>{appointment.phone}</TableCell>
+      <TableCell className="whitespace-nowrap">{appointment.phone}</TableCell>
       <TableCell>{startTime}</TableCell>
       <TableCell>{endTime}</TableCell>
     </TableRow>

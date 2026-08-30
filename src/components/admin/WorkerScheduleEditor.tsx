@@ -331,7 +331,7 @@ export function WorkerScheduleEditor({
                 </p>
               </div>
             </div>
-            <Button asChild>
+            <Button asChild className="w-full shrink-0 sm:w-auto">
               <Link href={`${scopedAdminPath("smjene")}?workerId=${worker.id}`}>
                 Otvori planer <ArrowRight />
               </Link>
@@ -392,8 +392,8 @@ export function WorkerScheduleEditor({
           }
         />
 
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur dark:ring-white/10">
-          <p className="pl-2 text-sm text-muted-foreground">
+        <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur dark:ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <p className="text-sm text-muted-foreground sm:pl-2">
             {hasInvalidRanges
               ? "Neki vremenski rasponi nisu ispravni."
               : hasChanges
@@ -402,6 +402,7 @@ export function WorkerScheduleEditor({
           </p>
           <Button
             type="button"
+            className="w-full sm:w-auto"
             onClick={save}
             disabled={saving || !hasChanges || hasInvalidRanges}
           >
@@ -432,6 +433,7 @@ export function WorkerScheduleEditor({
           <Button
             type="button"
             variant="outline"
+            className="w-full shrink-0 sm:w-auto"
             onClick={copyMondayToWeekdays}
           >
             <Copy className="size-4" />
@@ -540,12 +542,12 @@ function DefaultBreakEditor({
           return (
             <div
               key={day.id}
-              className="flex flex-col gap-3 rounded-xl px-3 py-3 even:bg-muted/35 md:flex-row md:items-center"
+              className="flex min-w-0 flex-col gap-3 rounded-xl px-3 py-3 even:bg-muted/35 md:flex-row md:items-center"
             >
               <div className="w-28 shrink-0">
                 <p className="text-sm font-medium">{day.label}</p>
               </div>
-              <div className="flex flex-1 flex-wrap gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
                 {dayBreaks.map((entry, index) => (
                   <div
                     key={`${entry.startsAt}-${entry.endsAt}-${index}`}
@@ -1058,6 +1060,7 @@ function AbsenceEditor({
           <Button
             type="button"
             variant="outline"
+            className="w-full shrink-0 sm:w-auto"
             onClick={() => onChange([...exceptions, newException()])}
           >
             <Plus />
@@ -1075,7 +1078,7 @@ function AbsenceEditor({
             {exceptions.map((exception, index) => (
               <div
                 key={index}
-                className={`grid gap-3 rounded-xl border bg-muted/20 p-4 lg:grid-cols-[170px_1fr_1fr_1fr_auto] ${isInvalidException(exception) ? "border-destructive/60" : ""}`}
+                className={`grid min-w-0 gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-[170px_1fr_1fr_1fr_auto] ${isInvalidException(exception) ? "border-destructive/60" : ""}`}
               >
                 <div>
                   <Label className="mb-1.5 block text-xs text-muted-foreground">
@@ -1124,7 +1127,7 @@ function AbsenceEditor({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="self-end text-muted-foreground hover:text-destructive"
+                  className="justify-self-end text-muted-foreground hover:text-destructive sm:col-span-2 sm:self-end lg:col-span-1"
                   aria-label="Ukloni odsutnost"
                   onClick={() =>
                     onChange(
@@ -1137,7 +1140,7 @@ function AbsenceEditor({
                   <Trash2 className="size-4" />
                 </Button>
                 {isInvalidException(exception) && (
-                  <p className="text-xs text-destructive lg:col-span-5">
+                  <p className="text-xs text-destructive sm:col-span-2 lg:col-span-5">
                     Završetak odsutnosti mora biti nakon početka.
                   </p>
                 )}

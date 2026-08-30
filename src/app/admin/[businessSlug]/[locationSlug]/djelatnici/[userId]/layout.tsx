@@ -52,9 +52,9 @@ const UserLayout = async ({
     .toUpperCase();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 pb-12">
-      <header className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:flex-row sm:items-center">
-        <Avatar className="size-16 border-2 border-background shadow">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12">
+      <header className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+        <Avatar className="size-14 shrink-0 border-2 border-background shadow sm:size-16">
           <AvatarImage
             src={worker.image ?? undefined}
             alt={worker.name ?? "Djelatnik"}
@@ -70,7 +70,7 @@ const UserLayout = async ({
             {worker.email ?? "E-mail nije unesen"}
           </p>
         </div>
-        <div className="w-fit rounded-full border px-3 py-1 text-xs font-medium">
+        <div className="w-fit shrink-0 rounded-full border px-3 py-1 text-xs font-medium">
           {roleLabel}
         </div>
       </header>
@@ -86,7 +86,7 @@ const UserLayout = async ({
           hasPermission(context.actor, PERMISSIONS.SCHEDULES_MANAGE, resource)
         }
       />
-      <main>{children}</main>
+      <main className="min-w-0">{children}</main>
     </div>
   );
 };

@@ -33,6 +33,8 @@ allowed by the default local CORS/embed configuration.
 - `/admin/postavke/widget` — Owner installation builder with visual options,
   responsive preview, and copy-ready script code
 - `/confirmation?token=...` — token-protected confirmation
+- `/lista-cekanja/ponuda?token=...` — waiting-list offer: claim or decline
+- `/lista-cekanja/zahtjev?token=...` — the client's own waiting-list request
 - `/api/v1/public/**` — versioned public booking contract
 - `/api/admin/**` — same-origin authenticated dashboard API
 
@@ -124,6 +126,23 @@ Sites with a restrictive Content Security Policy of their own must still allow
 the booking origin in their `script-src` and `frame-src`.
 `PUBLIC_BOOKING_ALLOWED_ORIGINS` is unrelated to embedding — it only gates CORS
 for websites that call the public API directly instead of using the widget.
+
+## Scheduled jobs
+
+Two cron endpoints, both authorised with `Authorization: Bearer $CRON_SECRET`
+and both scheduled in `vercel.json`:
+
+| Route | Cadence | Purpose |
+| --- | --- | --- |
+| `/api/cron/booking-reminders` | daily | the reminder sweep |
+| `/api/cron/waitlist` | every 5 minutes | expire waiting-list offers, hand slots to the next client, close lapsed requests |
+
+The waiting-list route needs a short interval: its cadence is the accuracy of
+the response deadline each location configures. Any scheduler works — every step
+is idempotent and claim-based, so overlapping runs cannot double-send.
+
+See `src/lib/waitlist/README.md` for how the waiting list decides who is
+offered what.
 
 ## Verification
 

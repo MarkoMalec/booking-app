@@ -72,7 +72,7 @@ export function LocationServiceManager({
     <section className="space-y-5">
       <div>
         <p className="text-sm font-medium text-primary">{locationName}</p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+        <h2 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
           Dostupnost usluga na lokaciji
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -83,12 +83,12 @@ export function LocationServiceManager({
       <div className="grid gap-4 lg:grid-cols-2">
         {items.map((item) => (
           <Card key={item.id} className="shadow-sm">
-            <CardHeader className="flex-row items-start justify-between space-y-0">
-              <div className="flex gap-3">
-                <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+              <div className="flex min-w-0 gap-3">
+                <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
                   <Scissors className="size-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-base">{item.name}</CardTitle>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {item.categoryName ?? "Bez kategorije"}
@@ -96,6 +96,7 @@ export function LocationServiceManager({
                 </div>
               </div>
               <Switch
+                className="shrink-0"
                 checked={item.enabled}
                 onCheckedChange={(enabled) => update(item.id, { enabled })}
               />

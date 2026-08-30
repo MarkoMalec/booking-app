@@ -31,7 +31,7 @@ function DayScheduleCardSkeleton({ enabled }: { enabled: boolean }) {
               <Skeleton className="h-4 w-14" />
               <Skeleton className="h-8 w-28" />
             </div>
-            <div className="grid grid-cols-[auto_1fr_auto_1fr_auto] items-end gap-2">
+            <div className="grid items-end gap-2 sm:grid-cols-[auto_1fr_auto_1fr_auto]">
               <Skeleton className="mb-3 h-4 w-14" />
               <div className="space-y-2">
                 <Skeleton className="h-3 w-6" />

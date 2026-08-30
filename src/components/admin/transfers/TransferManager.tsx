@@ -82,9 +82,9 @@ export function TransferManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-primary">Privremeno osoblje</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             Transferi djelatnika
           </h1>
           <p className="mt-2 max-w-3xl text-muted-foreground">
@@ -102,7 +102,7 @@ export function TransferManager({
           />
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant={filter === "ACTIVE" ? "default" : "outline"}
@@ -236,12 +236,12 @@ function CreateTransferDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="w-full sm:w-auto">
           <Plus className="size-4" />
           Novi transfer
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Novi privremeni transfer</DialogTitle>
           <DialogDescription>
@@ -255,7 +255,7 @@ function CreateTransferDialog({
             Djelatnikova matična lokacija ostaje nepromijenjena.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
+          <div className="grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 sm:grid-cols-2">
             <Button
               type="button"
               variant={kind === "OFFER" ? "secondary" : "ghost"}
@@ -396,7 +396,7 @@ function CreateTransferDialog({
             />
           </Field>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => setOpen(false)}>
             Odustani
           </Button>
@@ -424,11 +424,11 @@ function TransferCard({ transfer }: { transfer: TransferItem }) {
   return (
     <Card className="shadow-sm">
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <CardTitle className="text-lg">{transfer.workerName}</CardTitle>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{transfer.sourceName}</span>
-            <ArrowRight className="size-4" />
+            <ArrowRight className="size-4 shrink-0" />
             <span>{transfer.destinationName}</span>
           </p>
         </div>

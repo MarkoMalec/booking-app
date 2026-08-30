@@ -164,7 +164,7 @@ export function NotifyClientChangeDialog({
       {/* Opens from inside the scheduler's event editor, which renders on a
           fixed layer at z-index 2147483000. */}
       <DialogContent
-        className="z-[2147483001] sm:max-w-xl"
+        className="z-[2147483001] max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl"
         overlayClassName="z-[2147483001]"
       >
         <DialogHeader>
@@ -263,7 +263,7 @@ export function NotifyClientChangeDialog({
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" disabled={sending} onClick={onClose}>
             Odustani
           </Button>

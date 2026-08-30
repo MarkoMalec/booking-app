@@ -6,6 +6,7 @@ import {
   flexRender,
   getCoreRowModel,
   useReactTable,
+  type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
 import {
@@ -17,14 +18,20 @@ import {
   ContactRound,
   ExternalLink,
   Mail,
+  Merge,
   MoreHorizontal,
   Phone,
   Search,
+  Trash2,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { DeleteClientsDialog } from "~/components/admin/clients/DeleteClientsDialog";
+import { MergeClientsDialog } from "~/components/admin/clients/MergeClientsDialog";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +55,8 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
+import { plural } from "~/lib/dashboard/labels";
+import { cn } from "~/lib/utils";
 
 type ClientRow = {
   id: string;
@@ -69,6 +78,7 @@ export function ClientDataTable({
   search,
   sort,
   direction,
+  canBulkManage,
 }: {
   clients: ClientRow[];
   page: number;
@@ -77,12 +87,17 @@ export function ClientDataTable({
   search: string;
   sort: string;
   direction: "asc" | "desc";
+  /** Selecting rows only leads to owner-only actions, so it is owner-only too. */
+  canBulkManage: boolean;
 }) {
   const router = useRouter();
   const scopedAdminPath = useAdminPath();
   const pathname = usePathname();
   const currentParams = useSearchParams();
   const [query, setQuery] = useState(search);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [merging, setMerging] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
   const pageItems = paginationItems(page, pageCount);
 
@@ -107,8 +122,39 @@ export function ClientDataTable({
     return () => window.clearTimeout(timer);
   }, [navigate, query, search]);
 
+  // Selection is what is on screen. Paging, searching or re-sorting replaces
+  // the rows, so carrying ticks over would act on clients nobody can see.
+  const visibleIds = clients.map((client) => client.id).join(",");
+  useEffect(() => setRowSelection({}), [visibleIds]);
+
   const columns = useMemo(
     () => [
+      ...(canBulkManage
+        ? [
+            columnHelper.display({
+              id: "select",
+              header: ({ table }) => (
+                <Checkbox
+                  checked={
+                    table.getIsAllPageRowsSelected() ||
+                    (table.getIsSomePageRowsSelected() && "indeterminate")
+                  }
+                  onCheckedChange={(value) =>
+                    table.toggleAllPageRowsSelected(Boolean(value))
+                  }
+                  aria-label="Odaberi sve na stranici"
+                />
+              ),
+              cell: ({ row }) => (
+                <Checkbox
+                  checked={row.getIsSelected()}
+                  onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
+                  aria-label={`Odaberi ${row.original.name}`}
+                />
+              ),
+            }),
+          ]
+        : []),
       columnHelper.accessor("name", {
         header: () => (
           <SortableHeader
@@ -208,29 +254,38 @@ export function ClientDataTable({
         ),
       }),
     ],
-    [direction, navigate, scopedAdminPath, sort],
+    [canBulkManage, direction, navigate, scopedAdminPath, sort],
   );
   const sorting: SortingState = [{ id: sort, desc: direction === "desc" }];
   const table = useReactTable({
     data: clients,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getRowId: (row) => row.id,
     manualPagination: true,
     manualSorting: true,
+    enableRowSelection: canBulkManage,
+    onRowSelectionChange: setRowSelection,
     pageCount,
-    state: { sorting, pagination: { pageIndex: page - 1, pageSize } },
+    state: {
+      sorting,
+      rowSelection,
+      pagination: { pageIndex: page - 1, pageSize },
+    },
   });
+  const selected = table.getSelectedRowModel().rows.map((row) => row.original);
+  const clearSelection = () => setRowSelection({});
 
   return (
     <Card className="overflow-hidden shadow-sm">
-      <div className="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0">
           <h2 className="font-semibold">Imenik klijenata</h2>
           <p className="text-sm text-muted-foreground">
             {filteredCount} rezultata
           </p>
         </div>
-        <div className="relative w-full sm:w-96">
+        <div className="relative w-full sm:w-96 sm:shrink-0">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
@@ -240,13 +295,85 @@ export function ClientDataTable({
           />
         </div>
       </div>
+      {selected.length > 0 && (
+        <div className="flex flex-col gap-3 border-b bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <p className="text-sm font-medium">
+            Odabrano {selected.length}{" "}
+            {plural(selected.length, "klijent", "klijenta", "klijenata")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+              className="text-muted-foreground"
+            >
+              <X />
+              Poništi odabir
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={selected.length < 2}
+              title={
+                selected.length < 2
+                  ? "Odaberite barem dva klijenta za spajanje."
+                  : undefined
+              }
+              onClick={() => setMerging(true)}
+            >
+              <Merge />
+              Spoji klijente
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2 />
+              Izbriši
+            </Button>
+          </div>
+        </div>
+      )}
       <CardContent className="p-0">
+        <div className="divide-y md:hidden">
+          {clients.length ? (
+            clients.map((client) => (
+              <ClientCard
+                key={client.id}
+                client={client}
+                href={scopedAdminPath(`klijenti/${client.id}`)}
+                selectable={canBulkManage}
+                selected={Boolean(rowSelection[client.id])}
+                onSelectedChange={(value) =>
+                  table.getRow(client.id).toggleSelected(value)
+                }
+              />
+            ))
+          ) : (
+            <div className="px-4 py-12 text-center">
+              <ContactRound className="mx-auto mb-2 size-5 text-muted-foreground" />
+              <p className="font-medium">Nema pronađenih klijenata</p>
+              <p className="text-sm text-muted-foreground">
+                Promijenite pojam pretrage ili dodajte novog klijenta.
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="px-4">
+                  <TableHead
+                    key={header.id}
+                    className={cn(
+                      "px-4",
+                      header.column.id === "select" && "w-10 pr-0",
+                    )}
+                  >
                     {header.isPlaceholder
                       ? null
                       : flexRender(
@@ -261,9 +388,15 @@ export function ClientDataTable({
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="px-4 py-3">
+                    <TableCell
+                      key={cell.id}
+                      className={cn(
+                        "px-4 py-3",
+                        cell.column.id === "select" && "w-10 pr-0",
+                      )}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),
@@ -288,9 +421,10 @@ export function ClientDataTable({
             )}
           </TableBody>
         </Table>
+        </div>
         <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>Redaka po stranici</span>
+            <span className="whitespace-nowrap">Redaka po stranici</span>
             <Select
               value={String(pageSize)}
               onValueChange={(value) =>
@@ -309,11 +443,11 @@ export function ClientDataTable({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <span className="text-sm text-muted-foreground">
               Stranica {Math.min(page, pageCount)} od {pageCount}
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <Button
                 variant="outline"
                 size="icon"
@@ -327,7 +461,7 @@ export function ClientDataTable({
                 item === "ellipsis" ? (
                   <span
                     key={`ellipsis-${index}`}
-                    className="flex size-9 items-center justify-center text-muted-foreground"
+                    className="hidden size-9 items-center justify-center text-muted-foreground sm:flex"
                   >
                     …
                   </span>
@@ -337,6 +471,7 @@ export function ClientDataTable({
                     variant={item === page ? "default" : "outline"}
                     size="icon"
                     aria-current={item === page ? "page" : undefined}
+                    className="hidden sm:inline-flex"
                     onClick={() => navigate({ page: String(item) })}
                   >
                     {item}
@@ -356,7 +491,86 @@ export function ClientDataTable({
           </div>
         </div>
       </CardContent>
+      {canBulkManage && selected.length > 1 && (
+        <MergeClientsDialog
+          clientIds={selected.map((client) => client.id)}
+          open={merging}
+          onOpenChange={setMerging}
+          onMerged={clearSelection}
+        />
+      )}
+      {canBulkManage && selected.length > 0 && (
+        <DeleteClientsDialog
+          clients={selected}
+          open={deleting}
+          onOpenChange={setDeleting}
+          onDeleted={clearSelection}
+        />
+      )}
     </Card>
+  );
+}
+
+function ClientCard({
+  client,
+  href,
+  selectable,
+  selected,
+  onSelectedChange,
+}: {
+  client: ClientRow;
+  href: string;
+  selectable: boolean;
+  selected: boolean;
+  onSelectedChange: (selected: boolean) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-3 px-4 py-3.5",
+        selected && "bg-primary/5",
+      )}
+    >
+      {selectable && (
+        <Checkbox
+          checked={selected}
+          onCheckedChange={(value) => onSelectedChange(Boolean(value))}
+          aria-label={`Odaberi ${client.name}`}
+          className="mt-1 shrink-0"
+        />
+      )}
+      <Link
+        href={href}
+        className="flex min-w-0 flex-1 items-start gap-3 transition-colors active:bg-muted/60"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{client.name}</p>
+          <div className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+            {client.phone && (
+              <p className="flex items-center gap-2">
+                <Phone className="size-3.5 shrink-0" />
+                <span className="truncate">{client.phone}</span>
+              </p>
+            )}
+            {client.email && (
+              <p className="flex items-center gap-2">
+                <Mail className="size-3.5 shrink-0" />
+                <span className="truncate">{client.email}</span>
+              </p>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {client.nextAppointment ?? "Nema budućih termina"}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium tabular-nums">
+            {client.appointmentCount}
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </div>
+      </Link>
+    </div>
   );
 }
 

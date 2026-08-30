@@ -94,7 +94,7 @@ export function WorkerProfileEditor({
     }
   };
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+    <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <Card className="shadow-sm">
         <CardHeader>
           <div className="flex gap-3">
@@ -137,10 +137,10 @@ export function WorkerProfileEditor({
             />
           </Field>
           <Field label="Boja u kalendaru" icon={<Palette className="size-4" />}>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <Input
                 type="color"
-                className="w-14 p-1"
+                className="w-14 shrink-0 p-1"
                 value={value.color}
                 onChange={(event) =>
                   setValue({ ...value, color: event.target.value })

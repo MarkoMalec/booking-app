@@ -83,9 +83,9 @@ export function LocationsManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-primary">Organizacija</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             Lokacije
           </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
@@ -98,9 +98,9 @@ export function LocationsManager({
       <div className="grid gap-4 lg:grid-cols-2">
         {locations.map((location) => (
           <Card key={location.id} className="border-border/70 shadow-sm">
-            <CardHeader className="flex-row items-start justify-between space-y-0">
+            <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
+                <div className="shrink-0 rounded-xl bg-primary/10 p-2.5 text-primary">
                   <Building2 className="size-5" />
                 </div>
                 <div className="min-w-0">
@@ -113,7 +113,9 @@ export function LocationsManager({
                 </div>
               </div>
               {location.canEdit && (
-                <LocationDialog mode="edit" location={location} />
+                <div className="shrink-0">
+                  <LocationDialog mode="edit" location={location} />
+                </div>
               )}
             </CardHeader>
             <CardContent className="space-y-4">
@@ -123,12 +125,16 @@ export function LocationsManager({
                   {formatLocationAddress(location)}
                 </p>
                 <p className="flex items-center gap-2">
-                  <Phone className="size-4" />
-                  {location.contactPhone ?? "Telefon nije unesen"}
+                  <Phone className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">
+                    {location.contactPhone ?? "Telefon nije unesen"}
+                  </span>
                 </p>
                 <p className="flex items-center gap-2">
-                  <Mail className="size-4" />
-                  {location.contactEmail ?? "E-mail nije unesen"}
+                  <Mail className="size-4 shrink-0" />
+                  <span className="min-w-0 break-all">
+                    {location.contactEmail ?? "E-mail nije unesen"}
+                  </span>
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
@@ -139,7 +145,7 @@ export function LocationsManager({
                   value={location.upcomingAppointmentCount}
                 />
               </div>
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
                   Online rezervacije
                 </span>
@@ -241,12 +247,13 @@ function LocationDialog({
         <Button
           variant={mode === "create" ? "default" : "outline"}
           size={mode === "create" ? "default" : "sm"}
+          className={mode === "create" ? "w-full sm:w-auto" : undefined}
         >
           {mode === "create" && <Plus className="size-4" />}
           {mode === "create" ? "Nova lokacija" : "Uredi"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {mode === "create" ? "Dodaj lokaciju" : `Uredi ${location?.name}`}
@@ -332,7 +339,7 @@ function LocationDialog({
             />
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => setOpen(false)}>
             Odustani
           </Button>

@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { subscriptionWriteBlock } from "~/lib/api/authorization";
+import { archiveClients } from "~/lib/clients/archive";
 import { getDashboardApiContext } from "~/lib/location/context";
 import {
   normalizeClientEmail,
@@ -118,19 +119,16 @@ export async function DELETE(_request: NextRequest, context: Context) {
     );
   }
   const clientId = (await context.params).clientId;
-  const deleted = await prisma.client.updateMany({
-    where: {
-      id: clientId,
+  const archived = await prisma.$transaction((transaction) =>
+    archiveClients({
+      database: transaction,
       businessId: dashboard.business.id,
-      deletedAt: null,
-    },
-    data: {
-      deletedAt: new Date(),
-      normalizedPhone: null,
-      normalizedEmail: null,
-    },
-  });
-  if (!deleted.count) {
+      clientIds: [clientId],
+      now: new Date(),
+      reason: "Klijent je arhiviran.",
+    }),
+  );
+  if (!archived) {
     return NextResponse.json(
       { error: "Klijent nije pronađen." },
       { status: 404 },

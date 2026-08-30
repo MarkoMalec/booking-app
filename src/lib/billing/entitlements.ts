@@ -133,7 +133,7 @@ export function resolveEntitlements(
   };
 
   const features: PlanFeatures = isReadOnly
-    ? { publicBooking: false, emailSending: false }
+    ? { publicBooking: false, emailSending: false, waitlist: false }
     : {
         publicBooking: override(
           subscription?.publicBookingEnabled,
@@ -143,6 +143,15 @@ export function resolveEntitlements(
           subscription?.emailSendingEnabled,
           plan.features.emailSending,
         ),
+        // The waiting list reaches clients only by e-mail, so it can never be
+        // entitled where e-mail is not: an offer nobody receives is a slot
+        // held for nothing.
+        waitlist:
+          plan.features.waitlist &&
+          override(
+            subscription?.emailSendingEnabled,
+            plan.features.emailSending,
+          ),
       };
 
   return {

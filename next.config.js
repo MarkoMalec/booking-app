@@ -10,6 +10,19 @@ const config = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  async redirects() {
+    return [
+      // `salon` assumed every customer was one. The segment is now
+      // industry-neutral; keep the old links working.
+      {
+        source:
+          "/admin/:businessSlug/:locationSlug/postavke/salon/:path*",
+        destination:
+          "/admin/:businessSlug/:locationSlug/postavke/poslovanje/:path*",
+        permanent: true,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

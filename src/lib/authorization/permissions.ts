@@ -20,6 +20,8 @@ export const PERMISSIONS = {
   APPOINTMENTS_MANAGE_OWN: "appointments.manage.own",
   CLIENTS_VIEW: "clients.view",
   CLIENTS_MANAGE: "clients.manage",
+  WAITLIST_VIEW: "waitlist.view",
+  WAITLIST_MANAGE: "waitlist.manage",
   SERVICES_MANAGE: "services.manage",
   TRANSFERS_CREATE: "transfers.create",
   TRANSFERS_APPROVE: "transfers.approve",
@@ -195,6 +197,22 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     key: PERMISSIONS.CLIENTS_MANAGE,
     label: "Upravljanje klijentima",
     description: "Može uređivati klijente u operativnom radu lokacije.",
+    scope: "LOCATION",
+    managerDelegable: true,
+  },
+  {
+    key: PERMISSIONS.WAITLIST_VIEW,
+    label: "Pregled liste čekanja",
+    description:
+      "Može vidjeti tko čeka na oslobođeni termin i u kojem je statusu.",
+    scope: "LOCATION",
+    managerDelegable: true,
+  },
+  {
+    key: PERMISSIONS.WAITLIST_MANAGE,
+    label: "Upravljanje listom čekanja",
+    description:
+      "Može dodavati i uklanjati prijave, mijenjati prioritet te ručno ponuditi ili rezervirati oslobođeni termin.",
     scope: "LOCATION",
     managerDelegable: true,
   },

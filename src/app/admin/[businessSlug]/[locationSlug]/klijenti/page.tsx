@@ -201,6 +201,7 @@ export default async function ClientsPage({ searchParams }: PageProps) {
         search={search}
         sort={sort}
         direction={direction}
+        canBulkManage={context.actor.businessRole === "OWNER"}
       />
     </div>
   );

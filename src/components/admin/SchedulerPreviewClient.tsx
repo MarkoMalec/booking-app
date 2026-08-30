@@ -829,6 +829,28 @@ export function SchedulerPreviewClient({
         defaultView="day"
         firstDayOfWeek={1}
         persistenceKey="booking-app:scheduler-preview:view"
+        settings={{
+          resourceGrouping: true,
+          persistenceKey: "booking-app:scheduler-preview:settings",
+          labels: {
+            title: "Postavke rasporeda",
+            description: "Prilagodite način prikaza rasporeda na ovom uređaju.",
+            resourceGrouping: "Grupiranje resursa",
+            resourceGroupingDescription:
+              "Odaberite po kojim se resursima raspored vizualno razdvaja.",
+            settingsButton: "Postavke rasporeda",
+            close: "Zatvori",
+            grouped: "Prikazano",
+            ungrouped: "Skriveno",
+            atLeastOneResource:
+              "Najmanje jedna razina resursa mora ostati prikazana.",
+            chooseResourcesTitle: "Odaberite podatke termina",
+            chooseResourcesDescription:
+              "Odaberite skrivene resurse potrebne za stvaranje termina.",
+            createEvent: "Stvori termin",
+            cancel: "Odustani",
+          },
+        }}
         todayLabel="Danas"
         previousLabel="Prethodno razdoblje"
         nextLabel="Sljedeće razdoblje"

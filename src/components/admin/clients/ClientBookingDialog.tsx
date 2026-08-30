@@ -217,7 +217,7 @@ export function ClientBookingDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {initialServiceId ? "Ponovi termin" : "Rezerviraj termin"} za{" "}
@@ -354,7 +354,7 @@ export function ClientBookingDialog({
             />
           </Field>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => setOpen(false)}>
             Zatvori
           </Button>

@@ -4,6 +4,8 @@ import {
   CalendarClock,
   CalendarRange,
   Code2,
+  Hourglass,
+  KeyRound,
   Mail,
   MapPinned,
   Palette,
@@ -44,6 +46,14 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         access: "OWNER",
       },
       {
+        title: "Lista čekanja",
+        description:
+          "Uključivanje, način obavještavanja i rok za odgovor po lokaciji.",
+        href: "postavke/poslovanje/raspored#lista-cekanja",
+        icon: Hourglass,
+        access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
+      },
+      {
         title: "Instalacija booking widgeta",
         description:
           "Podesite prikaz i kopirajte gotov kod za WordPress ili web stranicu.",
@@ -57,16 +67,16 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
     title: "Poslovanje",
     sections: [
       {
-        title: "Postavke poslovanja",
+        title: "Podaci o poslovanju",
         description: "Naziv, pravni podaci, kontakt, adresa i valuta.",
-        href: "postavke/salon",
+        href: "postavke/poslovanje",
         icon: BriefcaseBusiness,
         access: "OWNER",
       },
       {
         title: "Identitet",
         description: "Boje brenda, tipografija i logotip za sve poruke.",
-        href: "postavke/salon/identitet",
+        href: "postavke/poslovanje/identitet",
         icon: Sparkles,
         access: "OWNER",
       },
@@ -74,7 +84,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "E-mail predlošci",
         description:
           "Izgled potvrde, izmjene, otkazivanja i podsjetnika na termin.",
-        href: "postavke/salon/email-predlosci",
+        href: "postavke/poslovanje/email-predlosci",
         icon: Mail,
         access: "OWNER",
       },
@@ -88,7 +98,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
       {
         title: "Usluge i kategorije",
         description: "Katalog, cijene, trajanje i dostupnost po lokaciji.",
-        href: "postavke/salon/usluge",
+        href: "postavke/poslovanje/usluge",
         icon: Scissors,
         access: PERMISSIONS.SERVICES_MANAGE,
       },
@@ -96,14 +106,14 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         title: "Radno vrijeme i dostupnost",
         description:
           "Radno vrijeme, pravila rezervacija i zatvaranja lokacije.",
-        href: "postavke/salon/raspored",
+        href: "postavke/poslovanje/raspored",
         icon: CalendarClock,
         access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
       },
     ],
   },
   {
-    title: "Tim",
+    title: "Tim i ovlasti",
     sections: [
       {
         title: "Planer smjena",
@@ -120,6 +130,14 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
         href: "djelatnici",
         icon: UsersRound,
         access: PERMISSIONS.WORKERS_VIEW,
+      },
+      {
+        title: "Uloge i ovlasti",
+        description:
+          "Tko što smije vidjeti i mijenjati, po lokaciji i po članu tima.",
+        href: "ovlasti",
+        icon: KeyRound,
+        access: PERMISSIONS.PERMISSIONS_MANAGE,
       },
     ],
   },

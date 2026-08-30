@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import {
   ArrowLeft,
   CalendarDays,
+  Hourglass,
   Mail,
   Phone,
   StickyNote,
@@ -32,6 +33,8 @@ import { getAllServices } from "~/lib/getAllServices";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
 import { prisma } from "~/lib/prisma";
+import { calendarDateString } from "~/lib/waitlist/entries";
+import { WAITLIST_ENTRY_STATUS_LABELS } from "~/lib/waitlist/settings";
 import type { Prisma } from "@prisma/client";
 
 type PageProps = {
@@ -107,7 +110,13 @@ export default async function ClientProfilePage({
     clientId,
   } satisfies Prisma.AppointmentWhereInput;
   const now = new Date();
-  const [client, future, history, historyCount, services] = await Promise.all([
+  const canViewWaitlist = hasPermission(
+    context.actor,
+    PERMISSIONS.WAITLIST_VIEW,
+    permissionResource,
+  );
+  const [client, future, history, historyCount, services, waitlistEntries] =
+    await Promise.all([
     prisma.client.findFirst({
       where: { id: clientId, businessId, deletedAt: null },
       select: {
@@ -140,8 +149,42 @@ export default async function ClientProfilePage({
     locationId
       ? getAllServices(businessId, locationId, undefined, workerWhere)
       : Promise.resolve([]),
+    // Staff look a client up when that client rings, so "am I on the list?"
+    // has to be answerable from here and not only from the waiting-list page.
+    canViewWaitlist
+      ? prisma.waitlistEntry.findMany({
+          where: {
+            clientId,
+            businessId,
+            status: { in: ["ACTIVE", "OFFERED"] },
+            ...(locationId ? { locationId } : {}),
+          },
+          orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+          take: 10,
+          select: {
+            id: true,
+            status: true,
+            serviceIds: true,
+            earliestDate: true,
+            latestDate: true,
+            worker: { select: { user: { select: { name: true } } } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
-  if (!client) notFound();
+  if (!client) {
+    // A merged-away duplicate is still reachable from an old link, a bookmark
+    // or an exported report. Its history lives on the surviving profile now, so
+    // send the reader there instead of dead-ending on a 404.
+    const merged = await prisma.client.findFirst({
+      where: { id: clientId, businessId, mergedIntoId: { not: null } },
+      select: { mergedIntoId: true },
+    });
+    if (merged?.mergedIntoId) {
+      redirect(`${adminBase}/klijenti/${merged.mergedIntoId}`);
+    }
+    notFound();
+  }
   const timezone = context.activeLocation?.timezone ?? "Europe/Zagreb";
   const historyPageCount = Math.max(
     1,
@@ -156,6 +199,28 @@ export default async function ClientProfilePage({
       customDuration: worker.customDuration,
     })),
   }));
+  // Resolved separately from `serviceOptions`, which is filtered to the
+  // services this user can book right now: a request may name a service that
+  // has since been disabled, and it still has to be readable.
+  const waitlistServiceNames = new Map(
+    waitlistEntries.length
+      ? (
+          await prisma.service.findMany({
+            where: {
+              businessId,
+              id: {
+                in: [
+                  ...new Set(
+                    waitlistEntries.flatMap((entry) => entry.serviceIds),
+                  ),
+                ],
+              },
+            },
+            select: { id: true, name: true },
+          })
+        ).map((service) => [service.id, service.name] as const)
+      : [],
+  );
   const clientOption = {
     id: client.id,
     name: client.name,
@@ -234,6 +299,58 @@ export default async function ClientProfilePage({
               />
             </CardContent>
           </Card>
+          {waitlistEntries.length > 0 && (
+            <Card className="shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Hourglass className="size-4" />
+                  Na listi čekanja
+                </CardTitle>
+                <CardDescription>
+                  Javljamo se automatski čim se oslobodi odgovarajući termin.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {waitlistEntries.map((entry) => (
+                  <div key={entry.id} className="text-sm">
+                    <p className="font-medium">
+                      {entry.serviceIds
+                        .map(
+                          (id) => waitlistServiceNames.get(id) ?? "Usluga",
+                        )
+                        .join(" + ")}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatInTimeZone(
+                        new Date(
+                          `${calendarDateString(entry.earliestDate)}T12:00:00.000Z`,
+                        ),
+                        "UTC",
+                        "d.M.",
+                      )}
+                      {" – "}
+                      {formatInTimeZone(
+                        new Date(
+                          `${calendarDateString(entry.latestDate)}T12:00:00.000Z`,
+                        ),
+                        "UTC",
+                        "d.M.yyyy.",
+                      )}
+                      {" · "}
+                      {entry.worker?.user.name ?? "bilo tko slobodan"}
+                      {" · "}
+                      {WAITLIST_ENTRY_STATUS_LABELS[entry.status]}
+                    </p>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`${adminBase}/lista-cekanja`}>
+                    Otvori listu čekanja
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
           <Card className="shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">

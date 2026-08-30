@@ -93,6 +93,7 @@ function database(input: {
       findMany: async (args: { where: { workerId: number } }) =>
         input.appointments?.[args.where.workerId] ?? [],
     },
+    waitlistOffer: { findMany: async () => [] },
   };
 }
 

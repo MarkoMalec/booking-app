@@ -21,6 +21,7 @@ const LEGACY_ADMIN_ROOTS = new Set([
   "datoteke",
   "djelatnici",
   "klijenti",
+  "lista-cekanja",
   "lokacije",
   "odsutnosti",
   "ovlasti",
@@ -67,4 +68,55 @@ export function adminPath(
   const suffix = path.replace(/^\/+/, "");
   const base = `/admin/${encodeURIComponent(businessSlug)}/${encodeURIComponent(locationSlug)}`;
   return suffix ? `${base}/${suffix}` : base;
+}
+
+/**
+ * Which sidebar entry the current page belongs to.
+ *
+ * Highlighting "any nav item whose URL prefixes the current path" is wrong the
+ * moment two entries share a prefix: `/postavke/poslovanje/usluge` would light
+ * up "Usluge i kategorije" *and* every ancestor entry above it. The most
+ * specific match wins instead, so exactly one entry is ever active and a deep
+ * page with no entry of its own still highlights its nearest ancestor.
+ *
+ * `search` lets query-scoped entries (`/odsutnosti?type=VACATION`) outrank the
+ * unfiltered entry they sit under, but only when every one of their parameters
+ * is actually present.
+ */
+export function resolveActiveNavUrl(
+  pathname: string,
+  search: string,
+  urls: readonly string[],
+): string | null {
+  const current = new URLSearchParams(search);
+  let best: string | null = null;
+  let bestScore = -1;
+
+  for (const url of urls) {
+    const score = navMatchScore(pathname, current, url);
+    if (score > bestScore) {
+      bestScore = score;
+      best = url;
+    }
+  }
+  return best;
+}
+
+/** Specificity of one nav URL against the current location, or -1 for no match. */
+function navMatchScore(
+  pathname: string,
+  current: URLSearchParams,
+  url: string,
+): number {
+  const [rawPath = "", rawQuery] = url.split("?");
+  if (pathname !== rawPath && !pathname.startsWith(`${rawPath}/`)) return -1;
+
+  if (!rawQuery) return rawPath.length;
+
+  const expected = new URLSearchParams(rawQuery);
+  for (const [key, value] of expected) {
+    if (current.get(key) !== value) return -1;
+  }
+  // A matching filter is always more specific than the view it filters.
+  return rawPath.length + 1000 + rawQuery.length;
 }

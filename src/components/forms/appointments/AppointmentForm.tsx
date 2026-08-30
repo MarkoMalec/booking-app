@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { format, isValid, parseISO } from "date-fns";
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { ArrowLeft, BellRing, LoaderCircle } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Form } from "~/components/ui/form";
@@ -16,6 +16,7 @@ import TimeSelector from "./time-selector";
 import { UserFields } from "./user-info-inputs";
 import { AppointmentSummary } from "./AppointmentFormSummary";
 import { LocationSelector } from "./location-selector";
+import { WaitlistPanel } from "./waitlist-panel";
 
 import {
   ANY_WORKER_VALUE,
@@ -215,6 +216,8 @@ const AppointmentForm = ({
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [slotsRefresh, setSlotsRefresh] = useState(0);
+  const [showWaitlist, setShowWaitlist] = useState(false);
+  const waitlistEnabled = catalog.business.waitlist.enabled;
 
   useEffect(() => {
     if (!workerId || selectedServices.length === 0 || !parsedSelectedDate) {
@@ -598,9 +601,41 @@ const AppointmentForm = ({
           </>
         );
 
-      case 3:
+      case 3: {
         if (!selectedServices.length || (!selectedWorker && !automaticWorkerSelection))
           return null;
+        if (showWaitlist) {
+          return (
+            <>
+              <div className="mb-5">
+                <NavigationButton
+                  onClick={() => setShowWaitlist(false)}
+                  icon={<ArrowLeft />}
+                  label="Natrag na termine"
+                />
+              </div>
+              <WaitlistPanel
+                catalog={catalog}
+                serviceIds={selectedServices.map((service) => service.id)}
+                serviceNames={selectedServices.map((service) => service.name)}
+                workerId={workerId ?? ""}
+                workerName={selectedWorker?.name ?? null}
+                selectedDate={parsedSelectedDate}
+                defaults={{
+                  name: form.getValues("name") ?? "",
+                  phone: form.getValues("phone") ?? "",
+                  email: form.getValues("email") ?? "",
+                }}
+                onClose={() => setShowWaitlist(false)}
+              />
+            </>
+          );
+        }
+        const noSlots =
+          Boolean(dateSelected && parsedSelectedDate) &&
+          !isLoadingSlots &&
+          !slotsError &&
+          availableSlots.length === 0;
         return (
           <>
             <div className="mb-5 flex justify-between gap-2">
@@ -623,11 +658,9 @@ const AppointmentForm = ({
                 {slotsError && (
                   <p className="text-sm text-red-600">{slotsError}</p>
                 )}
-                {!isLoadingSlots &&
-                  !slotsError &&
-                  availableSlots.length === 0 && (
-                    <p>Nema dostupnih termina za odabrani dan.</p>
-                  )}
+                {noSlots && !waitlistEnabled && (
+                  <p>Nema dostupnih termina za odabrani dan.</p>
+                )}
                 {!isLoadingSlots && availableSlots.length > 0 && (
                   <TimeSelector
                     availableSlots={availableSlots}
@@ -637,15 +670,17 @@ const AppointmentForm = ({
                     form={form}
                   />
                 )}
+                {waitlistEnabled && !isLoadingSlots && !slotsError && (
+                  <WaitlistInvitation
+                    empty={noSlots}
+                    onOpen={() => setShowWaitlist(true)}
+                  />
+                )}
               </div>
             )}
-            {/* {dateSelected && timeSelected && (
-            <Button onClick={goToNextStep} className="mt-4 w-full bg-green-500 text-white">
-              Rezerviraj!
-            </Button>
-            )} */}
           </>
         );
+      }
 
       case 4:
         return (
@@ -773,6 +808,47 @@ const AppointmentForm = ({
     </div>
   );
 };
+
+/**
+ * The way onto the waiting list. Loud when the day is empty -- that is the
+ * moment the client would otherwise close the tab -- and quiet when there are
+ * times on offer, so it never competes with booking one of them.
+ */
+const WaitlistInvitation = ({
+  empty,
+  onOpen,
+}: {
+  empty: boolean;
+  onOpen: () => void;
+}) =>
+  empty ? (
+    <div className="rounded-2xl border border-primary/25 bg-primary/5 p-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 rounded-full bg-primary/10 p-2 text-primary">
+          <BellRing className="size-4" />
+        </span>
+        <div>
+          <p className="font-medium">Nema slobodnih termina za ovaj dan</p>
+          <p className="mt-1 text-sm opacity-75">
+            Prijavite se na listu čekanja i javljamo vam se čim se termin
+            oslobodi — obično kad netko otkaže.
+          </p>
+        </div>
+      </div>
+      <Button type="button" className="mt-4" onClick={onOpen}>
+        Javite mi kad se oslobodi termin
+      </Button>
+    </div>
+  ) : (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="mt-5 w-full rounded-xl border bg-card px-4 py-3 text-sm transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      Ne odgovara vam nijedan termin?{" "}
+      <span className="font-medium">Prijavite se na listu čekanja</span>
+    </button>
+  );
 
 const NavigationButton = ({
   onClick,

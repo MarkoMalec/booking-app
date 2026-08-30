@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 
 import {
@@ -14,6 +13,7 @@ import {
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -21,47 +21,43 @@ import {
   SidebarMenuSubItem,
 } from "~/components/ui/sidebar";
 
+export type NavItem = {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+  isActive?: boolean;
+  /** Small count shown on the right, e.g. how many clients are waiting. */
+  badge?: number;
+  /** Filtered views of this entry, never unrelated sub-pages. */
+  items?: { title: string; url: string }[];
+};
+
 export function NavMain({
   items,
+  activeUrl,
   label = "Navigacija",
 }: {
   label?: string;
-  items: {
-    title: string;
-    url: string;
-    icon: LucideIcon;
-    isActive?: boolean;
-    items?: {
-      title: string;
-      url: string;
-    }[];
-  }[];
+  /**
+   * The one entry the current page belongs to, resolved across every group by
+   * `resolveActiveNavUrl`. Each group only knows its own items, so it cannot
+   * work this out for itself without lighting up ancestors in other groups.
+   */
+  activeUrl?: string | null;
+  items: NavItem[];
 }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const isUrlActive = (url: string) => {
-    const [targetPath, targetQuery] = url.split("?");
-    if (pathname !== targetPath) return false;
-    if (!targetQuery) return true;
-    const expected = new URLSearchParams(targetQuery);
-    return [...expected.entries()].every(
-      ([key, value]) => searchParams.get(key) === value,
-    );
-  };
-
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
-          const childIsActive = item.items?.some((subItem) =>
-            isUrlActive(subItem.url),
+          const childIsActive = item.items?.some(
+            (subItem) => subItem.url === activeUrl,
           );
-          const itemIsActive =
-            pathname === item.url ||
-            (Boolean(item.items?.length) &&
-              item.url !== "/admin" &&
-              pathname.startsWith(`${item.url}/`));
+          // A parent is active when it is the match itself, or when the match
+          // is one of its own children -- never merely because it shares a
+          // prefix with some unrelated deeper page.
+          const itemIsActive = item.url === activeUrl || Boolean(childIsActive);
 
           return (
             <Collapsible
@@ -82,6 +78,9 @@ export function NavMain({
                     <span>{item.title}</span>
                   </Link>
                 </SidebarMenuButton>
+                {item.badge ? (
+                  <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>
+                ) : null}
                 {item.items?.length ? (
                   <>
                     <CollapsibleTrigger asChild>
@@ -96,7 +95,7 @@ export function NavMain({
                           <SidebarMenuSubItem key={subItem.title}>
                             <SidebarMenuSubButton
                               asChild
-                              isActive={isUrlActive(subItem.url)}
+                              isActive={subItem.url === activeUrl}
                             >
                               <Link href={subItem.url}>
                                 <span>{subItem.title}</span>

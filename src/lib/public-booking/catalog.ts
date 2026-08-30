@@ -10,6 +10,11 @@ import {
   resolveEntitlements,
   SUBSCRIPTION_SELECT,
 } from "../billing/entitlements.ts";
+import {
+  WAITLIST_MAX_HORIZON_DAYS,
+  WAITLIST_MAX_WINDOW_DAYS,
+} from "../waitlist/contracts.ts";
+import { waitlistSettingsFrom } from "../waitlist/settings.ts";
 
 function publicLocation(location: {
   slug: string;
@@ -118,6 +123,8 @@ export async function getPublicBookingCatalog(
     },
   });
   if (!location?.settings) return null;
+  const entitlements = resolveEntitlements(business.subscription);
+  const waitlist = waitlistSettingsFrom(location.settings);
   const catalogStartsAt = new Date();
   const catalogEndsAt = new Date(
     catalogStartsAt.getTime() +
@@ -208,11 +215,22 @@ export async function getPublicBookingCatalog(
       multiServiceBookingMode: location.settings.multiServiceBookingMode,
       maxInterServiceWaitMinutes:
         location.settings.maxInterServiceWaitMinutes,
+      waitlist: {
+        // The location's own switch. Like `demoMode` for bookings, the plan
+        // check lives server-side: an owner evaluating the product still sees
+        // the flow, and the submission is what gets refused.
+        enabled: waitlist.waitlistEnabled,
+        maxHorizonDays: Math.min(
+          WAITLIST_MAX_HORIZON_DAYS,
+          Math.max(location.settings.bookingHorizonDays, 30),
+        ),
+        maxWindowDays: WAITLIST_MAX_WINDOW_DAYS,
+        exclusiveHold: waitlist.waitlistMode === "SEQUENTIAL",
+      },
       locations: locations.map(publicLocation),
       location: publicLocation(location),
       appearance: bookingAppearanceFromSettings(business.settings),
-      demoMode: !resolveEntitlements(business.subscription).features
-        .publicBooking,
+      demoMode: !entitlements.features.publicBooking,
     },
     categories: categories.map((category) => ({
       id: category.id,

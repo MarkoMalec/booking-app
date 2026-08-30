@@ -5,7 +5,9 @@ import { z } from "zod";
  *
  * "Booking changed" is deliberately absent: staff move appointments in the
  * scheduler constantly, so that e-mail is only ever sent from an explicit
- * "notify client" action.
+ * "notify client" action. So is the waiting-list offer: an offer nobody is
+ * told about is not an offer, and the location's waiting-list mode already
+ * decides whether offers are sent automatically at all.
  */
 
 export const MIN_REMINDER_LEAD_MINUTES = 15;
@@ -24,6 +26,14 @@ export const emailAutomationSchema = z
       .max(MAX_REMINDER_LEAD_MINUTES),
     /** Pre-checks "notify client" in every cancel confirmation dialog. */
     notifyOnCancelByDefault: z.boolean(),
+    /** Confirmation e-mail when a client joins the waiting list. */
+    sendWaitlistJoined: z.boolean(),
+    /**
+     * Courtesy e-mail when a waiting-list request stops being open, because
+     * the slot went to somebody else or the requested period ran out. The
+     * offer e-mail itself is not optional: it is the feature.
+     */
+    sendWaitlistClosed: z.boolean(),
   })
   .strict();
 
@@ -34,6 +44,8 @@ export const DEFAULT_EMAIL_AUTOMATION: EmailAutomation = {
   sendBookingReminder: true,
   reminderLeadMinutes: 120,
   notifyOnCancelByDefault: true,
+  sendWaitlistJoined: true,
+  sendWaitlistClosed: true,
 };
 
 export function emailAutomationFromSettings(settings: {

@@ -144,9 +144,9 @@ export function WorkerServicesEditor({
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center gap-3 rounded-lg border bg-background p-3">
-                  <Clock3 className="size-5 text-muted-foreground" />
-                  <div className="flex-1">
+                <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-background p-3 sm:gap-3">
+                  <Clock3 className="size-5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
                     <Label htmlFor={`duration-${service.id}`}>
                       Trajanje za djelatnika
                     </Label>
@@ -156,7 +156,7 @@ export function WorkerServicesEditor({
                   </div>
                   <Input
                     id={`duration-${service.id}`}
-                    className="w-24"
+                    className="w-20 shrink-0 sm:w-24"
                     type="number"
                     min={5}
                     step={5}
@@ -171,11 +171,13 @@ export function WorkerServicesEditor({
                       })
                     }
                   />
-                  <span className="text-sm text-muted-foreground">min</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">
+                    min
+                  </span>
                 </div>
-                <div className="mt-3 flex items-center gap-3 rounded-lg border bg-background p-3">
-                  <WalletCards className="size-5 text-muted-foreground" />
-                  <div className="flex-1">
+                <div className="mt-3 flex min-w-0 items-center gap-2 rounded-lg border bg-background p-3 sm:gap-3">
+                  <WalletCards className="size-5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
                     <Label htmlFor={`price-${service.id}`}>
                       Cijena za djelatnika
                     </Label>
@@ -185,7 +187,7 @@ export function WorkerServicesEditor({
                   </div>
                   <Input
                     id={`price-${service.id}`}
-                    className="w-24"
+                    className="w-20 shrink-0 sm:w-24"
                     type="number"
                     min={0}
                     step="0.01"
@@ -200,13 +202,13 @@ export function WorkerServicesEditor({
                       })
                     }
                   />
-                  <span className="text-sm text-muted-foreground">
+                  <span className="shrink-0 text-sm text-muted-foreground">
                     {currency}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center gap-3 rounded-lg border bg-background p-3">
-                  <TimerReset className="size-5 text-muted-foreground" />
-                  <div className="flex-1">
+                <div className="mt-3 flex min-w-0 items-center gap-2 rounded-lg border bg-background p-3 sm:gap-3">
+                  <TimerReset className="size-5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
                     <Label htmlFor={`slot-interval-${service.id}`}>
                       Razmak početaka za djelatnika
                     </Label>
@@ -216,7 +218,7 @@ export function WorkerServicesEditor({
                   </div>
                   <Input
                     id={`slot-interval-${service.id}`}
-                    className="w-24"
+                    className="w-20 shrink-0 sm:w-24"
                     type="number"
                     min={5}
                     max={120}
@@ -231,7 +233,9 @@ export function WorkerServicesEditor({
                       })
                     }
                   />
-                  <span className="text-sm text-muted-foreground">min</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">
+                    min
+                  </span>
                 </div>
                 {service.enabled && service.customDuration !== null && (
                   <p className="mt-2 text-xs font-medium text-primary">
@@ -244,7 +248,7 @@ export function WorkerServicesEditor({
         </div>
       )}
       <div className="flex justify-end">
-        <Button onClick={save} disabled={saving}>
+        <Button className="w-full sm:w-auto" onClick={save} disabled={saving}>
           {saving && <LoaderCircle className="animate-spin" />}Spremi usluge
         </Button>
       </div>

@@ -184,7 +184,7 @@ export function SchedulingOptimizationExample({
           <HelpCircle className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden max-w-5xl">
         <DialogHeader>
           <DialogTitle>{example.title}</DialogTitle>
           <DialogDescription>{example.description}</DialogDescription>

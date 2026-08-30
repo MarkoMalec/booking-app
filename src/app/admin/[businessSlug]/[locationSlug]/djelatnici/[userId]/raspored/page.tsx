@@ -37,7 +37,7 @@ export default async function WorkerSchedulePage({
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Raspored i dostupnost
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -46,7 +46,7 @@ export default async function WorkerSchedulePage({
             smjena.
           </p>
         </div>
-        <Button asChild variant="outline" className="shrink-0">
+        <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
           <Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`}>
             <CalendarRange /> Pregled svih odsutnosti
           </Link>

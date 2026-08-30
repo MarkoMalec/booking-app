@@ -86,6 +86,7 @@ void test("availability scopes location settings, qualification, assignments and
         return [];
       },
     },
+    waitlistOffer: { findMany: async () => [] },
   };
 
   const slots = await generateSlots({

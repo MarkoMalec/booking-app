@@ -44,40 +44,42 @@ export default function WorkersTable({
             key={worker.id}
             className="border-border/70 shadow-sm transition hover:border-primary/30 hover:shadow-md"
           >
-            <CardContent className="p-5">
-              <div className="flex items-start gap-4">
-                <Avatar className="size-12">
+            <CardContent className="p-4 sm:p-5">
+              <div className="flex items-start gap-3 sm:gap-4">
+                <Avatar className="size-11 shrink-0 sm:size-12">
                   <AvatarImage src={worker.image ?? undefined} />
                   <AvatarFallback>{initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate font-semibold">{name}</h2>
-                  <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-muted-foreground">
-                    <Mail className="size-3.5" />
-                    {worker.user.email ?? "E-mail nije unesen"}
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Mail className="size-3.5 shrink-0" />
+                    <span className="truncate">
+                      {worker.user.email ?? "E-mail nije unesen"}
+                    </span>
                   </p>
                 </div>
-                <Button asChild size="sm" variant="outline">
+                <Button asChild size="sm" variant="outline" className="shrink-0">
                   <Link href={href}>
-                    {canManage ? "Uredi" : "Pregled"}{" "}
+                    {canManage ? "Uredi" : "Pregled"}
                     <ChevronRight className="size-4" />
                   </Link>
                 </Button>
               </div>
               {worker.locations.length > 0 && (
-                <p className="mt-4 text-xs text-muted-foreground">
+                <p className="mt-4 break-words text-xs text-muted-foreground">
                   {worker.locations
                     .map((location) => location.name)
                     .join(" · ")}
                 </p>
               )}
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
                 <Link
                   href={`${href}/usluge`}
                   className="rounded-lg border bg-muted/30 p-3 transition hover:bg-muted"
                 >
                   <p className="flex items-center gap-2 text-sm font-medium">
-                    <Scissors className="size-4 text-primary" />
+                    <Scissors className="size-4 shrink-0 text-primary" />
                     {worker.serviceCount} usluga
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -89,7 +91,7 @@ export default function WorkersTable({
                   className="rounded-lg border bg-muted/30 p-3 transition hover:bg-muted"
                 >
                   <p className="flex items-center gap-2 text-sm font-medium">
-                    <CalendarClock className="size-4 text-primary" />
+                    <CalendarClock className="size-4 shrink-0 text-primary" />
                     {worker.shiftCount} smjena
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">

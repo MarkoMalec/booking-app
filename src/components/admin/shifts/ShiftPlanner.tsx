@@ -624,35 +624,58 @@ export function ShiftPlanner({
         }
       }}
     >
-      <div className="space-y-4 pb-12">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div>
+      <div className="min-w-0 space-y-4 pb-12">
+        <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               {locationName}
             </p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
               Smjene
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Odaberite smjenu i povucite djelatnika na željeni dan.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1.5">
-            <Button variant="ghost" size="icon" onClick={() => moveFocus(-1)}>
-              <ChevronLeft />
-            </Button>
-            <Button variant="ghost" onClick={() => setFocusDate(today)}>
-              Danas
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => moveFocus(1)}>
-              <ChevronRight />
-            </Button>
-            <span className="hidden min-w-40 px-2 text-center text-sm font-semibold capitalize sm:inline">
-              {dateLabel(focusDate, { month: "long", year: "numeric" })}
-            </span>
-            <div className="ml-1 flex rounded-lg bg-background/80 p-0.5 shadow-sm">
+          {/*
+            On phones the navigation and the view switch each take their own
+            row so nothing has to shrink below a comfortable tap target.
+          */}
+          <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-muted/60 p-1.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex min-w-0 items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label="Prethodno razdoblje"
+                onClick={() => moveFocus(-1)}
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                variant="ghost"
+                className="shrink-0"
+                onClick={() => setFocusDate(today)}
+              >
+                Danas
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label="Sljedeće razdoblje"
+                onClick={() => moveFocus(1)}
+              >
+                <ChevronRight />
+              </Button>
+              <span className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold capitalize sm:min-w-40 sm:flex-none">
+                {dateLabel(focusDate, { month: "long", year: "numeric" })}
+              </span>
+            </div>
+            <div className="flex rounded-lg bg-background/80 p-0.5 shadow-sm sm:ml-1">
               <Button
                 size="sm"
+                className="flex-1 sm:flex-none"
                 variant={view === "WEEK" ? "default" : "ghost"}
                 onClick={() => setView("WEEK")}
               >
@@ -660,6 +683,7 @@ export function ShiftPlanner({
               </Button>
               <Button
                 size="sm"
+                className="flex-1 sm:flex-none"
                 variant={view === "MONTH" ? "default" : "ghost"}
                 onClick={() => setView("MONTH")}
               >
@@ -706,10 +730,11 @@ export function ShiftPlanner({
               )}
             </div>
             {canManage && (
-              <div className="flex shrink-0 gap-1.5">
+              <div className="flex flex-wrap gap-1.5 lg:shrink-0 lg:flex-nowrap">
                 <Button
                   size="sm"
                   variant="ghost"
+                  className="flex-1 lg:flex-none"
                   onClick={() => setPresetDialogOpen(true)}
                 >
                   <Settings2 className="size-4" /> Predlošci
@@ -717,6 +742,7 @@ export function ShiftPlanner({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="flex-1 lg:flex-none"
                   onClick={() => setRangeDialogOpen(true)}
                 >
                   <CalendarRange className="size-4" /> Razdoblje
@@ -724,7 +750,7 @@ export function ShiftPlanner({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-destructive hover:text-destructive"
+                  className="flex-1 text-destructive hover:text-destructive lg:flex-none"
                   onClick={() => setBulkDeleteDialogOpen(true)}
                 >
                   <Trash2 className="size-4" /> Očisti
@@ -780,7 +806,7 @@ export function ShiftPlanner({
         {canManage && (
           <>
             <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
-              <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto overflow-x-hidden">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>Predlošci smjena</DialogTitle>
                   <DialogDescription>
@@ -798,7 +824,7 @@ export function ShiftPlanner({
               </DialogContent>
             </Dialog>
             <Dialog open={rangeDialogOpen} onOpenChange={setRangeDialogOpen}>
-              <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-3xl">
                 <DialogHeader>
                   <DialogTitle>Dodjela za razdoblje</DialogTitle>
                   <DialogDescription>
@@ -920,6 +946,114 @@ function PlannerDateCell({
   );
 }
 
+function shiftsForDate(shifts: ShiftRule[], date: string) {
+  const shiftsByWorker = new Map<number, ShiftRule[]>();
+  shifts
+    .filter((shift) => isShiftActiveOnDate(shift, date))
+    .forEach((shift) => {
+      const current = shiftsByWorker.get(shift.workerId) ?? [];
+      current.push(shift);
+      shiftsByWorker.set(shift.workerId, current);
+    });
+  return Array.from(shiftsByWorker.values())
+    .flatMap((workerShifts) => effectiveShiftRulesForDate(workerShifts, date))
+    .sort(
+      (left, right) =>
+        left.startsAt.localeCompare(right.startsAt) ||
+        (left.worker.user.name ?? "").localeCompare(
+          right.worker.user.name ?? "",
+        ),
+    );
+}
+
+function ShiftChip({
+  shift,
+  date,
+  canManage,
+  onEdit,
+  onRemove,
+}: {
+  shift: ShiftRule;
+  date: string;
+  canManage: boolean;
+  onEdit: (rule: ShiftRule, date: string) => void;
+  onRemove: (rule: ShiftRule, date: string) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "group rounded-lg bg-muted/65 p-2 text-xs transition hover:bg-muted",
+        shift.optimisticStatus && "ring-1 ring-primary/30 ring-offset-1",
+      )}
+      style={{
+        boxShadow: `inset 3px 0 0 ${shift.shiftPreset?.color ?? "#94A3B8"}`,
+      }}
+      title={
+        shift.recurrenceKind === "DAILY"
+          ? `Svaka ${shift.recurrenceInterval} dana`
+          : `Svaka ${shift.recurrenceInterval} tjedna`
+      }
+    >
+      <div className="flex items-start justify-between gap-1">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">
+            {shift.worker.user.name ?? `Djelatnik ${shift.workerId}`}
+          </p>
+          <p className="truncate text-muted-foreground">
+            {shift.shiftPreset?.name ?? "Prilagođena"} · {shift.startsAt}–
+            {shift.endsAt}
+          </p>
+        </div>
+        {canManage && !shift.optimisticStatus && (
+          <div className="flex shrink-0 items-center opacity-100 transition md:opacity-60 md:group-hover:opacity-100">
+            <button
+              type="button"
+              className="rounded p-1.5 text-muted-foreground hover:bg-background hover:text-foreground md:p-1"
+              aria-label="Uredi smjenu"
+              onClick={() => onEdit(shift, date)}
+            >
+              <Pencil className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              className="rounded p-1.5 text-muted-foreground hover:bg-background hover:text-destructive md:p-1"
+              aria-label="Ukloni smjenu"
+              onClick={() => onRemove(shift, date)}
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+      {shift.optimisticStatus && (
+        <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+          {shift.optimisticStatus === "saving" ? (
+            <LoaderCircle className="size-3 animate-spin" />
+          ) : (
+            <Save className="size-3" />
+          )}
+          {shift.optimisticStatus === "saving" ? "Spremanje…" : "Spremljeno"}
+        </span>
+      )}
+      {!shift.optimisticStatus && shift.breakMode !== "INHERIT" && (
+        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Coffee className="size-3" />
+          {shift.breakMode === "NONE"
+            ? "bez pauze"
+            : `${shift.breaks.length} pauza`}
+        </span>
+      )}
+      {(shift.recurrenceInterval > 1 ||
+        shift.recurrenceKind === "DAILY" ||
+        shift.effectiveFrom !== shift.effectiveTo) && (
+        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Repeat2 className="size-3" /> obrazac
+        </span>
+      )}
+    </div>
+  );
+}
+
 function PlannerGrid({
   dates,
   focusDate,
@@ -941,159 +1075,135 @@ function PlannerGrid({
   onEdit: (rule: ShiftRule, date: string) => void;
   onRemove: (rule: ShiftRule, date: string) => void;
 }) {
+  const isOutsideMonth = (date: string) =>
+    view === "MONTH" && date.slice(0, 7) !== focusDate.slice(0, 7);
+
   return (
-    <div className="overflow-x-auto rounded-xl bg-muted/40 p-px">
-      <div className="grid min-w-[820px] grid-cols-7 bg-background">
-        {WEEKDAYS.map((day) => (
-          <div
-            key={day.id}
-            className="px-3 py-2 text-center text-xs font-semibold"
-          >
-            {day.short}
-          </div>
-        ))}
-      </div>
-      <div className="grid min-w-[820px] grid-cols-7 gap-px bg-muted/60">
-        {dates.map((date) => {
-          const shiftsByWorker = new Map<number, ShiftRule[]>();
-          shifts
-            .filter((shift) => isShiftActiveOnDate(shift, date))
-            .forEach((shift) => {
-              const current = shiftsByWorker.get(shift.workerId) ?? [];
-              current.push(shift);
-              shiftsByWorker.set(shift.workerId, current);
-            });
-          const dayShifts = Array.from(shiftsByWorker.values())
-            .flatMap((workerShifts) =>
-              effectiveShiftRulesForDate(workerShifts, date),
-            )
-            .sort(
-              (left, right) =>
-                left.startsAt.localeCompare(right.startsAt) ||
-                (left.worker.user.name ?? "").localeCompare(
-                  right.worker.user.name ?? "",
-                ),
+    <>
+      {/*
+        Phones get an agenda list instead of the seven-column grid: a 7×~120px
+        calendar cannot be read or dropped onto on a 360px screen, and the grid
+        below would have to be dragged sideways. Both layouts share the same
+        droppable cells, so drag-to-assign keeps working on touch.
+      */}
+      <div className="space-y-1.5 md:hidden">
+        {dates
+          .filter((date) => !isOutsideMonth(date))
+          .map((date) => {
+            const dayShifts = shiftsForDate(shifts, date);
+            const weekday = WEEKDAYS.find(
+              (day) => day.id === weekdayForScheduleDate(date),
             );
-          const outsideMonth =
-            view === "MONTH" && date.slice(0, 7) !== focusDate.slice(0, 7);
-          return (
-            <PlannerDateCell
-              key={date}
-              date={date}
-              canManage={canManage}
-              className={cn(
-                "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
-                outsideMonth && "bg-muted/30 text-muted-foreground",
-                date === today && "bg-primary/[0.045]",
-                view === "WEEK" && "min-h-80",
-              )}
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
-                    date === today && "bg-primary text-primary-foreground",
-                  )}
-                >
-                  {Number(date.slice(-2))}
-                </span>
-                {view === "WEEK" && (
-                  <span className="text-[11px] text-muted-foreground">
-                    {dateLabel(date, { month: "short" })}
-                  </span>
+            return (
+              <PlannerDateCell
+                key={date}
+                date={date}
+                canManage={canManage}
+                className={cn(
+                  "flex gap-3 rounded-xl border bg-background p-3 transition-[background-color,box-shadow] duration-150",
+                  date === today && "border-primary/40 bg-primary/[0.045]",
                 )}
-              </div>
-              <div className="space-y-1.5">
-                {dayShifts.map((shift) => (
-                  <div
-                    key={shift.id}
+              >
+                <div className="w-11 shrink-0 text-center">
+                  <p className="text-[11px] font-medium uppercase text-muted-foreground">
+                    {weekday?.short}
+                  </p>
+                  <span
                     className={cn(
-                      "group rounded-lg bg-muted/65 p-2 text-xs transition hover:bg-muted",
-                      shift.optimisticStatus &&
-                        "ring-1 ring-primary/30 ring-offset-1",
+                      "mx-auto mt-0.5 flex size-8 items-center justify-center rounded-full text-sm font-semibold",
+                      date === today && "bg-primary text-primary-foreground",
                     )}
-                    style={{
-                      boxShadow: `inset 3px 0 0 ${shift.shiftPreset?.color ?? "#94A3B8"}`,
-                    }}
-                    title={
-                      shift.recurrenceKind === "DAILY"
-                        ? `Svaka ${shift.recurrenceInterval} dana`
-                        : `Svaka ${shift.recurrenceInterval} tjedna`
-                    }
                   >
-                    <div className="flex items-start justify-between gap-1">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold">
-                          {shift.worker.user.name ??
-                            `Djelatnik ${shift.workerId}`}
-                        </p>
-                        <p className="truncate text-muted-foreground">
-                          {shift.shiftPreset?.name ?? "Prilagođena"} ·{" "}
-                          {shift.startsAt}–{shift.endsAt}
-                        </p>
-                      </div>
-                      {canManage && !shift.optimisticStatus && (
-                        <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100">
-                          <button
-                            type="button"
-                            className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
-                            aria-label="Uredi smjenu"
-                            onClick={() => onEdit(shift, date)}
-                          >
-                            <Pencil className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
-                            aria-label="Ukloni smjenu"
-                            onClick={() => onRemove(shift, date)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      )}
+                    {Number(date.slice(-2))}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {dayShifts.map((shift) => (
+                    <ShiftChip
+                      key={shift.id}
+                      shift={shift}
+                      date={date}
+                      canManage={canManage}
+                      onEdit={onEdit}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                  {!loading && dayShifts.length === 0 && (
+                    <div className="rounded-lg border border-dashed px-2 py-3 text-center text-[11px] text-muted-foreground">
+                      {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
                     </div>
-                    {shift.optimisticStatus && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary">
-                        {shift.optimisticStatus === "saving" ? (
-                          <LoaderCircle className="size-3 animate-spin" />
-                        ) : (
-                          <Save className="size-3" />
-                        )}
-                        {shift.optimisticStatus === "saving"
-                          ? "Spremanje…"
-                          : "Spremljeno"}
-                      </span>
-                    )}
-                    {!shift.optimisticStatus &&
-                      shift.breakMode !== "INHERIT" && (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                          <Coffee className="size-3" />
-                          {shift.breakMode === "NONE"
-                            ? "bez pauze"
-                            : `${shift.breaks.length} pauza`}
-                        </span>
-                      )}
-                    {(shift.recurrenceInterval > 1 ||
-                      shift.recurrenceKind === "DAILY" ||
-                      shift.effectiveFrom !== shift.effectiveTo) && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Repeat2 className="size-3" /> obrazac
-                      </span>
-                    )}
-                  </div>
-                ))}
-                {!loading && dayShifts.length === 0 && (
-                  <div className="rounded-lg border border-dashed px-2 py-4 text-center text-[11px] text-muted-foreground">
-                    {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
-                  </div>
-                )}
-              </div>
-            </PlannerDateCell>
-          );
-        })}
+                  )}
+                </div>
+              </PlannerDateCell>
+            );
+          })}
       </div>
-    </div>
+
+      <div className="hidden overflow-x-auto rounded-xl bg-muted/40 p-px md:block">
+        <div className="grid min-w-[820px] grid-cols-7 bg-background">
+          {WEEKDAYS.map((day) => (
+            <div
+              key={day.id}
+              className="px-3 py-2 text-center text-xs font-semibold"
+            >
+              {day.short}
+            </div>
+          ))}
+        </div>
+        <div className="grid min-w-[820px] grid-cols-7 gap-px bg-muted/60">
+          {dates.map((date) => {
+            const dayShifts = shiftsForDate(shifts, date);
+            const outsideMonth = isOutsideMonth(date);
+            return (
+              <PlannerDateCell
+                key={date}
+                date={date}
+                canManage={canManage}
+                className={cn(
+                  "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
+                  outsideMonth && "bg-muted/30 text-muted-foreground",
+                  date === today && "bg-primary/[0.045]",
+                  view === "WEEK" && "min-h-80",
+                )}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                      date === today && "bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {Number(date.slice(-2))}
+                  </span>
+                  {view === "WEEK" && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {dateLabel(date, { month: "short" })}
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  {dayShifts.map((shift) => (
+                    <ShiftChip
+                      key={shift.id}
+                      shift={shift}
+                      date={date}
+                      canManage={canManage}
+                      onEdit={onEdit}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                  {!loading && dayShifts.length === 0 && (
+                    <div className="rounded-lg border border-dashed px-2 py-4 text-center text-[11px] text-muted-foreground">
+                      {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
+                    </div>
+                  )}
+                </div>
+              </PlannerDateCell>
+            );
+          })}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -1184,7 +1294,7 @@ function ShiftEditDialog({
 
   return (
     <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Uredi smjenu</DialogTitle>
           <DialogDescription>
@@ -1354,7 +1464,7 @@ function ShiftEditDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button
             type="button"
             variant="ghost"
@@ -1409,7 +1519,7 @@ function ShiftDeleteDialog({
 
   return (
     <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-md">
         <DialogHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <Trash2 className="size-4" />
@@ -1439,7 +1549,7 @@ function ShiftDeleteDialog({
             </Select>
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button
             type="button"
             variant="ghost"
@@ -1638,7 +1748,7 @@ function BulkShiftDeleteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto overflow-x-hidden">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] max-w-xl">
         <DialogHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <Trash2 className="size-4" />
@@ -1814,7 +1924,7 @@ function BulkShiftDeleteDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button
             type="button"
             variant="ghost"

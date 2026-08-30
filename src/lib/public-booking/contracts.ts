@@ -211,6 +211,18 @@ export type PublicBookingCatalogDto = {
       | "PREFER_SAME_WORKER"
       | "ALLOW_DIFFERENT_WORKERS";
     maxInterServiceWaitMinutes: number;
+    /**
+     * Waiting list, as far as the public form needs to know it: whether to
+     * offer it at all, how far ahead a request may reach and the promise the
+     * client is given about being contacted.
+     */
+    waitlist: {
+      enabled: boolean;
+      maxHorizonDays: number;
+      maxWindowDays: number;
+      /** SEQUENTIAL holds the slot; the other modes are first-come. */
+      exclusiveHold: boolean;
+    };
     locations: PublicBookingLocationDto[];
     location: PublicBookingLocationDto;
     appearance: PublicBookingAppearanceDto;

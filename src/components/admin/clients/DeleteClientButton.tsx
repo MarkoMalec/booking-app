@@ -53,7 +53,7 @@ export function DeleteClientButton({
           Izbriši
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>Izbrisati klijenta?</DialogTitle>
           <DialogDescription>
@@ -61,7 +61,7 @@ export function DeleteClientButton({
             njihovi kontaktni podaci ostaju sačuvani kao poslovna evidencija.
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button
             variant="outline"
             onClick={() => setOpen(false)}

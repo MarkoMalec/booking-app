@@ -64,6 +64,28 @@ export function bookingEmailPreviewData(
       overrides.cancellationReason ?? "Djelatnica je nenadano spriječena.",
     manageUrl: overrides.manageUrl ?? "https://example.com/rezervacija/EB-2481",
     rebookUrl: overrides.rebookUrl ?? "https://example.com/termini",
+    // Present on every preview so the three WAITLIST_* templates render with
+    // realistic content in the editor and in `npm run emails:preview`.
+    waitlist:
+      overrides.waitlist === undefined
+        ? {
+            window: {
+              earliestDate: inDays(1, 12),
+              latestDate: inDays(8, 12),
+              daysOfWeek: [3, 5],
+              earliestTime: null,
+              latestTime: "12:00",
+            },
+            serviceNames: ["Manikura s trajnim lakom", "Njega ruku"],
+            workerName: "Marta Kovač",
+            respondBy: inDays(0, 12, 30),
+            exclusive: true,
+            closedReason: "Traženo razdoblje je isteklo.",
+            actionUrl: "https://example.com/lista-cekanja/ponuda?token=demo",
+            declineUrl:
+              "https://example.com/lista-cekanja/ponuda?token=demo&odgovor=ne",
+          }
+        : overrides.waitlist,
     locale: overrides.locale,
   };
 }
