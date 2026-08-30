@@ -81,16 +81,6 @@ export function AppSidebar({
       title: "Kalendar",
       url: url("/termini/kalendar"),
       icon: CalendarDays,
-      items: [
-        {
-          title: "Postojeći kalendar",
-          url: url("/termini/kalendar"),
-        },
-        {
-          title: "Novi scheduler (preview)",
-          url: url("/termini/scheduler-preview"),
-        },
-      ],
     },
   ];
   const workspaceItems = [
@@ -189,9 +179,19 @@ export function AppSidebar({
     ...(canManageBusinessSettings
       ? [
           {
-            title: "Podaci o poslovanju",
+            title: "Postavke poslovanja",
             url: url("/postavke/salon"),
             icon: BriefcaseBusiness,
+            items: [
+              {
+                title: "Identitet",
+                url: url("/postavke/salon/identitet"),
+              },
+              {
+                title: "E-mail predlošci",
+                url: url("/postavke/salon/email-predlosci"),
+              },
+            ],
           },
         ]
       : []),

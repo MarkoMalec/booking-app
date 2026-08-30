@@ -1,23 +1,18 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
-import { requireBusinessPermission } from "~/lib/api/authorization";
+import { requireBusinessPermission, planLimitBlock } from "~/lib/api/authorization";
 import { locationSchema } from "~/lib/organization/contracts";
 import { prisma } from "~/lib/prisma";
-
-function slugify(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-}
+import { slugify, uniqueSlug } from "~/lib/organization/slug";
 
 export async function POST(request: NextRequest) {
   const access = await requireBusinessPermission(PERMISSIONS.LOCATIONS_CREATE);
   if (!access.ok) return access.response;
+
+  const limited = await planLimitBlock(access.context.business.id, "locations");
+  if (limited) return limited;
+
   const parsed = locationSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -29,18 +24,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const baseSlug = slugify(parsed.data.name) || "lokacija";
   const existing = await prisma.location.findMany({
     where: {
       businessId: access.context.business.id,
-      slug: { startsWith: baseSlug },
+      slug: { startsWith: slugify(parsed.data.name) || "lokacija" },
     },
     select: { slug: true },
   });
-  const slugs = new Set(existing.map((entry) => entry.slug));
-  let slug = baseSlug;
-  let suffix = 2;
-  while (slugs.has(slug)) slug = `${baseSlug}-${suffix++}`;
+  const slug = uniqueSlug(
+    parsed.data.name,
+    existing.map((entry) => entry.slug),
+    "lokacija",
+  );
 
   const location = await prisma.$transaction(async (transaction) => {
     const created = await transaction.location.create({

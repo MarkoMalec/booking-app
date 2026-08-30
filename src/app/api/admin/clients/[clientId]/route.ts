@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import {
   normalizeClientEmail,
@@ -28,6 +29,8 @@ export async function PATCH(request: NextRequest, context: Context) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(dashboard);
+  if (subscriptionBlock) return subscriptionBlock;
   if (
     !hasPermission(dashboard.actor, PERMISSIONS.CLIENTS_MANAGE, {
       businessId: dashboard.business.id,
@@ -106,6 +109,8 @@ export async function DELETE(_request: NextRequest, context: Context) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(dashboard);
+  if (subscriptionBlock) return subscriptionBlock;
   if (dashboard.actor.businessRole !== "OWNER") {
     return NextResponse.json(
       { error: "Samo vlasnik može arhivirati klijenta." },

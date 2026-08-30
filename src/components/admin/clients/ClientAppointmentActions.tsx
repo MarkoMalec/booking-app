@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
-import { CalendarX2, CopyPlus, LoaderCircle, Pencil } from "lucide-react";
+import { CalendarX2, CopyPlus, LoaderCircle, MailPlus, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { ClientBookingDialog } from "~/components/admin/clients/ClientBookingDialog";
+import { useAppointmentNotifications } from "~/components/admin/notifications";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -67,6 +68,9 @@ export function ClientAppointmentActions({
   timezone: string;
 }) {
   const cancelled = appointment.status.startsWith("CANCELLED_");
+  const serviceName =
+    services.find((service) => service.id === appointment.serviceId)?.name ??
+    "Termin";
   return (
     <div className="flex flex-wrap gap-1.5">
       <EditAppointmentDialog
@@ -91,8 +95,10 @@ export function ClientAppointmentActions({
           </Button>
         }
       />
-      <CancelAppointmentDialog
+      {!cancelled && <NotifyClientButton appointmentId={appointment.id} />}
+      <CancelAppointmentButton
         appointmentId={appointment.id}
+        summary={`${serviceName} · ${formatInTimeZone(appointment.startTime, timezone, "dd.MM.yyyy. HH:mm")}`}
         disabled={cancelled}
       />
     </div>
@@ -391,65 +397,71 @@ function EditAppointmentDialog({
   );
 }
 
-function CancelAppointmentDialog({
+function CancelAppointmentButton({
   appointmentId,
+  summary,
   disabled,
 }: {
   appointmentId: string;
+  summary: string;
   disabled: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
   const router = useRouter();
-  const cancel = async () => {
-    setSaving(true);
-    try {
-      const response = await fetch("/api/appointments/delete", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: appointmentId }),
-      });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok)
-        throw new Error(body.error ?? "Otkazivanje nije uspjelo.");
-      toast.success("Termin je otkazan i sačuvan u povijesti.");
-      setOpen(false);
-      router.refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Otkazivanje nije uspjelo.",
-      );
-    } finally {
-      setSaving(false);
-    }
+  const { confirmCancel } = useAppointmentNotifications();
+
+  const cancel = async ({
+    notifyClient,
+    reason,
+  }: {
+    notifyClient: boolean;
+    reason: string;
+  }) => {
+    const response = await fetch("/api/appointments/delete", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: appointmentId,
+        notifyClient,
+        ...(reason ? { cancellationReason: reason } : {}),
+      }),
+    });
+    const body = (await response.json()) as { error?: string };
+    if (!response.ok) throw new Error(body.error ?? "Otkazivanje nije uspjelo.");
+    toast.success(
+      notifyClient
+        ? "Termin je otkazan i klijent je obaviješten."
+        : "Termin je otkazan i sačuvan u povijesti.",
+    );
+    router.refresh();
   };
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" disabled={disabled}>
-          <CalendarX2 />
-          {disabled ? "Otkazano" : "Otkaži"}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Otkazati termin?</DialogTitle>
-          <DialogDescription>
-            Termin će osloboditi vrijeme u rasporedu, ali će ostati sačuvan u
-            povijesti klijenta.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Odustani
-          </Button>
-          <Button variant="destructive" onClick={cancel} disabled={saving}>
-            {saving && <LoaderCircle className="animate-spin" />}
-            Otkaži termin
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={disabled}
+      onClick={() =>
+        confirmCancel({ appointmentId, summary, onConfirm: cancel })
+      }
+    >
+      <CalendarX2 />
+      {disabled ? "Otkazano" : "Otkaži"}
+    </Button>
+  );
+}
+
+function NotifyClientButton({ appointmentId }: { appointmentId: string }) {
+  const { notifyChange } = useAppointmentNotifications();
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      title="Pošalji klijentu e-mail o promjeni termina"
+      onClick={() => notifyChange({ appointmentId })}
+    >
+      <MailPlus />
+      Obavijesti
+    </Button>
   );
 }
 

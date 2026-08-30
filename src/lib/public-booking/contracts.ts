@@ -214,6 +214,11 @@ export type PublicBookingCatalogDto = {
     locations: PublicBookingLocationDto[];
     location: PublicBookingLocationDto;
     appearance: PublicBookingAppearanceDto;
+    /**
+     * The business is on a free demo plan. The page renders in full so the
+     * owner can see and show it, but submissions are refused server-side.
+     */
+    demoMode: boolean;
   };
   categories: PublicBookingCategoryDto[];
 };

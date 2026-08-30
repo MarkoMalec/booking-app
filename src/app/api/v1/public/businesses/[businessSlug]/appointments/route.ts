@@ -3,6 +3,10 @@ import { after } from "next/server";
 import type { NextRequest } from "next/server";
 import { resolvePublicBusiness } from "~/lib/business/context";
 import {
+  canAcceptPublicBookings,
+  PUBLIC_BOOKING_DISABLED_MESSAGE,
+} from "~/lib/billing/publicAccess";
+import {
   idempotencyKeySchema,
   publicAppointmentRequestSchema,
   publicBusinessSlugSchema,
@@ -20,6 +24,10 @@ import {
   isPublicBookingOverlapError,
   SchedulingError,
 } from "~/lib/public-booking/createAppointment";
+import {
+  reportNotification,
+  sendBookingConfirmedNotification,
+} from "~/lib/email/notifications";
 import { resolvePublicLocation } from "~/lib/location/context";
 import { broadcastAppointmentInvalidation } from "~/lib/realtime/appointments";
 
@@ -91,6 +99,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
         { status: 404 },
       );
     }
+    // A demo business renders its booking page in full but must never take a
+    // real booking. Refused here rather than in the catalog so the owner can
+    // still see and demonstrate the flow.
+    if (!(await canAcceptPublicBookings(business.id))) {
+      return publicJson(
+        request,
+        { error: PUBLIC_BOOKING_DISABLED_MESSAGE, code: "BOOKING_DISABLED" },
+        { status: 403 },
+      );
+    }
+
     const location = await resolvePublicLocation(
       business.id,
       locationSlug?.success ? locationSlug.data : undefined,
@@ -113,7 +132,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
       idempotencyKey: idempotencyKey.data,
     });
     if (!result.replayed) {
-      after(() => broadcastAppointmentInvalidation([location.id]));
+      after(() =>
+        Promise.all([
+          broadcastAppointmentInvalidation([location.id]),
+          reportNotification(
+            "booking confirmed",
+            sendBookingConfirmedNotification({ bookingId: result.bookingId }),
+          ),
+        ]),
+      );
     }
     const confirmationUrl = new URL("/confirmation", request.nextUrl.origin);
     confirmationUrl.searchParams.set("token", result.confirmationToken);

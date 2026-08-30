@@ -6,6 +6,10 @@ import {
 } from "./contracts.ts";
 import type { PublicBookingCatalogDto } from "./contracts.ts";
 import { bookingAppearanceFromSettings } from "./appearance.ts";
+import {
+  resolveEntitlements,
+  SUBSCRIPTION_SELECT,
+} from "../billing/entitlements.ts";
 
 function publicLocation(location: {
   slug: string;
@@ -49,6 +53,7 @@ export async function getPublicBookingCatalog(
     select: {
       slug: true,
       id: true,
+      subscription: { select: SUBSCRIPTION_SELECT },
       settings: {
         select: {
           businessName: true,
@@ -206,6 +211,8 @@ export async function getPublicBookingCatalog(
       locations: locations.map(publicLocation),
       location: publicLocation(location),
       appearance: bookingAppearanceFromSettings(business.settings),
+      demoMode: !resolveEntitlements(business.subscription).features
+        .publicBooking,
     },
     categories: categories.map((category) => ({
       id: category.id,

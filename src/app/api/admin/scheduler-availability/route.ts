@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSchedulerWorkers } from "~/lib/getAllWorkers";
 import { visibleWorkerWhere } from "~/lib/authorization/scopes";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { parseCalendarRange } from "~/lib/scheduling/calendarRange";
 import { getSchedulerAvailability } from "~/lib/scheduling/schedulerAvailability";
@@ -13,6 +14,8 @@ export async function GET(request: NextRequest) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
 
   const timeZone =
     context.activeLocation?.timezone ?? context.business.timezone;

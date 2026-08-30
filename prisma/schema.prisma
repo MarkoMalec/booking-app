@@ -67,6 +67,74 @@ enum MembershipStatus {
   SUSPENDED
 }
 
+enum SubscriptionStatus {
+  // Free self-service workspace. Everything inside the dashboard works, but the
+  // business has no outward reach: no public bookings, no e-mail, capped volume.
+  DEMO
+  // Time-boxed evaluation granted by an operator. Full plan capabilities --
+  // public booking and e-mail included -- until `trialEndsAt` passes, after
+  // which entitlements resolve as DEMO again without anything having to run.
+  TRIAL
+  // Paid and fully operational. Set manually until billing is automated.
+  ACTIVE
+  // Payment is late. Stays fully operational during the grace period.
+  PAST_DUE
+  // Deliberately frozen by the operator. Read-only.
+  SUSPENDED
+  // Ended by the customer. Read-only, data retained.
+  CANCELED
+}
+
+/// Commercial entitlement for one Business. The plan catalog itself lives in
+/// code (`~/lib/billing/plans`); this row records which plan applies and lets a
+/// single business be adjusted without inventing a new plan. Every nullable
+/// limit/feature column is an override: null means "use the plan's value".
+model Subscription {
+  id                   String             @id @default(cuid())
+  businessId           String             @unique
+  business             Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  planKey              String             @default("demo")
+  status               SubscriptionStatus @default(DEMO)
+  trialEndsAt          DateTime?          @db.Timestamptz(3)
+  currentPeriodEnd     DateTime?          @db.Timestamptz(3)
+  locationLimit        Int?
+  workerLimit          Int?
+  serviceLimit         Int?
+  appointmentLimit     Int?
+  publicBookingEnabled Boolean?
+  emailSendingEnabled  Boolean?
+  activatedAt          DateTime?          @db.Timestamptz(3)
+  activatedBy          String?
+  note                 String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([status])
+}
+
+/// Append-only record of every subscription change. `Subscription` holds only
+/// the current state, so without this the answer to "who put this customer on
+/// which plan, and when" is lost the moment the next change lands.
+model SubscriptionEvent {
+  id          String              @id @default(cuid())
+  businessId  String
+  business    Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  at          DateTime            @default(now()) @db.Timestamptz(3)
+  /// Who performed it, as recorded by the caller (CLI user, operator e-mail).
+  actorLabel  String
+  /// Set when the actor was a signed-in user; null for CLI/system changes.
+  actorUserId String?
+  /// The command name, e.g. "activate", "trial", "suspend", "override".
+  command     String
+  fromStatus  SubscriptionStatus?
+  toStatus    SubscriptionStatus
+  fromPlanKey String?
+  toPlanKey   String
+  note        String?
+
+  @@index([businessId, at])
+}
+
 enum LocationRole {
   MANAGER
   VIEWER
@@ -141,6 +209,7 @@ model Business {
   id                            String                         @id @default(cuid())
   slug                          String                         @unique
   settings                      BusinessSettings?
+  subscription                  Subscription?
   memberships                   BusinessMembership[]
   services                      Service[]
   serviceCategories             ServiceCategory[]
@@ -157,6 +226,8 @@ model Business {
   appointmentOverlapOverrides   AppointmentOverlapOverride[]
   shiftPresets                  ShiftPreset[]
   workerLocationServiceSettings WorkerLocationServiceSetting[]
+  subscriptionEvents            SubscriptionEvent[]
+
   createdAt                     DateTime                       @default(now())
   updatedAt                     DateTime                       @updatedAt
 }
@@ -325,6 +396,19 @@ model PermissionOverride {
 
   @@index([businessId, granteeMembershipId, permission])
   @@index([locationId, granteeMembershipId])
+}
+
+/// Brute-force throttle for the credentials sign-in and registration forms.
+/// Stored in the database rather than in memory because the app runs on
+/// serverless instances, where an in-process counter protects nothing.
+model AuthThrottle {
+  key            String    @id
+  attempts       Int       @default(0)
+  windowStartsAt DateTime  @default(now()) @db.Timestamptz(3)
+  blockedUntil   DateTime? @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt
+
+  @@index([blockedUntil])
 }
 
 model VerificationToken {
@@ -528,6 +612,12 @@ model BusinessSettings {
   bookingShowLocationContact Boolean               @default(true)
   bookingShowWorkerImages    Boolean               @default(true)
   bookingCardShadow          Boolean               @default(true)
+  brandFontFamily            String                @default("POPPINS")
+  brandLogoUrl               String?
+  brandColors                Json?
+  emailDesign                Json?
+  emailTemplates             Json?
+  emailAutomation            Json?
   openingHours               BusinessOpeningHour[]
   closures                   BusinessClosure[]
   updatedAt                  DateTime              @updatedAt
@@ -682,6 +772,7 @@ model Booking {
   bookedWithAnyWorker    Boolean                    @default(false)
   idempotencyKey         String?
   idempotencyFingerprint String?
+  reminderSentAt         DateTime?                  @db.Timestamptz(3)
   appointments           Appointment[]
   confirmationTokens     BookingConfirmationToken[]
   createdAt              DateTime                   @default(now())
@@ -721,6 +812,7 @@ model Appointment {
   idempotencyKey         String?
   idempotencyFingerprint String?
   bookedWithAnyWorker    Boolean                      @default(false)
+  reminderSentAt         DateTime?                    @db.Timestamptz(3)
   bookingId              String?
   bookingSequence        Int?
   booking                Booking?                     @relation(fields: [bookingId, businessId, locationId], references: [id, businessId, locationId], onDelete: Cascade)

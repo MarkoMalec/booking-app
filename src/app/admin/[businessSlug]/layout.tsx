@@ -13,6 +13,7 @@ import { getDashboardPageContext } from "~/lib/location/context";
 import { auth } from "~/server/auth";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { PlanStatusBanner } from "~/components/billing/PlanStatusBanner";
 
 export default async function BusinessDashboardLayout({
   children,
@@ -80,6 +81,10 @@ export default async function BusinessDashboardLayout({
               </div>
             </header>
             <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+              <PlanStatusBanner
+                businessId={context.business.id}
+                userId={session.user.id}
+              />
               {children}
             </div>
           </SidebarInset>

@@ -11,11 +11,19 @@ import {
   ClientIdentityConflictError,
   upsertClientFromContact,
 } from "~/lib/clients/clientIdentity";
+import {
+  planLimitBlock,
+  subscriptionWriteBlock,
+} from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import {
   canManageAppointment,
   canOverrideAppointmentConflicts,
 } from "~/lib/authorization/check";
+import {
+  reportNotification,
+  sendBookingConfirmedNotification,
+} from "~/lib/email/notifications";
 import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 import {
   enableAppointmentOverlapOverride,
@@ -44,6 +52,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 401 },
       );
     }
+    const subscriptionBlock = await subscriptionWriteBlock(context);
+    if (subscriptionBlock) return subscriptionBlock;
+
+    const limited = await planLimitBlock(context.business.id, "appointments");
+    if (limited) return limited;
     const parsed = createAdminAppointmentSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json(
@@ -190,13 +203,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
 
     after(() =>
-      broadcastAppointmentChange([appointment.locationId], {
-        action: "created",
-        appointmentId: appointment.id,
-        appointment,
-        clientMutationId: parsed.data.clientMutationId,
-        sourceClientId: parsed.data.sourceClientId,
-      }),
+      Promise.all([
+        broadcastAppointmentChange([appointment.locationId], {
+          action: "created",
+          appointmentId: appointment.id,
+          appointment,
+          clientMutationId: parsed.data.clientMutationId,
+          sourceClientId: parsed.data.sourceClientId,
+        }),
+        reportNotification(
+          "booking confirmed",
+          sendBookingConfirmedNotification({ appointmentId: appointment.id }),
+        ),
+      ]),
     );
 
     return NextResponse.json(appointment, { status: 201 });

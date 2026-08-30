@@ -1,0 +1,151 @@
+# Booking e-mail templates
+
+Four transactional templates rendered to e-mail-safe HTML and sent with Resend.
+They are plain React components (`.tsx`) using table layout and inline styles —
+no React Email dependency — so they render identically in Gmail, Outlook,
+Apple Mail and mobile clients.
+
+```
+src/emails/
+  templates/           the four e-mails
+  components/          table-based building blocks (layout + content)
+  theme.ts             design tokens + layout preset -> resolved theme
+  shared.tsx           booking summary, itinerary, calendar link
+  format.ts            locale/time-zone aware date, time, price, duration
+  render.tsx           renderBookingEmail() -> { subject, html, text }
+  preview-data.ts      realistic sample booking
+  types.ts             BookingEmailData payload
+```
+
+## Sending
+
+```ts
+import { sendBookingEmail } from "~/lib/email/send";
+
+const result = await sendBookingEmail({
+  businessId: booking.businessId,
+  type: "BOOKING_CONFIRMED", // or BOOKING_CHANGED / BOOKING_CANCELLED / BOOKING_REMINDER
+  to: booking.email,
+  data: {
+    business: { name, timezone, currency, contactPhone, contactEmail, websiteUrl },
+    location: { name, address, contactPhone },
+    booking: {
+      reference, customerName, startTime, endTime, totalPrice, note,
+      segments: [{ serviceName, workerName, startTime, endTime, price }],
+    },
+    previous: { startTime, endTime }, // BOOKING_CHANGED only
+    cancellationReason,               // BOOKING_CANCELLED only
+    manageUrl,
+    rebookUrl,                        // BOOKING_CANCELLED only
+  },
+});
+
+if (!result.ok) console.error("E-mail not sent:", result.reason, result.error);
+```
+
+`sendBookingEmail` never throws — a failed send must not fail a booking. It
+loads the business' saved design itself, so callers pass only the booking data.
+
+To render without sending (queues, previews, tests):
+
+```ts
+import { renderBookingEmail } from "~/emails";
+import { loadEmailTemplateSettings } from "~/lib/email/send";
+
+const settings = await loadEmailTemplateSettings(businessId);
+const { subject, html, text } = renderBookingEmail("BOOKING_REMINDER", data, settings);
+```
+
+All timestamps are ISO strings; every date is formatted in
+`business.timezone` with `locale` (default `hr-HR`).
+
+## When each e-mail is sent
+
+| Template | Trigger | Controlled by |
+| --- | --- | --- |
+| Confirmed | A booking is created — public booking form or staff-created appointment | `emailAutomation.sendBookingConfirmed` (default on) |
+| Cancelled | Staff tick "Obavijesti klijenta" in the cancel dialog | Per action; the tick starts on/off per `notifyOnCancelByDefault` |
+| Reminder | The sweep at `/api/cron/booking-reminders` | `emailAutomation.sendBookingReminder` + `reminderLeadMinutes` (default 120) |
+| Changed | Only the explicit "Obavijesti klijenta o promjeni" action | Never automatic |
+
+`~/lib/email/notifications` is the single entry point for all four; it resolves
+the booking, applies the owner's rules and never throws, so a failed e-mail can
+never fail the booking action that triggered it.
+
+### Notifying from the dashboard
+
+`AppointmentNotificationProvider` is mounted once in the admin layout. Any
+button, anywhere with an appointment id, can use the hook:
+
+```tsx
+const { confirmCancel, notifyChange } = useAppointmentNotifications();
+
+// Ask before cancelling, then run your own delete with the answer.
+confirmCancel({
+  appointmentId,
+  summary: "Manikura · 31.08. 15:00",
+  onConfirm: ({ notifyClient, reason }) =>
+    deleteAppointment({ notifyClient, cancellationReason: reason }),
+});
+
+// Send the "booking changed" e-mail on purpose.
+notifyChange({ appointmentId });
+```
+
+`confirmCancel` only asks the question — each caller keeps its own delete so
+optimistic scheduler state and page refreshes stay where they already are.
+
+### Reminder sweep
+
+`GET /api/cron/booking-reminders` with `Authorization: Bearer $CRON_SECRET`.
+`vercel.json` schedules it every 15 minutes; any scheduler works as long as it
+runs at least as often as the shortest lead time you configure. Each booking is
+claimed by stamping `reminderSentAt` before sending, so overlapping runs cannot
+double-send.
+
+## Configuration
+
+| Env | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Resend API key. Missing key → `{ ok: false, reason: "NOT_CONFIGURED" }`. |
+| `EMAIL_FROM` | Sender on a domain verified in Resend, e.g. `Emm Beauty <termini@emmbeauty.hr>`. |
+| `EMAIL_REPLY_TO` | Optional default reply-to. |
+| `APP_URL` | Absolute origin for links inside e-mails (falls back to `AUTH_URL`). |
+| `CRON_SECRET` | Shared secret for the reminder sweep. |
+
+## Owner-editable design
+
+Business owners edit these under **Postavke poslovanja → Identitet** (brand
+colours, font, logo) and **→ E-mail predlošci** (per-template layout preset and
+Google Calendar toggle, shared colours, type sizes, spacing, radii, button and
+logo, plus the "Automatske poruke" rules).
+
+Stored on `BusinessSettings`: `brandColors`, `brandFontFamily`, `brandLogoUrl`,
+`emailDesign`, `emailTemplates`, `emailAutomation`. Unsaved values fall back to the brand identity,
+and the brand identity falls back to the Sloth dashboard palette, so a template
+always renders.
+
+Layout presets — `NEW_YORK` (editorial band), `OSLO` (airy minimal), `KYOTO`
+(centred calm card), `MILANO` (accent block, two-column details) — decide
+structure: header style, alignment, detail layout, button width and spacing
+scale. Adding a preset means adding one entry to `LAYOUT_PRESETS` in
+`theme.ts`, its label in `EMAIL_LAYOUT_LABELS`, and its name to `EMAIL_LAYOUTS`;
+templates need no changes.
+
+## Previewing
+
+- Live, inside the dashboard: the editor's preview panel posts the draft to
+  `/api/admin/settings/email-templates/preview` and renders the real template.
+- On disk: `npm run emails:preview` writes every template × layout to
+  `email-preview/` with an `index.html` gallery. Add a layout name to render
+  only that one, e.g. `npm run emails:preview -- kyoto`.
+
+## Notes
+
+- `render.tsx` imports `react-dom/server.browser` because Next.js blocks
+  `react-dom/server` in the app-router module graph; it is the same synchronous
+  renderer.
+- The Google Calendar link is built by `~/lib/calendar/google`, shared with the
+  public confirmation page. On the cancellation e-mail the toggle shows a
+  "remove it from your calendar" note instead, since there is no event to add.
+- Plain text is generated from the booking data, not scraped from the HTML.

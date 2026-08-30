@@ -44,6 +44,8 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
       raspored: "Raspored",
       booking: "Izgled booking forme",
       widget: "Instalacija widgeta",
+      identitet: "Identitet",
+      "email-predlosci": "E-mail predlošci",
       smjene: "Planer smjena",
       odsutnosti: "Odsutnosti",
       profil: "Profil i račun",

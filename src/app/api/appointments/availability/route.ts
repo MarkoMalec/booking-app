@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { generateSlots, SchedulingError } from "~/lib/scheduling/slotGenerator";
 import { availabilityQuerySchema } from "~/lib/scheduling/contracts";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         { status: 401 },
       );
     }
+    const subscriptionBlock = await subscriptionWriteBlock(context);
+    if (subscriptionBlock) return subscriptionBlock;
     const locationId = parsed.data.locationId ?? context.activeLocation?.id;
     if (!locationId) {
       return NextResponse.json(

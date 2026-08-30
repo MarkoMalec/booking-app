@@ -35,19 +35,16 @@ export function isPublicBookingOriginAllowed(
   );
 }
 
+/**
+ * The embed and confirmation pages are framable from any website, so the
+ * installer's reported parent origin is accepted as-is once it parses as a bare
+ * origin. Nothing is leaked by trusting it: postMessage only delivers when the
+ * target origin matches the parent frame's real origin, so a forged value stops
+ * the handshake instead of redirecting it somewhere else.
+ */
 export function resolvePublicEmbedParentOrigin(
   requestedOrigin: string | undefined,
-  referrer: string | null,
 ): string | undefined {
   if (!requestedOrigin) return undefined;
-  const normalized = normalizeOrigin(requestedOrigin);
-  if (!normalized) return undefined;
-  if (getPublicBookingAllowedOrigins().includes(normalized)) return normalized;
-  try {
-    return referrer && new URL(referrer).origin === normalized
-      ? normalized
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return normalizeOrigin(requestedOrigin) ?? undefined;
 }

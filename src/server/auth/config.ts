@@ -5,6 +5,14 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "~/lib/prisma";
 import bcrypt from "bcrypt-edge";
 
+/**
+ * Compared against when no user (or no password) matches, so a miss costs the
+ * same as a wrong password. Without it, response time reveals which e-mail
+ * addresses have accounts.
+ */
+const TIMING_EQUALIZER_HASH =
+  "$2a$12$6zhL.o/koHeJ823SENYLw.hYGAwwvF/AGsNbi299eYOYzmPxDEq1q";
+
 export const authConfig = {
   adapter: PrismaAdapter(prisma),
   providers: [
@@ -21,11 +29,12 @@ export const authConfig = {
         try {
           const user = await prisma.user.findUnique({
             where: {
-              email: credentials.email as string,
+              email: (credentials.email as string).trim().toLowerCase(),
             },
             include: {
               role: true,
               memberships: {
+                where: { status: "ACTIVE" },
                 include: { role: true },
                 orderBy: { createdAt: "asc" },
                 take: 1,
@@ -33,16 +42,14 @@ export const authConfig = {
             },
           });
 
-          if (!user || !user.password) {
-            return null;
-          }
-
+          // Always run one comparison, even on a miss, to keep the response
+          // time independent of whether the account exists.
           const isPasswordValid = bcrypt.compareSync(
             credentials.password as string,
-            user.password,
+            user?.password ?? TIMING_EQUALIZER_HASH,
           );
 
-          if (!isPasswordValid) {
+          if (!user || !user.password || !isPasswordValid) {
             return null;
           }
 
@@ -67,8 +74,14 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
+    maxAge: 60 * 60 * 24 * 14,
+    updateAge: 60 * 60 * 24,
   },
   callbacks: {
+    // Kept free of database access: this callback also runs inside the edge
+    // middleware. A token minted before onboarding carries no businessId, which
+    // is fine -- `getAuthorizationActor` falls back to the user's first active
+    // membership, and authorization never trusts the token's claims anyway.
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;

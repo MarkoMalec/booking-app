@@ -3,8 +3,13 @@ import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "~/lib/prisma";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { canManageAppointment } from "~/lib/authorization/check";
+import {
+  reportNotification,
+  sendBookingCancelledNotification,
+} from "~/lib/email/notifications";
 import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 
 const requestSchema = z
@@ -12,6 +17,9 @@ const requestSchema = z
     id: z.string().cuid(),
     clientMutationId: z.string().trim().min(1).max(128).optional(),
     sourceClientId: z.string().trim().min(1).max(128).optional(),
+    /** Staff opt-in, taken from the cancel confirmation dialog. */
+    notifyClient: z.boolean().optional(),
+    cancellationReason: z.string().trim().max(200).optional(),
   })
   .strict();
 
@@ -23,6 +31,8 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
 
   let body: unknown;
   try {
@@ -96,16 +106,29 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       }
     });
     after(() =>
-      broadcastAppointmentChange(
-        groupedAppointments.map((appointment) => appointment.locationId),
-        {
-          action: "deleted",
-          appointmentId: existing.id,
-          deletedAppointmentIds: cancelledIds,
-          clientMutationId: parsed.data.clientMutationId,
-          sourceClientId: parsed.data.sourceClientId,
-        },
-      ),
+      Promise.all([
+        broadcastAppointmentChange(
+          groupedAppointments.map((appointment) => appointment.locationId),
+          {
+            action: "deleted",
+            appointmentId: existing.id,
+            deletedAppointmentIds: cancelledIds,
+            clientMutationId: parsed.data.clientMutationId,
+            sourceClientId: parsed.data.sourceClientId,
+          },
+        ),
+        parsed.data.notifyClient
+          ? reportNotification(
+              "booking cancelled",
+              sendBookingCancelledNotification(
+                existing.bookingId
+                  ? { bookingId: existing.bookingId }
+                  : { appointmentId: existing.id },
+                { reason: parsed.data.cancellationReason },
+              ),
+            )
+          : null,
+      ]),
     );
     return NextResponse.json({
       id: existing.id,

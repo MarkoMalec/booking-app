@@ -1,7 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { ArrowRight, Loader2 } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -9,21 +12,27 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
-import { LoginResolver, type LoginSchema } from "~/schema/login";
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { FormError } from "~/components/auth/FormError";
 import { FormSuccess } from "~/components/auth/FormSuccess";
+import {
+  AuthShell,
+  PasswordToggle,
+  authFloatingLabelClass,
+  authInputClass,
+  authLinkClass,
+  authSubmitClass,
+} from "~/components/auth/auth-ui";
+import { LoginResolver, type LoginSchema } from "~/schema/login";
 import { login } from "~/app/actions/auth/login";
-import { Loader2 } from "lucide-react";
+import { cn } from "~/lib/utils";
 
 export const LoginForm = () => {
   const [error, setError] = useState<string | undefined>();
   const [success, setSuccess] = useState<string | undefined>();
+  const [showPassword, setShowPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -58,98 +67,117 @@ export const LoginForm = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="flex w-full max-w-2xl overflow-hidden rounded-lg border bg-white shadow-lg">
-        {/* Left Side: Form */}
-        <div className="flex w-full items-center justify-start p-8 md:w-1/2">
-          <div className="w-full">
-            <h1 className="mb-6 text-2xl font-bold">Prijavi se</h1>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)}>
-                <div className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              type="email"
-                              placeholder=" "
-                              {...field}
-                              disabled={isPending}
-                              className="peer"
-                            />
-                            <FormLabel className="absolute start-1 top-2 z-10 origin-[0] -translate-y-4 scale-75 transform bg-white px-2 text-sm text-gray-500 duration-300 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:scale-100 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:px-2 peer-focus:text-blue-600 dark:bg-gray-900 dark:text-gray-400 peer-focus:dark:text-blue-500 rtl:peer-focus:left-auto rtl:peer-focus:translate-x-1/4">
-                              Email
-                            </FormLabel>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              type="password"
-                              placeholder=" "
-                              {...field}
-                              disabled={isPending}
-                              className="peer"
-                            />
-                            <FormLabel className="absolute start-1 top-2 z-10 origin-[0] -translate-y-4 scale-75 transform bg-white px-2 text-sm text-gray-500 duration-300 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:scale-100 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:px-2 peer-focus:text-blue-600 dark:bg-gray-900 dark:text-gray-400 peer-focus:dark:text-blue-500 rtl:peer-focus:left-auto rtl:peer-focus:translate-x-1/4">
-                              Lozinka
-                            </FormLabel>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={isPending}
-                  className="mt-4 w-full text-center text-white"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    </>
-                  ) : (
-                    "Login"
-                  )}
-                </Button>
-              </form>
-              <FormDescription className="my-4">
-                Ne djelite svoju lozinku ni sa kim.
-              </FormDescription>
-              <FormError message={error ?? accessMessage} />
-              <FormSuccess message={success} />
-            </Form>
+    <AuthShell
+      eyebrow="Booking app"
+      panelTitle="Upravljajte rasporedom na jednom mjestu."
+      panelPoints={[
+        "Termini, klijenti i osoblje u jednom pregledu",
+        "Online rezervacije bez telefonskih poziva",
+        "Automatski podsjetnici na email",
+      ]}
+    >
+      <div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.045em] text-[#183126]">
+          Prijavi se
+        </h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#183126]/55">
+          Nastavite tamo gdje ste stali.
+        </p>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="mt-7">
+          <div className="space-y-5">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem className="space-y-1.5">
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        placeholder=" "
+                        {...field}
+                        disabled={isPending}
+                        className={authInputClass}
+                      />
+                    </FormControl>
+                    <FormLabel className={authFloatingLabelClass}>
+                      Email
+                    </FormLabel>
+                  </div>
+                  <FormMessage className="text-[0.75rem]" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem className="space-y-1.5">
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        placeholder=" "
+                        {...field}
+                        disabled={isPending}
+                        className={cn(authInputClass, "pr-12")}
+                      />
+                    </FormControl>
+                    <FormLabel className={authFloatingLabelClass}>
+                      Lozinka
+                    </FormLabel>
+                    <PasswordToggle
+                      revealed={showPassword}
+                      onToggle={() => setShowPassword((value) => !value)}
+                      disabled={isPending}
+                    />
+                  </div>
+                  <FormMessage className="text-[0.75rem]" />
+                </FormItem>
+              )}
+            />
           </div>
+
+          <Button
+            type="submit"
+            disabled={isPending}
+            className={authSubmitClass}
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="animate-spin" />
+                Prijavljujemo vas…
+              </>
+            ) : (
+              <>
+                Prijavi se
+                <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+              </>
+            )}
+          </Button>
+        </form>
+
+        <div className="mt-5 space-y-3">
+          <FormError message={error ?? accessMessage} />
+          <FormSuccess message={success} />
         </div>
 
-        <div className="hidden w-1/2 p-3 md:block">
-          <div className="flex h-full min-h-[400px] items-end rounded-lg bg-gradient-to-br from-orange-100 via-primary/40 to-orange-300 p-8">
-            <div>
-              <p className="text-sm font-medium uppercase tracking-[0.2em]">
-                Booking App
-              </p>
-              <p className="mt-2 text-2xl font-semibold">
-                Upravljajte rasporedom na jednom mjestu.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        <p className="mt-5 border-t border-[#183126]/10 pt-5 text-sm text-[#183126]/55">
+          Nemate račun?{" "}
+          <Link href="/registracija" className={authLinkClass}>
+            Otvorite ga besplatno
+          </Link>
+          .
+        </p>
+        <p className="mt-3 text-[0.75rem] leading-relaxed text-[#183126]/40">
+          Ne dijelite svoju lozinku ni sa kim.
+        </p>
+      </Form>
+    </AuthShell>
   );
 };

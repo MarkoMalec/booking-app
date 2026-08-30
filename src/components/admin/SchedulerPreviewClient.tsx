@@ -18,6 +18,10 @@ import {
   type SchedulerVisibleRange,
 } from "@sloth-scheduler/react";
 import { fromZonedTime } from "date-fns-tz";
+import {
+  useAppointmentNotifications,
+  type CancelConfirmation,
+} from "~/components/admin/notifications";
 import { useAppointmentRealtime } from "~/lib/hooks/useAppointmentRealtime";
 import type { AppointmentRealtimeChange } from "~/lib/realtime/appointmentPayload";
 import {
@@ -128,6 +132,7 @@ export function SchedulerPreviewClient({
   timeZone,
   slotDuration,
 }: SchedulerPreviewClientProps) {
+  const { confirmCancel, notifyChange } = useAppointmentNotifications();
   const [serverEvents, setServerEvents] =
     useState<SchedulerEvent<AppointmentRecord>[]>(initialEvents);
   const [pendingEvents, setPendingEvents] = useState<
@@ -707,8 +712,21 @@ export function SchedulerPreviewClient({
     }
   };
 
+  /** Opens the shared cancel dialog; the delete itself runs on confirmation. */
+  const requestAppointmentCancellation = (
+    event: SchedulerEvent<AppointmentRecord>,
+  ) => {
+    if (!canManageAppointments) return;
+    confirmCancel({
+      appointmentId: String(event.id),
+      summary: event.title,
+      onConfirm: (confirmation) => deleteAppointment(event, confirmation),
+    });
+  };
+
   const deleteAppointment = async (
     event: SchedulerEvent<AppointmentRecord>,
+    confirmation: CancelConfirmation,
   ) => {
     if (!canManageAppointments) return;
     const eventId = String(event.id);
@@ -725,6 +743,10 @@ export function SchedulerPreviewClient({
             method: "DELETE",
             body: JSON.stringify({
               id: eventId,
+              notifyClient: confirmation.notifyClient,
+              ...(confirmation.reason
+                ? { cancellationReason: confirmation.reason }
+                : {}),
               clientMutationId,
               sourceClientId: realtimeClientId,
             }),
@@ -843,10 +865,9 @@ export function SchedulerPreviewClient({
                   start: "Početak",
                   end: "Završetak",
                   save: "Spremi",
-                  delete: "Obriši",
-                  deleteConfirm:
-                    "Obrisati ovaj termin? Ova se radnja ne može poništiti.",
-                  confirmDelete: "Da, obriši",
+                  delete: "Otkaži termin",
+                  deleteConfirm: "Želite li otkazati ovaj termin?",
+                  confirmDelete: "Nastavi…",
                   keepEvent: "Zadrži termin",
                   cancel: "Odustani",
                   close: "Zatvori uređivanje",
@@ -854,6 +875,21 @@ export function SchedulerPreviewClient({
                   required: "Ispunite sva obavezna polja.",
                 },
                 fields: [
+                  {
+                    name: "notifyClient",
+                    label: "Obavijest klijentu",
+                    render: ({ event }) => (
+                      <button
+                        type="button"
+                        className="rrs-notify-client-action"
+                        onClick={() =>
+                          notifyChange({ appointmentId: String(event.id) })
+                        }
+                      >
+                        Obavijesti klijenta o promjeni…
+                      </button>
+                    ),
+                  },
                   {
                     name: "phone",
                     label: "Telefon",
@@ -891,7 +927,7 @@ export function SchedulerPreviewClient({
         onEventCreate={(selection) => void createAppointment(selection)}
         onEventChange={(change) => void applyEventChange(change)}
         onEventEdit={applyEventEdit}
-        onEventDelete={deleteAppointment}
+        onEventDelete={requestAppointmentCancellation}
         onAvailabilityViolation={({ blockingSegments }) =>
           setBlockedMessage(
             blockingSegments[0]?.source?.reason ??
@@ -990,50 +1026,6 @@ export function SchedulerPreviewClient({
           <ViewDirective option="TimelineDay" label="Dan vremenske trake" />
           <ViewDirective option="TimelineWeek" label="Tjedan vremenske trake" />
         </ViewsDirective>
-      </Scheduler>
-      Minimal scheduler retained as a backend-free diagnostic fixture.
-      <Scheduler
-        events={events}
-        availability={schedulerAvailability}
-        date={activeDate}
-        onDateChange={setActiveDate}
-        onVisibleRangeChange={handleVisibleRangeChange}
-        defaultView="day"
-        firstDayOfWeek={1}
-        persistenceKey="booking-app:scheduler-preview:view"
-        todayLabel="Danas"
-        previousLabel="Prethodno razdoblje"
-        nextLabel="Sljedeće razdoblje"
-        startTime="00:00"
-        endTime="23:59"
-        slotDuration={slotDuration}
-        hourHeight={150}
-        resourceMinWidth={100}
-        minContentWidth={375}
-        height="min(88vh, 1020px)"
-        initialScrollTime={7}
-        locale="hr-HR"
-        timeZone={timeZone}
-        eventLayout="stack"
-        allowSelection={canManageAppointments}
-        allowEventCreation={canManageAppointments}
-        allowEventDrag={canManageAppointments}
-        allowEventResize={canManageAppointments}
-        allowEventOverlap={allowEventOverlap}
-      >
-        <ResourcesDirective>
-          <ResourceDirective
-            name="workers"
-            field="resourceId"
-            title="Djelatnik"
-            dataSource={resourceWorkers}
-            idField="id"
-            textField="name"
-            colorField="color"
-            avatarField="avatarUrl"
-            separators={{ width: "3px", color: "#111827a9" }}
-          />
-        </ResourcesDirective>
       </Scheduler>
     </div>
   );

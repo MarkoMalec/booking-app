@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
-import { requireBusinessPermission } from "~/lib/api/authorization";
+import { requireBusinessPermission, planLimitBlock } from "~/lib/api/authorization";
 import { prisma } from "~/lib/prisma";
 import { serviceSchema } from "~/lib/scheduling/contracts";
 
@@ -10,6 +10,9 @@ export async function POST(request: NextRequest) {
     PERMISSIONS.BUSINESS_SETTINGS_MANAGE,
   );
   if (!access.ok) return access.response;
+
+  const limited = await planLimitBlock(access.context.business.id, "services");
+  if (limited) return limited;
 
   const parsed = serviceSchema.safeParse(await request.json());
   if (!parsed.success) {

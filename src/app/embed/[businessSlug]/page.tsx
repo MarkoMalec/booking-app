@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
 import { EmbedMessenger } from "~/components/booking/EmbedMessenger";
 import AppointmentForm from "~/components/forms/appointments/AppointmentForm";
 import { getPublicBookingCatalog } from "~/lib/public-booking/catalog";
+import { DemoRibbon } from "~/components/public-booking/DemoRibbon";
 import { resolvePublicEmbedParentOrigin } from "~/lib/public-booking/origins";
 
 export const dynamic = "force-dynamic";
@@ -14,24 +14,18 @@ export default async function EmbeddedBookingPage({
   params: Promise<{ businessSlug: string }>;
   searchParams: Promise<{ parentOrigin?: string; locationSlug?: string }>;
 }) {
-  const [{ businessSlug }, query, requestHeaders] = await Promise.all([
-    params,
-    searchParams,
-    headers(),
-  ]);
+  const [{ businessSlug }, query] = await Promise.all([params, searchParams]);
   const catalog = await getPublicBookingCatalog(
     businessSlug,
     query.locationSlug,
   );
   if (!catalog) notFound();
-  const parentOrigin = resolvePublicEmbedParentOrigin(
-    query.parentOrigin,
-    requestHeaders.get("referer"),
-  );
+  const parentOrigin = resolvePublicEmbedParentOrigin(query.parentOrigin);
 
   return (
     <EmbedMessenger parentOrigin={parentOrigin}>
       <main className="h-dvh min-h-0 overflow-hidden bg-transparent p-0 md:h-auto md:min-h-[620px] md:overflow-visible">
+        {catalog.business.demoMode && <DemoRibbon />}
         <AppointmentForm
           initialCatalog={catalog}
           requireLocationSelection={

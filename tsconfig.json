@@ -43,5 +43,13 @@
     "node_modules",
     "nav-switcher-and-more-backup",
     "ui-backup"
-  ]
+  ],
+  /* `npm test` runs through ts-node, which cannot execute "preserve" JSX. */
+  "ts-node": {
+    "compilerOptions": {
+      "jsx": "react-jsx",
+      "module": "ESNext",
+      "moduleResolution": "Bundler"
+    }
+  }
 }

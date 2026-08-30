@@ -37,20 +37,6 @@ void test("public booking CORS accepts only explicitly configured origins", () =
       ),
       false,
     );
-    assert.equal(
-      resolvePublicEmbedParentOrigin(
-        "https://client.example",
-        "https://client.example/booking",
-      ),
-      "https://client.example",
-    );
-    assert.equal(
-      resolvePublicEmbedParentOrigin(
-        "https://attacker.example",
-        "https://client.example/booking",
-      ),
-      undefined,
-    );
     assert.equal(isPublicBookingOriginAllowed(null), true);
   } finally {
     if (previous === undefined) {
@@ -59,4 +45,16 @@ void test("public booking CORS accepts only explicitly configured origins", () =
       process.env.PUBLIC_BOOKING_ALLOWED_ORIGINS = previous;
     }
   }
+});
+
+void test("embed parent origin is accepted from any site that frames the widget", () => {
+  assert.equal(
+    resolvePublicEmbedParentOrigin("https://any-customer.example"),
+    "https://any-customer.example",
+  );
+  assert.equal(
+    resolvePublicEmbedParentOrigin("https://client.example/booking"),
+    undefined,
+  );
+  assert.equal(resolvePublicEmbedParentOrigin(undefined), undefined);
 });

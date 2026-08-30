@@ -6,6 +6,7 @@ import {
   PERMISSION_CATALOG,
   PERMISSIONS,
 } from "~/lib/authorization/permissions";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { permissionOverrideSchema } from "~/lib/organization/contracts";
 import { prisma } from "~/lib/prisma";
@@ -18,6 +19,8 @@ export async function PUT(request: NextRequest) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const parsed = permissionOverrideSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(

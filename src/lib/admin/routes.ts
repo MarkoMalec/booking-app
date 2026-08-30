@@ -1,6 +1,21 @@
 export const ADMIN_ROUTE_BUSINESS_HEADER = "x-booking-admin-business-slug";
 export const ADMIN_ROUTE_LOCATION_HEADER = "x-booking-admin-location-slug";
 export const ACTIVE_LOCATION_COOKIE = "booking-active-location";
+/**
+ * The HTTP method of the incoming request, stamped by the middleware.
+ *
+ * Route handlers know their own method, but the shared authorization helpers
+ * they call do not receive the request. The middleware always overwrites this
+ * header, so a client cannot forge it to disguise a write as a read.
+ */
+export const REQUEST_METHOD_HEADER = "x-booking-request-method";
+
+/** Methods that may modify data and therefore need a writable subscription. */
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function isWriteMethod(method: string | null | undefined): boolean {
+  return WRITE_METHODS.has((method ?? "").toUpperCase());
+}
 
 const LEGACY_ADMIN_ROOTS = new Set([
   "datoteke",

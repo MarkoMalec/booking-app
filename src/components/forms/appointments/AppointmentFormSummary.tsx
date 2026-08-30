@@ -32,6 +32,8 @@ type AppointmentSummaryProps = {
   selectedTime: AppointmentTimeSlot | null;
   step: number;
   isMutating: boolean;
+  /** Demo business: the flow is explorable but cannot be confirmed. */
+  bookingDisabled?: boolean;
   goToNextStep?: () => void;
   handleRemoveService?: (serviceId: number) => void;
 };
@@ -48,6 +50,7 @@ export const AppointmentSummary = ({
   selectedTime,
   step,
   isMutating,
+  bookingDisabled = false,
   goToNextStep,
   handleRemoveService,
 }: AppointmentSummaryProps) => {
@@ -199,7 +202,11 @@ export const AppointmentSummary = ({
 
         <div className="mt-2">
           {step === 4 && selectedTime ? (
-            <Button type="submit" className="h-11 w-full" disabled={isMutating}>
+            <Button
+              type="submit"
+              className="h-11 w-full"
+              disabled={isMutating || bookingDisabled}
+            >
               {isMutating ? (
                 <LoaderCircle className="animate-spin" />
               ) : (

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import {
   normalizeClientEmail,
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const canManage = hasPermission(context.actor, PERMISSIONS.CLIENTS_MANAGE, {
     businessId: context.business.id,
     locationId: context.activeLocation?.id,

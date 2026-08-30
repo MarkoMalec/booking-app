@@ -116,10 +116,14 @@ const widget = window.EmmBookingWidget.mount({
 widget.destroy();
 ```
 
-Sites with a restrictive Content Security Policy must allow the booking origin
-in `script-src` and `frame-src`. Keep `PUBLIC_BOOKING_ALLOWED_ORIGINS` configured
-for websites that call the public API directly; the iframe messaging handshake
-also validates an installer against its real navigation referrer.
+The widget is framable from any website: no `frame-ancestors` restriction is
+served for `/embed/*` or `/confirmation`, so a business can paste the snippet and
+it works immediately, with no per-customer configuration or redeploy.
+
+Sites with a restrictive Content Security Policy of their own must still allow
+the booking origin in their `script-src` and `frame-src`.
+`PUBLIC_BOOKING_ALLOWED_ORIGINS` is unrelated to embedding — it only gates CORS
+for websites that call the public API directly instead of using the widget.
 
 ## Verification
 

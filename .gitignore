@@ -58,3 +58,6 @@ y/*
 !y/*.js
 !y/*.ts
 public/_next-video
+
+# Generated e-mail template previews
+/email-preview

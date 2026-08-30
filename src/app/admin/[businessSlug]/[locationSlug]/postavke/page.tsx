@@ -4,9 +4,11 @@ import {
   CalendarClock,
   CalendarRange,
   Code2,
+  Mail,
   MapPinned,
   Palette,
   Scissors,
+  Sparkles,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -55,10 +57,25 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
     title: "Poslovanje",
     sections: [
       {
-        title: "Podaci o poslovanju",
+        title: "Postavke poslovanja",
         description: "Naziv, pravni podaci, kontakt, adresa i valuta.",
         href: "postavke/salon",
         icon: BriefcaseBusiness,
+        access: "OWNER",
+      },
+      {
+        title: "Identitet",
+        description: "Boje brenda, tipografija i logotip za sve poruke.",
+        href: "postavke/salon/identitet",
+        icon: Sparkles,
+        access: "OWNER",
+      },
+      {
+        title: "E-mail predlošci",
+        description:
+          "Izgled potvrde, izmjene, otkazivanja i podsjetnika na termin.",
+        href: "postavke/salon/email-predlosci",
+        icon: Mail,
         access: "OWNER",
       },
       {

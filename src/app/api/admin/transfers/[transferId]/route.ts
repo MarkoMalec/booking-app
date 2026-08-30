@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { workerTransferDecisionSchema } from "~/lib/organization/contracts";
 import { prisma } from "~/lib/prisma";
@@ -22,6 +23,8 @@ export async function PATCH(request: NextRequest, route: RouteContext) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const parsed = workerTransferDecisionSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(

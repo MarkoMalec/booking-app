@@ -141,6 +141,10 @@ const AppointmentForm = ({
   const locationSlug = catalog.business.location.slug;
   const serviceCategories = catalog.categories;
   const bookingHorizonDays = catalog.business.bookingHorizonDays;
+  // The business is on a free demo plan. The whole flow stays explorable so an
+  // owner can see and show it; only the final confirmation is withheld, and the
+  // API refuses the booking regardless of what this flag says.
+  const isDemo = catalog.business.demoMode;
   const hasMultipleLocations = catalog.business.locations.length > 1;
 
   const parsedDate = dateSelected ? parseISO(dateSelected) : undefined;
@@ -658,9 +662,19 @@ const AppointmentForm = ({
             {submitError && (
               <p className="mt-3 text-sm text-red-600">{submitError}</p>
             )}
+            {isDemo && (
+              <p className="mt-3 text-sm opacity-70">
+                Ovo je demo prikaz. Rezervacije još nisu aktivne, pa se termin
+                ne može potvrditi.
+              </p>
+            )}
             {timeSelected && (
               <div className="hidden justify-end md:flex">
-                <Button type="submit" className="mt-4" disabled={isMutating}>
+                <Button
+                  type="submit"
+                  className="mt-4"
+                  disabled={isMutating || isDemo}
+                >
                   {!isMutating ? (
                     "Potvrdi termin"
                   ) : (
@@ -742,6 +756,7 @@ const AppointmentForm = ({
                 selectedTime={dateFNSSelectedTime}
                 step={step}
                 isMutating={isMutating}
+                bookingDisabled={isDemo}
                 goToNextStep={
                   step === 1 && selectedServices.length > 0
                     ? goToNextStep

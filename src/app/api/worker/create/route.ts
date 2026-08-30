@@ -3,12 +3,15 @@ import { prisma, handlePrismaError } from "~/lib/prisma";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createWorkerSchema } from "~/lib/scheduling/contracts";
-import { requireLocationPermission } from "~/lib/api/authorization";
+import { requireLocationPermission, planLimitBlock } from "~/lib/api/authorization";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const access = await requireLocationPermission(PERMISSIONS.WORKERS_MANAGE);
   if (!access.ok) return access.response;
+
+  const limited = await planLimitBlock(access.context.business.id, "workers");
+  if (limited) return limited;
 
   try {
     const parsed = createWorkerSchema.safeParse(await req.json());

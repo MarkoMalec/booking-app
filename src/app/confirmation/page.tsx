@@ -1,28 +1,21 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { EmbedMessenger } from "~/components/booking/EmbedMessenger";
+import { googleCalendarUrl } from "~/lib/calendar/google";
 import { getPublicBookingConfirmation } from "~/lib/public-booking/confirmation";
 import { resolvePublicEmbedParentOrigin } from "~/lib/public-booking/origins";
 
 export const dynamic = "force-dynamic";
-
-function googleDate(value: string) {
-  return new Date(value).toISOString().replace(/[-:]/g, "").replace(".000", "");
-}
 
 export default async function ConfirmationPage({
   searchParams,
 }: {
   searchParams: Promise<{ token?: string; parentOrigin?: string }>;
 }) {
-  const [query, requestHeaders] = await Promise.all([searchParams, headers()]);
+  const query = await searchParams;
   const confirmation = query.token
     ? await getPublicBookingConfirmation(query.token)
     : null;
-  const parentOrigin = resolvePublicEmbedParentOrigin(
-    query.parentOrigin,
-    requestHeaders.get("referer"),
-  );
+  const parentOrigin = resolvePublicEmbedParentOrigin(query.parentOrigin);
 
   if (!confirmation) {
     return (
@@ -42,19 +35,11 @@ export default async function ConfirmationPage({
   }
 
   const { booking, business } = confirmation;
-  const calendarUrl = new URL("https://www.google.com/calendar/render");
-  calendarUrl.searchParams.set("action", "TEMPLATE");
-  calendarUrl.searchParams.set(
-    "text",
-    `${booking.segments.map((segment) => segment.name).join(" + ")} — ${business.name}`,
-  );
-  calendarUrl.searchParams.set(
-    "dates",
-    `${googleDate(booking.startTime)}/${googleDate(booking.endTime)}`,
-  );
-  calendarUrl.searchParams.set(
-    "details",
-    booking.segments
+  const calendarUrl = googleCalendarUrl({
+    title: `${booking.segments.map((segment) => segment.name).join(" + ")} — ${business.name}`,
+    startTime: booking.startTime,
+    endTime: booking.endTime,
+    details: booking.segments
       .map(
         (segment) =>
           `${segment.name}: ${segment.worker.name} (${new Intl.DateTimeFormat("hr-HR", {
@@ -64,9 +49,8 @@ export default async function ConfirmationPage({
           }).format(new Date(segment.startTime))})`,
       )
       .join("\n"),
-  );
-  if (business.address)
-    calendarUrl.searchParams.set("location", business.address);
+    location: business.address,
+  });
 
   const formatter = new Intl.DateTimeFormat("hr-HR", {
     dateStyle: "long",
@@ -119,7 +103,7 @@ export default async function ConfirmationPage({
           </dl>
           <a
             className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground"
-            href={calendarUrl.toString()}
+            href={calendarUrl}
             target="_blank"
             rel="noreferrer"
           >

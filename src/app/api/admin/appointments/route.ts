@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AppointmentStatus } from "@prisma/client";
 import { getAllAppointments } from "~/lib/getAllAppointments";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { appointmentReadWhere } from "~/lib/authorization/scopes";
 import type { NextRequest } from "next/server";
@@ -14,6 +15,8 @@ export async function GET(request: NextRequest) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
 
   const timezone =
     context.activeLocation?.timezone ?? context.business.timezone;

@@ -7,6 +7,7 @@ import {
   resolveRequestedSlot,
   SchedulingError,
 } from "~/lib/scheduling/slotGenerator";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import {
   canManageAppointment,
@@ -38,6 +39,8 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const businessId = context.business.id;
 
   try {

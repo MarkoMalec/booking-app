@@ -4,32 +4,41 @@ import {
   ACTIVE_LOCATION_COOKIE,
   ADMIN_ROUTE_BUSINESS_HEADER,
   ADMIN_ROUTE_LOCATION_HEADER,
+  REQUEST_METHOD_HEADER,
   isLegacyAdminPathname,
   parseAdminPathname,
 } from "~/lib/admin/routes";
+import { ONBOARDING_PATH } from "~/lib/onboarding/paths";
 
 export default auth((req) => {
   const { nextUrl, auth: session } = req;
   const isLoggedIn = !!session;
-  const isSetupPage = nextUrl.pathname.startsWith("/admin");
+  const { pathname } = nextUrl;
 
-  if (isSetupPage && !isLoggedIn) {
-    const loginUrl = new URL("/prijava", nextUrl.origin);
-
-    return NextResponse.redirect(loginUrl);
+  // Authenticated APIs: stamp the method so the shared authorization helpers
+  // can tell a read from a write. Authentication itself stays with the route
+  // handlers, which already resolve the actor from the database.
+  if (pathname.startsWith("/api/")) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set(REQUEST_METHOD_HEADER, req.method);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  if (isLoggedIn && isLegacyAdminPathname(nextUrl.pathname)) {
+  const isProtectedPage =
+    pathname.startsWith("/admin") || pathname.startsWith(ONBOARDING_PATH);
+
+  if (isProtectedPage && !isLoggedIn) {
+    return NextResponse.redirect(new URL("/prijava", nextUrl.origin));
+  }
+
+  if (isLoggedIn && isLegacyAdminPathname(pathname)) {
     const redirectUrl = nextUrl.clone();
     redirectUrl.pathname = "/admin";
-    redirectUrl.searchParams.set(
-      "next",
-      nextUrl.pathname.slice("/admin/".length),
-    );
+    redirectUrl.searchParams.set("next", pathname.slice("/admin/".length));
     return NextResponse.redirect(redirectUrl);
   }
 
-  const routeScope = parseAdminPathname(nextUrl.pathname);
+  const routeScope = parseAdminPathname(pathname);
   if (isLoggedIn && routeScope) {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set(ADMIN_ROUTE_BUSINESS_HEADER, routeScope.businessSlug);
@@ -56,5 +65,16 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/prijava", "/admin/:path*"],
+  matcher: [
+    "/prijava",
+    "/pokretanje",
+    "/admin/:path*",
+    "/api/admin/:path*",
+    "/api/appointments/:path*",
+    "/api/services/:path*",
+    "/api/worker/:path*",
+    "/api/workers/:path*",
+    "/api/user/:path*",
+    "/api/users/:path*",
+  ],
 };

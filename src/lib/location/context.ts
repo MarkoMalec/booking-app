@@ -6,6 +6,9 @@ import {
   getAuthorizationActor,
   type AuthorizationActor,
 } from "~/lib/authorization/actor";
+import { getBusinessEntitlements } from "~/lib/billing/access";
+import type { Entitlements } from "~/lib/billing/entitlements";
+import { getOnboardingState, ONBOARDING_PATH } from "~/lib/onboarding/status";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { prisma } from "~/lib/prisma";
@@ -30,6 +33,8 @@ export type DashboardLocation = {
 
 export type DashboardContext = {
   actor: AuthorizationActor;
+  /** What this business' plan currently permits. */
+  entitlements: Entitlements;
   business: {
     id: string;
     slug: string;
@@ -68,6 +73,8 @@ export async function resolveDashboardContext(
   if (!business) return null;
   if (routeScope && business.slug !== routeScope.businessSlug) return null;
 
+  const entitlements = await getBusinessEntitlements(business.id);
+
   const locations = business.locations.filter((location) =>
     hasPermission(actor, PERMISSIONS.LOCATION_VIEW, {
       businessId: actor.businessId,
@@ -100,6 +107,7 @@ export async function resolveDashboardContext(
 
   return {
     actor,
+    entitlements,
     business: {
       id: business.id,
       slug: business.slug,
@@ -120,13 +128,26 @@ async function dashboardScopeFromHeaders() {
   return { businessSlug, locationSlug: locationSlug ?? undefined };
 }
 
+/**
+ * Where to send a user who has no usable actor -- somewhere they can act,
+ * rather than back to the sign-in page they just came from. A freshly
+ * registered owner has no membership yet, and bouncing them to `/prijava`
+ * would loop forever.
+ */
+async function missingActorDestination(): Promise<string> {
+  const state = await getOnboardingState();
+  if (state.status === "ANONYMOUS") return "/prijava";
+  if (state.status === "NEEDS_WORKSPACE") return ONBOARDING_PATH;
+  return "/prijava?reason=staff-required";
+}
+
 export const getDashboardPageContext = cache(async () => {
   const actor = await getAuthorizationActor();
-  if (!actor) redirect("/prijava");
+  if (!actor) redirect(await missingActorDestination());
   const routeScope = await dashboardScopeFromHeaders();
   const context = await resolveDashboardContext(actor, routeScope);
   if (!context && routeScope) notFound();
-  if (!context) redirect("/prijava?reason=staff-required");
+  if (!context) redirect(await missingActorDestination());
   return context;
 });
 

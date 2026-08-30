@@ -12,6 +12,7 @@ void test("public catalog is tenant and location scoped and excludes staff crede
         return {
           id: "business-a",
           slug: "emm-beauty",
+          subscription: { status: "ACTIVE", planKey: "standard" },
           settings: {
             businessName: "Emm Beauty",
             currency: "EUR",
@@ -130,5 +131,6 @@ void test("public catalog is tenant and location scoped and excludes staff crede
     },
   ]);
   assert.equal(catalog?.business.appearance.primaryColor, "#E5B585");
+  assert.equal(catalog?.business.demoMode, false);
   assert.equal(catalog?.categories[0]?.services[0]?.workers[0]?.name, "Mia");
 });

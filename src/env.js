@@ -22,6 +22,11 @@ export const env = createEnv({
       .string()
       .min(1)
       .default("http://localhost:3000"),
+    APP_URL: z.string().url().optional(),
+    CRON_SECRET: z.string().min(16).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.string().min(1).optional(),
+    EMAIL_REPLY_TO: z.string().email().optional(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -48,6 +53,11 @@ export const env = createEnv({
     AUTH_URL: process.env.AUTH_URL,
     DEFAULT_BUSINESS_SLUG: process.env.DEFAULT_BUSINESS_SLUG,
     PUBLIC_BOOKING_ALLOWED_ORIGINS: process.env.PUBLIC_BOOKING_ALLOWED_ORIGINS,
+    APP_URL: process.env.APP_URL,
+    CRON_SECRET: process.env.CRON_SECRET,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NODE_ENV: process.env.NODE_ENV,

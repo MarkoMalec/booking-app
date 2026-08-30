@@ -4,14 +4,6 @@
  */
 import "./src/env.js";
 
-const frameAncestors = (
-  process.env.PUBLIC_BOOKING_ALLOWED_ORIGINS ?? "http://localhost:3000"
-)
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean)
-  .join(" ");
-
 /** @type {import("next").NextConfig} */
 const config = {
   outputFileTracingRoot: process.cwd(),
@@ -27,23 +19,6 @@ const config = {
         pathname: "/**",
       },
     ],
-  },
-  async headers() {
-    const contentSecurityPolicy = `frame-ancestors 'self' ${frameAncestors}`;
-    return [
-      {
-        source: "/embed/:path*",
-        headers: [
-          { key: "Content-Security-Policy", value: contentSecurityPolicy },
-        ],
-      },
-      {
-        source: "/confirmation",
-        headers: [
-          { key: "Content-Security-Policy", value: contentSecurityPolicy },
-        ],
-      },
-    ];
   },
 };
 

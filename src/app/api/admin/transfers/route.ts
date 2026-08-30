@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { workerTransferCreateSchema } from "~/lib/organization/contracts";
 import { prisma } from "~/lib/prisma";
@@ -20,6 +21,8 @@ export async function GET() {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const candidateLocationIds = context.activeLocation
     ? [context.activeLocation.id]
     : context.locations.map((location) => location.id);
@@ -68,6 +71,8 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
   }
+  const subscriptionBlock = await subscriptionWriteBlock(context);
+  if (subscriptionBlock) return subscriptionBlock;
   const parsed = workerTransferCreateSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(

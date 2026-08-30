@@ -1,15 +1,18 @@
 "use server";
 
-import { LoginSchema, loginSchema } from "~/schema/login";
+import { loginSchema, type LoginSchema } from "~/schema/login";
 import { signIn } from "~/server/auth";
+import {
+  guardAuthAttempt,
+  LOGIN_THROTTLE,
+  resetAttempts,
+  throttleMessage,
+} from "~/lib/auth/rateLimit";
 
 export const login = async (formData: LoginSchema) => {
-  const email = formData["email"] as string;
-  const password = formData["password"] as string;
-
   const validatedFields = loginSchema.safeParse({
-    email: formData.email as string,
-    password: formData.password as string,
+    email: formData.email,
+    password: formData.password,
   });
 
   if (!validatedFields.success) {
@@ -19,21 +22,25 @@ export const login = async (formData: LoginSchema) => {
     };
   }
 
-  try {
-    const result = await signIn("credentials", {
-      redirect: false,
-      callbackUrl: "/admin",
-      email,
-      password,
-    });
+  const { email, password } = validatedFields.data;
 
-    if (result?.error) {
-      console.log('wrong');
-      return { error: "Pogrešna lozinka ili email" };
-    } else {
-      return { success: "Prijava uspješna" };
-    }
-  } catch {
-    return { error: "Prijava neuspješna" };
+  const { result: throttle, keys } = await guardAuthAttempt(
+    "login",
+    email,
+    LOGIN_THROTTLE,
+  );
+  if (!throttle.allowed) {
+    return { error: throttleMessage(throttle.retryAfterSeconds) };
   }
+
+  try {
+    // NextAuth v5 signals bad credentials by throwing `CredentialsSignin`
+    // rather than returning an error, so failure is handled in the catch.
+    await signIn("credentials", { redirect: false, email, password });
+  } catch {
+    return { error: "Pogrešna lozinka ili email" };
+  }
+
+  await Promise.all(keys.map(resetAttempts));
+  return { success: "Prijava uspješna" };
 };

@@ -44,7 +44,7 @@ export default async function SalonSettingsPage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-7 pb-12">
       <div>
-        <p className="text-sm font-medium text-primary">Postavke salona</p>
+        <p className="text-sm font-medium text-primary">Postavke poslovanja</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
           Podaci o poslovanju
         </h1>
