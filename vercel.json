@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/waitlist",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 1 * * *"
     }
   ]
 }
