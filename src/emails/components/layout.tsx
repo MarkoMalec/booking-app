@@ -32,6 +32,9 @@ table { border-collapse:collapse; }
 img { border:0; outline:none; text-decoration:none; -ms-interpolation-mode:bicubic; }
 a { text-decoration:none; }
 .sl-shell { width:${EMAIL_WIDTH}px; }
+.sl-account-hero { position:relative; overflow:hidden; height:238px; }
+.sl-account-copy { position:relative; z-index:2; box-sizing:border-box; width:64%; }
+.sl-account-mascot { position:absolute; z-index:1; right:2px; bottom:0; width:300px; transform:translateY(40%); }
 @media only screen and (max-width:620px) {
   .sl-shell { width:100% !important; }
   .sl-pad { padding-left:${Math.max(18, Math.round(theme.padding * 0.68))}px !important; padding-right:${Math.max(18, Math.round(theme.padding * 0.68))}px !important; }
@@ -39,6 +42,9 @@ a { text-decoration:none; }
   .sl-stack { display:block !important; width:100% !important; }
   .sl-stack-gap { padding-top:14px !important; }
   .sl-hide-sm { display:none !important; }
+  .sl-account-hero { height:252px !important; }
+  .sl-account-copy { width:100% !important; padding-bottom:34px !important; }
+  .sl-account-mascot { width:330px !important; right:-58px !important; opacity:.48 !important; transform:translateY(40%) !important; }
 }
 @media (prefers-color-scheme: dark) {
   .sl-keep { color-scheme:light only; }
@@ -117,9 +123,7 @@ function Preheader({ text }: { text: string }) {
       }}
     >
       {text}
-      <div
-        dangerouslySetInnerHTML={{ __html: "&nbsp;&zwnj;".repeat(60) }}
-      />
+      <div dangerouslySetInnerHTML={{ __html: "&nbsp;&zwnj;".repeat(60) }} />
     </div>
   );
 }
@@ -508,7 +512,11 @@ export function Spacer({ height }: { height: number }) {
   return (
     <tr>
       <td
-        style={{ height: `${height}px`, lineHeight: `${height}px`, fontSize: "1px" }}
+        style={{
+          height: `${height}px`,
+          lineHeight: `${height}px`,
+          fontSize: "1px",
+        }}
       >
         &nbsp;
       </td>

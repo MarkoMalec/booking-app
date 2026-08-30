@@ -1,12 +1,14 @@
 # Booking e-mail templates
 
-Seven transactional templates rendered to e-mail-safe HTML and sent with Resend.
-They are plain React components (`.tsx`) using table layout and inline styles —
-no React Email dependency — so they render identically in Gmail, Outlook,
-Apple Mail and mobile clients.
+Seven booking templates plus the platform account-verification template,
+rendered to e-mail-safe HTML and sent with Resend. They are plain React
+components (`.tsx`) using table layout and inline styles — no React Email
+dependency — so they render consistently in Gmail, Outlook, Apple Mail and
+mobile clients.
 
 ```
 src/emails/
+  account-verification.tsx fixed Sloth-branded account confirmation
   templates/           the seven e-mails
   components/          table-based building blocks (layout + content)
   theme.ts             design tokens + layout preset -> resolved theme
@@ -19,6 +21,14 @@ src/emails/
 
 ## Sending
 
+Account verification is rendered by `renderEmailVerification()` and sent by
+`sendEmailVerification()` in `~/lib/email/account`. It intentionally uses the
+fixed Sloth landing/dashboard palette rather than a business owner's editable
+branding. The mascot URL is resolved against the public verification URL so it
+is absolute in real inboxes.
+
+Booking messages use the configurable path below.
+
 ```ts
 import { sendBookingEmail } from "~/lib/email/send";
 
@@ -27,18 +37,38 @@ const result = await sendBookingEmail({
   type: "BOOKING_CONFIRMED", // or BOOKING_CHANGED / BOOKING_CANCELLED / BOOKING_REMINDER
   to: booking.email,
   data: {
-    business: { name, timezone, currency, contactPhone, contactEmail, websiteUrl },
+    business: {
+      name,
+      timezone,
+      currency,
+      contactPhone,
+      contactEmail,
+      websiteUrl,
+    },
     location: { name, address, contactPhone },
     booking: {
-      reference, customerName, startTime, endTime, totalPrice, note,
+      reference,
+      customerName,
+      startTime,
+      endTime,
+      totalPrice,
+      note,
       segments: [{ serviceName, workerName, startTime, endTime, price }],
     },
     previous: { startTime, endTime }, // BOOKING_CHANGED only
-    cancellationReason,               // BOOKING_CANCELLED only
-    waitlist: { window, serviceNames, workerName, respondBy, exclusive,
-                closedReason, actionUrl, declineUrl }, // WAITLIST_* only
+    cancellationReason, // BOOKING_CANCELLED only
+    waitlist: {
+      window,
+      serviceNames,
+      workerName,
+      respondBy,
+      exclusive,
+      closedReason,
+      actionUrl,
+      declineUrl,
+    }, // WAITLIST_* only
     manageUrl,
-    rebookUrl,                        // BOOKING_CANCELLED and WAITLIST_CLOSED
+    rebookUrl, // BOOKING_CANCELLED and WAITLIST_CLOSED
   },
 });
 
@@ -55,7 +85,11 @@ import { renderBookingEmail } from "~/emails";
 import { loadEmailTemplateSettings } from "~/lib/email/send";
 
 const settings = await loadEmailTemplateSettings(businessId);
-const { subject, html, text } = renderBookingEmail("BOOKING_REMINDER", data, settings);
+const { subject, html, text } = renderBookingEmail(
+  "BOOKING_REMINDER",
+  data,
+  settings,
+);
 ```
 
 All timestamps are ISO strings; every date is formatted in
@@ -63,15 +97,15 @@ All timestamps are ISO strings; every date is formatted in
 
 ## When each e-mail is sent
 
-| Template | Trigger | Controlled by |
-| --- | --- | --- |
-| Confirmed | A booking is created — public booking form or staff-created appointment | `emailAutomation.sendBookingConfirmed` (default on) |
-| Cancelled | Staff tick "Obavijesti klijenta" in the cancel dialog | Per action; the tick starts on/off per `notifyOnCancelByDefault` |
-| Reminder | The sweep at `/api/cron/booking-reminders` | `emailAutomation.sendBookingReminder` + `reminderLeadMinutes` (default 120) |
-| Changed | Only the explicit "Obavijesti klijenta o promjeni" action | Never automatic |
-| Lista čekanja — prijava | A client joins the waiting list | `emailAutomation.sendWaitlistJoined` (default on) |
-| Lista čekanja — oslobođen termin | A waiting-list offer is made | Never suppressed — it *is* the feature. Whether offers are made at all is the location's `waitlistMode` |
-| Lista čekanja — zatvoreno | A waiting-list request stops being open | `emailAutomation.sendWaitlistClosed` (default on) |
+| Template                         | Trigger                                                                 | Controlled by                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Confirmed                        | A booking is created — public booking form or staff-created appointment | `emailAutomation.sendBookingConfirmed` (default on)                                                     |
+| Cancelled                        | Staff tick "Obavijesti klijenta" in the cancel dialog                   | Per action; the tick starts on/off per `notifyOnCancelByDefault`                                        |
+| Reminder                         | The sweep at `/api/cron/booking-reminders`                              | `emailAutomation.sendBookingReminder` + `reminderLeadMinutes` (default 120)                             |
+| Changed                          | Only the explicit "Obavijesti klijenta o promjeni" action               | Never automatic                                                                                         |
+| Lista čekanja — prijava          | A client joins the waiting list                                         | `emailAutomation.sendWaitlistJoined` (default on)                                                       |
+| Lista čekanja — oslobođen termin | A waiting-list offer is made                                            | Never suppressed — it _is_ the feature. Whether offers are made at all is the location's `waitlistMode` |
+| Lista čekanja — zatvoreno        | A waiting-list request stops being open                                 | `emailAutomation.sendWaitlistClosed` (default on)                                                       |
 
 `~/lib/email/notifications` is the single entry point for all seven; it resolves
 the booking (or the waiting-list entry), applies the owner's rules and never
@@ -122,13 +156,13 @@ The waiting list has its own, more frequent sweep at `/api/cron/waitlist`.
 
 ## Configuration
 
-| Env | Purpose |
-| --- | --- |
-| `RESEND_API_KEY` | Resend API key. Missing key → `{ ok: false, reason: "NOT_CONFIGURED" }`. |
-| `EMAIL_FROM` | Sender on a domain verified in Resend, e.g. `Emm Beauty <termini@emmbeauty.hr>`. |
-| `EMAIL_REPLY_TO` | Optional default reply-to. |
-| `APP_URL` | Absolute origin for links inside e-mails (falls back to `AUTH_URL`). |
-| `CRON_SECRET` | Shared secret for the reminder and waiting-list sweeps. |
+| Env              | Purpose                                                                          |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `RESEND_API_KEY` | Resend API key. Missing key → `{ ok: false, reason: "NOT_CONFIGURED" }`.         |
+| `EMAIL_FROM`     | Sender on a domain verified in Resend, e.g. `Emm Beauty <termini@emmbeauty.hr>`. |
+| `EMAIL_REPLY_TO` | Optional default reply-to.                                                       |
+| `APP_URL`        | Absolute origin for links inside e-mails (falls back to `AUTH_URL`).             |
+| `CRON_SECRET`    | Shared secret for the reminder and waiting-list sweeps.                          |
 
 ## Owner-editable design
 
@@ -153,9 +187,10 @@ templates need no changes.
 
 - Live, inside the dashboard: the editor's preview panel posts the draft to
   `/api/admin/settings/email-templates/preview` and renders the real template.
-- On disk: `npm run emails:preview` writes every template × layout to
-  `email-preview/` with an `index.html` gallery. Add a layout name to render
-  only that one, e.g. `npm run emails:preview -- kyoto`.
+- On disk: `npm run emails:preview` writes the account-verification email and
+  every booking template × layout to `email-preview/` with an `index.html`
+  gallery. Add a layout name to render only that booking layout, e.g.
+  `npm run emails:preview -- kyoto`.
 
 ## Notes
 

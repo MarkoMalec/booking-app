@@ -1,5 +1,6 @@
 /**
- * Renders every booking e-mail template into ./email-preview so the templates
+ * Renders every booking e-mail template plus the Sloth account verification
+ * e-mail into ./email-preview so the templates
  * can be opened in a browser or forwarded to a real inbox for client testing.
  *
  *   npm run emails:preview
@@ -17,10 +18,13 @@ import {
 } from "../src/lib/email/design.ts";
 import { bookingEmailPreviewData } from "../src/emails/preview-data.ts";
 import { renderBookingEmail } from "../src/emails/render.tsx";
+import { renderEmailVerification } from "../src/emails/account-verification.tsx";
 
 const forcedLayout = process.argv[2]?.toUpperCase() as EmailLayout | undefined;
 if (forcedLayout && !EMAIL_LAYOUTS.includes(forcedLayout)) {
-  console.error(`Unknown layout "${forcedLayout}". Use one of: ${EMAIL_LAYOUTS.join(", ")}`);
+  console.error(
+    `Unknown layout "${forcedLayout}". Use one of: ${EMAIL_LAYOUTS.join(", ")}`,
+  );
   process.exit(1);
 }
 
@@ -50,6 +54,29 @@ for (const type of EMAIL_TEMPLATE_TYPES) {
     });
   }
 }
+
+const verification = renderEmailVerification({
+  name: "Ana Kovač",
+  url: "https://app.sloth.hr/potvrda-racuna?token=preview-token",
+  // Relative only for the on-disk preview. sendEmailVerification supplies the
+  // public absolute URL used by real inboxes.
+  imageUrl: "../public/assets/sloth-poses/sloth-waving.png",
+});
+writeFileSync(
+  join(outputDirectory, "email-verification.html"),
+  verification.html,
+  "utf8",
+);
+writeFileSync(
+  join(outputDirectory, "email-verification.txt"),
+  verification.text,
+  "utf8",
+);
+written.unshift({
+  file: "email-verification.html",
+  label: "Sloth račun · potvrda email adrese",
+  subject: verification.subject,
+});
 
 writeFileSync(
   join(outputDirectory, "index.html"),
