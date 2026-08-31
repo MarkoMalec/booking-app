@@ -24,6 +24,8 @@ import {
 
 import { LocationSwitcher } from "~/components/admin/LocationSwitcher";
 import { NavMain, type NavItem } from "~/components/nav-main";
+import { NavSetupWizard } from "~/components/nav-setup-wizard";
+import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
 import { NavUser } from "~/components/nav-user";
 import { resolveActiveNavUrl } from "~/lib/admin/routes";
 import {
@@ -50,6 +52,7 @@ export function AppSidebar({
   canManageLocations,
   canManagePermissions,
   canManageTransfers,
+  setupWizard,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name?: string | null; email?: string | null; image?: string | null };
@@ -69,6 +72,16 @@ export function AppSidebar({
   canManageLocations: boolean;
   canManagePermissions: boolean;
   canManageTransfers: boolean;
+  /**
+   * Present only while the setup guide is active for this business. Absent —
+   * finished, dismissed, or the reader cannot manage business settings — and
+   * the entry simply is not in the menu.
+   */
+  setupWizard: {
+    requiredRemaining: number;
+    resolvedTasks: number;
+    totalTasks: number;
+  } | null;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -262,15 +275,22 @@ export function AppSidebar({
   ];
   // Resolved once across every group: a group on its own cannot tell that a
   // deeper page belongs to an entry in a different group.
+  // The guide is not in any group, but it must still be one of the candidates:
+  // left out, `/vodic` would fall back to its nearest ancestor and light up
+  // "Pregled" instead.
+  const wizardUrl = url(`/${SETUP_WIZARD_PATH}`);
   const activeUrl = resolveActiveNavUrl(
     pathname,
     searchParams.toString(),
-    groups.flatMap((group) =>
-      group.items.flatMap((item) => [
-        item.url,
-        ...(item.items?.map((subItem) => subItem.url) ?? []),
-      ]),
-    ),
+    [
+      ...(setupWizard ? [wizardUrl] : []),
+      ...groups.flatMap((group) =>
+        group.items.flatMap((item) => [
+          item.url,
+          ...(item.items?.map((subItem) => subItem.url) ?? []),
+        ]),
+      ),
+    ],
   );
 
   return (
@@ -285,6 +305,15 @@ export function AppSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
+        {setupWizard && (
+          <NavSetupWizard
+            href={wizardUrl}
+            isActive={activeUrl === wizardUrl}
+            requiredRemaining={setupWizard.requiredRemaining}
+            resolvedTasks={setupWizard.resolvedTasks}
+            totalTasks={setupWizard.totalTasks}
+          />
+        )}
         {groups.map(
           (group) =>
             group.items.length > 0 && (

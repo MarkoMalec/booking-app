@@ -80,6 +80,17 @@ void test("staff appointment updates accept lifecycle status changes", () => {
   assert.equal(result.success, true);
 });
 
+void test("staff appointment updates can explicitly de-assign a client", () => {
+  const result = modifyAppointmentSchema.safeParse({
+    ...schedulingFields,
+    id: "cm7w3pdo0006128v6vn1s8z5",
+    clientId: null,
+  });
+
+  assert.equal(result.success, true);
+  if (result.success) assert.equal(result.data.clientId, null);
+});
+
 void test("staff appointment updates accept an explicit resized end time", () => {
   const result = modifyAppointmentSchema.safeParse({
     ...schedulingFields,

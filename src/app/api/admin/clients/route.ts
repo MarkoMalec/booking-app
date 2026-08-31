@@ -19,6 +19,83 @@ function duplicateResponse() {
   );
 }
 
+export async function GET(request: NextRequest) {
+  const context = await getDashboardApiContext();
+  if (!context) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 },
+    );
+  }
+  if (
+    !hasPermission(context.actor, PERMISSIONS.CLIENTS_VIEW, {
+      businessId: context.business.id,
+      locationId: context.activeLocation?.id,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "Nemate pravo pregledavati klijente." },
+      { status: 403 },
+    );
+  }
+
+  const search = (request.nextUrl.searchParams.get("search") ?? "")
+    .trim()
+    .slice(0, 100);
+  const requestedPage = Number.parseInt(
+    request.nextUrl.searchParams.get("page") ?? "1",
+    10,
+  );
+  const page = Number.isInteger(requestedPage) ? Math.max(1, requestedPage) : 1;
+  const pageSize = 10;
+  const phoneSearch = search.replace(/[^0-9]/g, "");
+  const where: Prisma.ClientWhereInput = {
+    businessId: context.business.id,
+    deletedAt: null,
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { email: { contains: search, mode: "insensitive" } },
+            { phone: { contains: search, mode: "insensitive" } },
+            ...(phoneSearch
+              ? [{ normalizedPhone: { contains: phoneSearch } }]
+              : []),
+          ],
+        }
+      : {}),
+  };
+  const total = await prisma.client.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const clients = await prisma.client.findMany({
+    where,
+    orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+    skip: (safePage - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      email: true,
+      _count: { select: { appointments: true } },
+    },
+  });
+
+  return NextResponse.json({
+    clients: clients.map((client) => ({
+      id: client.id,
+      name: client.name,
+      phone: client.phone,
+      email: client.email,
+      appointmentCount: client._count.appointments,
+    })),
+    page: safePage,
+    pageCount,
+    total,
+  });
+}
+
 export async function POST(request: NextRequest) {
   const context = await getDashboardApiContext();
   if (!context) {

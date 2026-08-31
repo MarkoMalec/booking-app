@@ -177,22 +177,31 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
               excludeAppointmentId: parsed.data.id,
             })
           : [];
-      const selectedClient = parsed.data.clientId
+      const clientAssignmentProvided = Object.prototype.hasOwnProperty.call(
+        parsed.data,
+        "clientId",
+      );
+      const requestedClientId = parsed.data.clientId;
+      const selectedClient = requestedClientId
         ? await transaction.client.findFirst({
             where: {
-              id: parsed.data.clientId,
+              id: requestedClientId,
               businessId,
               deletedAt: null,
             },
           })
         : null;
-      if (parsed.data.clientId && !selectedClient) return null;
+      if (requestedClientId && !selectedClient) {
+        return "CLIENT_NOT_FOUND" as const;
+      }
       const sharedData = {
         name: selectedClient?.name ?? parsed.data.name,
         description:
           parsed.data.description.length > 0 ? parsed.data.description : null,
         phone: selectedClient?.phone ?? parsed.data.phone,
-        ...(parsed.data.clientId ? { clientId: parsed.data.clientId } : {}),
+        ...(clientAssignmentProvided
+          ? { clientId: requestedClientId ?? null }
+          : {}),
         ...(parsed.data.email !== undefined
           ? {
               email:
@@ -212,7 +221,9 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
             ...(sharedData.email !== undefined
               ? { email: sharedData.email }
               : {}),
-            ...(parsed.data.clientId ? { clientId: parsed.data.clientId } : {}),
+            ...(clientAssignmentProvided
+              ? { clientId: requestedClientId ?? null }
+              : {}),
             ...(statusChanged ? { status: targetStatus } : {}),
             ...(scheduleChanged && existing.booking.appointments.length === 1
               ? {
@@ -300,6 +311,12 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(
         { error: "You cannot override appointment conflicts." },
         { status: 403 },
+      );
+    }
+    if (result === "CLIENT_NOT_FOUND") {
+      return NextResponse.json(
+        { error: "Odabrani klijent više ne postoji." },
+        { status: 404 },
       );
     }
     if (!result)

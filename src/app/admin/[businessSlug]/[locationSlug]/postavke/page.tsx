@@ -25,6 +25,9 @@ import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS, type Permission } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
+import { SetupWizardToggle } from "~/components/setup-wizard/SetupWizardToggle";
+import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
+import { getSetupWizardSummary } from "~/lib/setup-wizard/status";
 
 type SettingsSection = {
   title: string;
@@ -145,6 +148,7 @@ const groups: Array<{ title: string; sections: SettingsSection[] }> = [
 
 export default async function SettingsPage() {
   const context = await getDashboardPageContext();
+  const wizard = await getSetupWizardSummary(context);
   const scopedAdminPath = (path: string) =>
     adminPath(
       context.business.slug,
@@ -182,6 +186,14 @@ export default async function SettingsPage() {
           poslovanja i pojedine lokacije jasno su odvojene.
         </p>
       </div>
+
+      {wizard && (
+        <SetupWizardToggle
+          active={wizard.active}
+          completed={wizard.state.completedAt !== null}
+          href={scopedAdminPath(SETUP_WIZARD_PATH)}
+        />
+      )}
 
       {visibleGroups.length > 0 ? (
         visibleGroups.map((group) => (

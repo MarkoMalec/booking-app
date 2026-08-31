@@ -14,6 +14,7 @@ import { auth } from "~/server/auth";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { PlanStatusBanner } from "~/components/billing/PlanStatusBanner";
+import { getSetupWizardSummary } from "~/lib/setup-wizard/status";
 import { prisma } from "~/lib/prisma";
 
 export default async function BusinessDashboardLayout({
@@ -36,6 +37,9 @@ export default async function BusinessDashboardLayout({
     );
 
   const canViewWaitlist = hasAtAnyLocation(PERMISSIONS.WAITLIST_VIEW);
+  // Null whenever the guide has no business being in this menu: finished,
+  // switched off, or the reader is not the person who sets the business up.
+  const wizard = await getSetupWizardSummary(context);
   const waitlistOpenCount = canViewWaitlist
     ? await prisma.waitlistEntry.count({
         where: {
@@ -87,6 +91,15 @@ export default async function BusinessDashboardLayout({
               PERMISSIONS.PERMISSIONS_MANAGE,
             )}
             canManageTransfers={hasAtAnyLocation(PERMISSIONS.TRANSFERS_CREATE)}
+            setupWizard={
+              wizard?.active
+                ? {
+                    requiredRemaining: wizard.requiredRemaining,
+                    resolvedTasks: wizard.resolvedTasks,
+                    totalTasks: wizard.totalTasks,
+                  }
+                : null
+            }
           />
           {/*
             The shell is exactly one viewport tall and never scrolls: the page

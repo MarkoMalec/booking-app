@@ -191,6 +191,7 @@ export const createAdminAppointmentSchema = z
 
 export const modifyAppointmentSchema = createAdminAppointmentSchema.extend({
   id: z.string().cuid(),
+  clientId: z.string().min(1).max(64).nullable().optional(),
   endTime: z.coerce.date().optional(),
   status: z.nativeEnum(AppointmentStatus).optional(),
 });

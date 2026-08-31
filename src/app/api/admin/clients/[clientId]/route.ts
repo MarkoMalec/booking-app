@@ -1,8 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { AppointmentStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
+import { appointmentReadWhere } from "~/lib/authorization/scopes";
 import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { archiveClients } from "~/lib/clients/archive";
 import { getDashboardApiContext } from "~/lib/location/context";
@@ -20,6 +21,128 @@ function duplicateResponse() {
     { error: "Klijent s ovim telefonom ili e-mail adresom već postoji." },
     { status: 409 },
   );
+}
+
+const schedulerAppointmentSelect = {
+  id: true,
+  startTime: true,
+  endTime: true,
+  status: true,
+  service: { select: { name: true } },
+  worker: { select: { user: { select: { name: true } } } },
+  location: { select: { name: true } },
+} satisfies Prisma.AppointmentSelect;
+
+export async function GET(_request: NextRequest, context: Context) {
+  const dashboard = await getDashboardApiContext();
+  if (!dashboard) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 },
+    );
+  }
+  if (
+    !hasPermission(dashboard.actor, PERMISSIONS.CLIENTS_VIEW, {
+      businessId: dashboard.business.id,
+      locationId: dashboard.activeLocation?.id,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "Nemate pravo pregledavati klijente." },
+      { status: 403 },
+    );
+  }
+
+  const clientId = (await context.params).clientId;
+  const now = new Date();
+  const appointmentScope = {
+    AND: [appointmentReadWhere(dashboard), { clientId }],
+  } satisfies Prisma.AppointmentWhereInput;
+  const [
+    client,
+    futureAppointments,
+    pastAppointments,
+    appointmentCount,
+    completedCount,
+  ] = await Promise.all([
+    prisma.client.findFirst({
+      where: {
+        id: clientId,
+        businessId: dashboard.business.id,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        notes: true,
+        createdAt: true,
+      },
+    }),
+    prisma.appointment.findMany({
+      where: {
+        ...appointmentScope,
+        startTime: { gte: now },
+        status: {
+          notIn: [
+            AppointmentStatus.CANCELLED_CLIENT,
+            AppointmentStatus.CANCELLED_SALON,
+          ],
+        },
+      },
+      orderBy: { startTime: "asc" },
+      take: 3,
+      select: schedulerAppointmentSelect,
+    }),
+    prisma.appointment.findMany({
+      where: { ...appointmentScope, startTime: { lt: now } },
+      orderBy: { startTime: "desc" },
+      take: 3,
+      select: schedulerAppointmentSelect,
+    }),
+    prisma.appointment.count({ where: appointmentScope }),
+    prisma.appointment.count({
+      where: {
+        ...appointmentScope,
+        status: AppointmentStatus.COMPLETED,
+      },
+    }),
+  ]);
+
+  if (!client) {
+    return NextResponse.json(
+      { error: "Klijent nije pronađen." },
+      { status: 404 },
+    );
+  }
+
+  const serializeAppointment = (
+    appointment: (typeof futureAppointments)[number],
+  ) => ({
+    id: appointment.id,
+    startTime: appointment.startTime.toISOString(),
+    endTime: appointment.endTime.toISOString(),
+    status: appointment.status,
+    serviceName: appointment.service.name,
+    workerName: appointment.worker.user.name ?? "Djelatnik",
+    locationName: appointment.location.name,
+  });
+
+  return NextResponse.json({
+    client: {
+      id: client.id,
+      name: client.name,
+      phone: client.phone,
+      email: client.email,
+      notes: client.notes,
+      createdAt: client.createdAt.toISOString(),
+      appointmentCount,
+      completedCount,
+      futureAppointments: futureAppointments.map(serializeAppointment),
+      pastAppointments: pastAppointments.map(serializeAppointment),
+    },
+  });
 }
 
 export async function PATCH(request: NextRequest, context: Context) {

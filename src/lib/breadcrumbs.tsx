@@ -35,6 +35,7 @@ const BreadcrumbNavigation = ({ className }: BreadcrumbNavigationProps) => {
 
     const labels: Record<string, string> = {
       admin: "Admin",
+      vodic: "Vodič za postavljanje",
       termini: "Termini",
       kalendar: "Kalendar",
       djelatnici: "Djelatnici",

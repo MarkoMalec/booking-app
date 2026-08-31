@@ -12,6 +12,7 @@ import {
   type SchedulerEvent,
   type SchedulerEventChange,
   type SchedulerEventEditRequest,
+  type SchedulerEventEditorFieldRenderArgs,
   type SchedulerId,
   type SchedulerResource,
   type SchedulerSlotSelection,
@@ -22,6 +23,10 @@ import {
   useAppointmentNotifications,
   type CancelConfirmation,
 } from "~/components/admin/notifications";
+import {
+  SchedulerClientCard,
+  type SchedulerClientSelection,
+} from "~/components/admin/clients/SchedulerClientCard";
 import { useAppointmentRealtime } from "~/lib/hooks/useAppointmentRealtime";
 import type { AppointmentRealtimeChange } from "~/lib/realtime/appointmentPayload";
 import {
@@ -90,6 +95,7 @@ interface SchedulerPreviewClientProps {
   locationId: string | null;
   realtimeTopics: string[];
   canManageAppointments: boolean;
+  canViewClients: boolean;
   allowEventOverlap: boolean;
   timeZone: string;
   slotDuration: number;
@@ -128,6 +134,7 @@ export function SchedulerPreviewClient({
   locationId,
   realtimeTopics,
   canManageAppointments,
+  canViewClients,
   allowEventOverlap,
   timeZone,
   slotDuration,
@@ -386,6 +393,12 @@ export function SchedulerPreviewClient({
       throw new Error("Djelatnik ili usluga nisu ispravno odabrani.");
     }
     const values = update.values ?? {};
+    const clientAssignmentProvided = Object.prototype.hasOwnProperty.call(
+      values,
+      "clientId",
+    );
+    const clientId =
+      typeof values.clientId === "string" ? values.clientId : null;
     return {
       id: String(event.id),
       locationId: appointment.locationId ?? locationId ?? undefined,
@@ -402,7 +415,7 @@ export function SchedulerPreviewClient({
       ...(update.allowOverlap
         ? { overlapReason: "Manual scheduler overlap override" }
         : {}),
-      ...(appointment.clientId ? { clientId: appointment.clientId } : {}),
+      ...(clientAssignmentProvided ? { clientId } : {}),
     };
   };
 
@@ -665,6 +678,14 @@ export function SchedulerPreviewClient({
     if (!appointment) {
       throw new Error("Terminu nedostaju podaci potrebni za spremanje.");
     }
+    const clientAssignmentProvided = Object.prototype.hasOwnProperty.call(
+      request.values,
+      "clientId",
+    );
+    const nextClientId =
+      typeof request.values.clientId === "string"
+        ? request.values.clientId
+        : null;
     const optimisticAppointment: AppointmentRecord = {
       ...appointment,
       name: request.title,
@@ -678,6 +699,7 @@ export function SchedulerPreviewClient({
         request.values.description ?? appointment.description ?? "",
       ),
       status: targetStatus,
+      clientId: clientAssignmentProvided ? nextClientId : appointment.clientId,
     };
     const optimisticEvent = appointmentToEvent(optimisticAppointment);
     try {
@@ -830,30 +852,50 @@ export function SchedulerPreviewClient({
         firstDayOfWeek={1}
         persistenceKey="booking-app:scheduler-preview:view"
         settings={{
-          resourceGrouping: true,
+          resourceGrouping: {
+            enabled: true,
+            labels: {
+              title: "Grupiranje resursa",
+              description:
+                "Odaberite po kojim se resursima raspored vizualno razdvaja.",
+              grouped: "Prikazano",
+              ungrouped: "Skriveno",
+              atLeastOneResource:
+                "Najmanje jedna razina resursa mora ostati prikazana.",
+              chooseResourcesTitle: "Odaberite podatke termina",
+              chooseResourcesDescription:
+                "Odaberite skrivene resurse potrebne za stvaranje termina.",
+              createEvent: "Stvori termin",
+              cancel: "Odustani",
+            },
+          },
+          resourceSeparators: {
+            enabled: true,
+            labels: {
+              title: "Razdjelnici resursa",
+              description:
+                "Dodajte jasnu granicu pri promjeni odabrane grupe resursa.",
+              showSeparators: "Prikaži razdjelnike",
+              separatorResource: "Razdvoji prema",
+              separatorThickness: "Debljina",
+              separatorColor: "Boja",
+              on: "Uključeno",
+              off: "Isključeno",
+            },
+          },
           persistenceKey: "booking-app:scheduler-preview:settings",
           labels: {
             title: "Postavke rasporeda",
             description: "Prilagodite način prikaza rasporeda na ovom uređaju.",
-            resourceGrouping: "Grupiranje resursa",
-            resourceGroupingDescription:
-              "Odaberite po kojim se resursima raspored vizualno razdvaja.",
             settingsButton: "Postavke rasporeda",
             close: "Zatvori",
-            grouped: "Prikazano",
-            ungrouped: "Skriveno",
-            atLeastOneResource:
-              "Najmanje jedna razina resursa mora ostati prikazana.",
-            chooseResourcesTitle: "Odaberite podatke termina",
-            chooseResourcesDescription:
-              "Odaberite skrivene resurse potrebne za stvaranje termina.",
-            createEvent: "Stvori termin",
-            cancel: "Odustani",
           },
         }}
         todayLabel="Danas"
         previousLabel="Prethodno razdoblje"
         nextLabel="Sljedeće razdoblje"
+        fullscreenLabel="Prikaži preko cijelog zaslona"
+        exitFullscreenLabel="Izađi iz prikaza preko cijelog zaslona"
         startTime="00:00"
         endTime="23:59"
         slotDuration={slotDuration}
@@ -877,7 +919,7 @@ export function SchedulerPreviewClient({
           canManageAppointments
             ? {
                 resourceFieldMode: "separate",
-                mode: "auto",
+                mode: "dialog",
                 placement: "right",
                 labels: {
                   title: "Uredi termin",
@@ -912,22 +954,56 @@ export function SchedulerPreviewClient({
                       </button>
                     ),
                   },
-                  {
-                    name: "phone",
-                    label: "Telefon",
-                    type: "tel",
-                  },
-                  {
-                    name: "email",
-                    label: "E-mail",
-                    type: "email",
-                  },
-                  {
-                    name: "description",
-                    label: "Napomena",
-                    type: "textarea",
-                    placeholder: "Dodatna napomena o terminu…",
-                  },
+                  ...(canViewClients
+                    ? [
+                        {
+                          name: "clientId",
+                          label: "Klijent",
+                          getValue: (
+                            event: SchedulerEvent<AppointmentRecord>,
+                          ) => event.data?.clientId ?? null,
+                          render: ({
+                            value,
+                            setValue,
+                            setFieldValue,
+                            updateDraft,
+                          }: SchedulerEventEditorFieldRenderArgs<AppointmentRecord>) => (
+                            <SchedulerClientCard
+                              clientId={
+                                typeof value === "string" ? value : null
+                              }
+                              timeZone={timeZone}
+                              onClientChange={(
+                                client: SchedulerClientSelection | null,
+                              ) => {
+                                setValue(client?.id ?? null);
+                                if (!client) return;
+                                updateDraft({ title: client.name });
+                                setFieldValue("phone", client.phone ?? "");
+                                setFieldValue("email", client.email ?? "");
+                              }}
+                            />
+                          ),
+                        },
+                      ]
+                    : [
+                        {
+                          name: "phone",
+                          label: "Telefon",
+                          type: "tel" as const,
+                        },
+                        {
+                          name: "email",
+                          label: "E-mail",
+                          type: "email" as const,
+                        },
+                        {
+                          name: "description",
+                          label: "Napomena",
+                          type: "textarea" as const,
+                          placeholder: "Dodatna napomena o terminu…",
+                        },
+                      ]),
                   {
                     name: "status",
                     label: "Status",

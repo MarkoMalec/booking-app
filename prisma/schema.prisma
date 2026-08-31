@@ -674,6 +674,10 @@ model BusinessSettings {
   emailDesign                Json?
   emailTemplates             Json?
   emailAutomation            Json?
+  /// Dashboard setup guide state: `{ dismissedAt, completedAt, skippedSteps,
+  /// lastStepId }`, parsed by `lib/setup-wizard/state`. NULL means a business
+  /// that has never touched the guide, which is exactly when it should show.
+  setupWizard                Json?
   openingHours               BusinessOpeningHour[]
   closures                   BusinessClosure[]
   updatedAt                  DateTime              @updatedAt

@@ -147,6 +147,11 @@ export default async function SchedulerPreviewPage() {
         PERMISSIONS.APPOINTMENTS_MANAGE_OWN,
         permissionResource,
       ));
+  const canViewClients = hasPermission(
+    context.actor,
+    PERMISSIONS.CLIENTS_VIEW,
+    permissionResource,
+  );
   const allowEventOverlap =
     !!locationId &&
     hasPermission(
@@ -192,6 +197,7 @@ export default async function SchedulerPreviewPage() {
         locationId={locationId ?? null}
         realtimeTopics={realtimeTopics}
         canManageAppointments={canManageAppointments}
+        canViewClients={canViewClients}
         allowEventOverlap={allowEventOverlap}
         timeZone={timeZone}
         slotDuration={settings?.slotIntervalMinutes ?? 15}
