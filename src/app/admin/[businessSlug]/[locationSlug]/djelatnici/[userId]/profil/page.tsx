@@ -4,6 +4,7 @@ import { getWorkerSummary } from "~/lib/admin/getWorkerDetail";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
+import { normalizeHexColor } from "~/lib/colors";
 
 export default async function ProfilTab({
   params,
@@ -39,7 +40,7 @@ export default async function ProfilTab({
         email: user.email ?? "",
         phone: user.phone ?? "",
         bio: user.bio ?? "",
-        color: user.workerProfile.color ?? "#111827",
+        color: normalizeHexColor(user.workerProfile.color, "#111827"),
         password: "",
       }}
     />

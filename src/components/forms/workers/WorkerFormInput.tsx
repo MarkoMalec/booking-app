@@ -118,6 +118,7 @@ const WorkerFormInput: React.FC<UserFormInputProps> = ({
                 </Button>
               </div>
             </FormControl>
+            <FormMessage />
           </FormItem>
         )}
       />
@@ -142,6 +143,7 @@ const WorkerFormInput: React.FC<UserFormInputProps> = ({
               <Input type={type} placeholder={placeholder} {...field} />
             )}
           </FormControl>
+          <FormMessage />
         </FormItem>
       )}
     />

@@ -1,24 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Clock3,
+  FolderOpen,
   LoaderCircle,
   Pencil,
   Plus,
   Scissors,
   Tags,
+  Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +22,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -38,6 +33,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import { plural } from "~/lib/dashboard/labels";
 
 type Category = { id: string; name: string };
 type ServiceItem = {
@@ -78,15 +74,49 @@ export function ServiceManager({
   const [editorOpen, setEditorOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [categoryName, setCategoryName] = useState("");
+  const [confirmCategoryDelete, setConfirmCategoryDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
+
+  /**
+   * One section per category, in the order the categories are listed, with the
+   * uncategorised services last so nothing is hidden from the overview.
+   */
+  const groups = useMemo(() => {
+    const byCategory = new Map<string | null, ServiceItem[]>();
+    for (const service of initialServices) {
+      const key = service.categoryId ?? null;
+      byCategory.set(key, [...(byCategory.get(key) ?? []), service]);
+    }
+    const sections = initialCategories.map((category) => ({
+      category,
+      services: byCategory.get(category.id) ?? [],
+    }));
+    const uncategorised = byCategory.get(null) ?? [];
+    return uncategorised.length
+      ? [...sections, { category: null, services: uncategorised }]
+      : sections;
+  }, [initialCategories, initialServices]);
 
   const openCreate = () => {
     setEditingId(null);
     setDraft(emptyDraft);
     setEditorOpen(true);
+  };
+  const openCategoryCreate = () => {
+    setEditingCategory(null);
+    setCategoryName("");
+    setConfirmCategoryDelete(false);
+    setCategoryOpen(true);
+  };
+  const openCategoryEdit = (category: Category) => {
+    setEditingCategory(category);
+    setCategoryName(category.name);
+    setConfirmCategoryDelete(false);
+    setCategoryOpen(true);
   };
   const openEdit = (service: ServiceItem) => {
     setEditingId(service.id);
@@ -132,24 +162,60 @@ export function ServiceManager({
     }
   };
 
-  const createCategory = async () => {
+  const saveCategory = async () => {
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/service-categories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: categoryName }),
-      });
+      const response = await fetch(
+        editingCategory
+          ? `/api/admin/service-categories/${editingCategory.id}`
+          : "/api/admin/service-categories",
+        {
+          method: editingCategory ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: categoryName }),
+        },
+      );
       const body = (await response.json()) as { error?: string };
       if (!response.ok)
-        throw new Error(body.error ?? "Kreiranje nije uspjelo.");
-      toast.success("Kategorija je kreirana.");
+        throw new Error(body.error ?? "Spremanje nije uspjelo.");
+      toast.success(
+        editingCategory
+          ? "Kategorija je ažurirana."
+          : "Kategorija je kreirana.",
+      );
       setCategoryName("");
+      setEditingCategory(null);
       setCategoryOpen(false);
       router.refresh();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Kreiranje nije uspjelo.",
+        error instanceof Error ? error.message : "Spremanje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteCategory = async () => {
+    if (!editingCategory) return;
+    setSaving(true);
+    try {
+      const response = await fetch(
+        `/api/admin/service-categories/${editingCategory.id}`,
+        { method: "DELETE" },
+      );
+      const body = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Brisanje nije uspjelo.");
+      toast.success(
+        "Kategorija je obrisana. Usluge su premještene u „Bez kategorije”.",
+      );
+      setEditingCategory(null);
+      setConfirmCategoryDelete(false);
+      setCategoryOpen(false);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Brisanje nije uspjelo.",
       );
     } finally {
       setSaving(false);
@@ -169,36 +235,14 @@ export function ServiceManager({
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:shrink-0">
-          <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="flex-1 sm:flex-none">
-                <Tags />
-                Nova kategorija
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
-              <DialogHeader>
-                <DialogTitle>Nova kategorija</DialogTitle>
-                <DialogDescription>
-                  Grupirajte povezane usluge radi lakšeg upravljanja.
-                </DialogDescription>
-              </DialogHeader>
-              <Field label="Naziv kategorije">
-                <Input
-                  value={categoryName}
-                  onChange={(event) => setCategoryName(event.target.value)}
-                />
-              </Field>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button
-                  onClick={createCategory}
-                  disabled={saving || categoryName.trim().length < 2}
-                >
-                  {saving && <LoaderCircle className="animate-spin" />}Kreiraj
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <Button
+            variant="outline"
+            className="flex-1 sm:flex-none"
+            onClick={openCategoryCreate}
+          >
+            <Tags />
+            Nova kategorija
+          </Button>
           <Button className="flex-1 sm:flex-none" onClick={openCreate}>
             <Plus />
             Nova usluga
@@ -206,7 +250,7 @@ export function ServiceManager({
         </div>
       </div>
 
-      {initialServices.length === 0 ? (
+      {initialServices.length === 0 && initialCategories.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center py-14 text-center">
             <div className="rounded-full bg-primary/10 p-3 text-primary">
@@ -223,55 +267,93 @@ export function ServiceManager({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {initialServices.map((service) => (
-            <Card
-              key={service.id}
-              className="group border-border/70 shadow-sm transition hover:border-primary/30 hover:shadow-md"
-            >
-              <CardHeader>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <CardTitle className="text-lg">{service.name}</CardTitle>
-                    <CardDescription className="mt-1">
-                      {service.category?.name ?? "Bez kategorije"}
-                    </CardDescription>
-                  </div>
+        <div className="space-y-8">
+          {groups.map((group) => (
+            <section key={group.category?.id ?? "uncategorised"}>
+              <div className="mb-3 flex flex-wrap items-center gap-2 border-b pb-2">
+                <FolderOpen className="size-4 shrink-0 text-primary" />
+                <h2 className="min-w-0 text-lg font-semibold tracking-tight">
+                  {group.category?.name ?? "Bez kategorije"}
+                </h2>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {group.services.length}{" "}
+                  {plural(group.services.length, "usluga", "usluge", "usluga")}
+                </span>
+                {group.category && (
                   <Button
-                    size="icon"
+                    size="sm"
                     variant="ghost"
-                    onClick={() => openEdit(service)}
-                    aria-label={`Uredi ${service.name}`}
-                    className="shrink-0"
+                    className="ml-auto shrink-0"
+                    onClick={() => openCategoryEdit(group.category)}
+                    aria-label={`Uredi kategoriju ${group.category.name}`}
                   >
-                    <Pencil className="size-4" />
+                    <Pencil className="size-3.5" />
+                    Uredi kategoriju
                   </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="min-h-10 text-sm text-muted-foreground">
-                  {service.description?.length
-                    ? service.description
-                    : "Nema opisa."}
+                )}
+              </div>
+              {group.services.length === 0 ? (
+                <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                  U ovoj kategoriji još nema usluga.
                 </p>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-                  <span className="flex items-center gap-1.5 text-sm">
-                    <Clock3 className="size-4 text-muted-foreground" />
-                    {service.duration} min
-                  </span>
-                  <span className="font-semibold">
-                    {new Intl.NumberFormat("hr-HR", {
-                      style: "currency",
-                      currency,
-                    }).format(service.price)}
-                  </span>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {group.services.map((service) => (
+                    <Card
+                      key={service.id}
+                      className="group border-border/70 shadow-sm transition hover:border-primary/30 hover:shadow-md"
+                    >
+                      <CardHeader>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <CardTitle className="text-lg">
+                              {service.name}
+                            </CardTitle>
+                          </div>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEdit(service)}
+                            aria-label={`Uredi ${service.name}`}
+                            className="shrink-0"
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="min-h-10 text-sm text-muted-foreground">
+                          {service.description?.length
+                            ? service.description
+                            : "Nema opisa."}
+                        </p>
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+                          <span className="flex items-center gap-1.5 text-sm">
+                            <Clock3 className="size-4 text-muted-foreground" />
+                            {service.duration} min
+                          </span>
+                          <span className="font-semibold">
+                            {new Intl.NumberFormat("hr-HR", {
+                              style: "currency",
+                              currency,
+                            }).format(service.price)}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {service.workerCount} djelatnika pruža uslugu
+                        </p>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {service.workerCount} djelatnika pruža uslugu
-                </p>
-              </CardContent>
-            </Card>
+              )}
+            </section>
           ))}
+          {initialServices.length === 0 && (
+            <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              Još nema usluga. Kreirajte prvu i dodijelite je kategoriji.
+            </p>
+          )}
         </div>
       )}
 
@@ -356,6 +438,81 @@ export function ServiceManager({
               {saving && <LoaderCircle className="animate-spin" />}
               {editingId ? "Spremi promjene" : "Kreiraj uslugu"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
+          <DialogHeader>
+            <DialogTitle>
+              {editingCategory ? "Uredi kategoriju" : "Nova kategorija"}
+            </DialogTitle>
+            <DialogDescription>
+              Grupirajte povezane usluge radi lakšeg upravljanja.
+            </DialogDescription>
+          </DialogHeader>
+          <Field label="Naziv kategorije">
+            <Input
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+            />
+          </Field>
+          {confirmCategoryDelete && editingCategory && (
+            <div className="rounded-lg bg-destructive/10 p-3">
+              <p className="text-sm font-medium">
+                Obrisati kategoriju „{editingCategory.name}”?
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Usluge se ne brišu — prelaze u „Bez kategorije” i ostaju
+                dostupne za rezervacije.
+              </p>
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:justify-between sm:gap-0">
+            {editingCategory ? (
+              <Button
+                variant={confirmCategoryDelete ? "destructive" : "ghost"}
+                className={
+                  confirmCategoryDelete
+                    ? undefined
+                    : "text-destructive hover:text-destructive"
+                }
+                disabled={saving}
+                onClick={() =>
+                  confirmCategoryDelete
+                    ? void deleteCategory()
+                    : setConfirmCategoryDelete(true)
+                }
+              >
+                {saving && confirmCategoryDelete ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+                {confirmCategoryDelete ? "Potvrdi brisanje" : "Obriši"}
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setCategoryOpen(false)}
+                disabled={saving}
+              >
+                Odustani
+              </Button>
+              <Button
+                onClick={saveCategory}
+                disabled={saving || categoryName.trim().length < 2}
+              >
+                {saving && !confirmCategoryDelete && (
+                  <LoaderCircle className="animate-spin" />
+                )}
+                {editingCategory ? "Spremi promjene" : "Kreiraj"}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

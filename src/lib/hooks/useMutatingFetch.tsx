@@ -110,7 +110,6 @@ export const useMutatingFetch = (
 
       startTransition(() => {
         if (refresh) {
-          console.log("Refreshing router...");
           router.refresh();
         }
         onFinallyCallback?.();

@@ -16,6 +16,9 @@ void test("public catalog is tenant and location scoped and excludes staff crede
           settings: {
             businessName: "Emm Beauty",
             currency: "EUR",
+            brandColors: null,
+            brandFontFamily: "POPPINS",
+            brandLogoUrl: null,
             bookingPrimaryColor: "#E5B585",
             bookingBackgroundColor: "#F7F5F2",
             bookingSurfaceColor: "#FFFFFF",

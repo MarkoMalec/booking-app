@@ -1,10 +1,15 @@
 import { Prisma } from "@prisma/client";
+import { formatInTimeZone } from "date-fns-tz";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { requireLocationPermission } from "~/lib/api/authorization";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { prisma } from "~/lib/prisma";
-import { shiftPresetSchema } from "~/lib/scheduling/contracts";
+import { shiftPresetUpdateSchema } from "~/lib/scheduling/contracts";
+import {
+  findPresetShiftMismatches,
+  syncPresetShifts,
+} from "~/lib/scheduling/presetShiftSync";
 
 const presetSelect = {
   id: true,
@@ -33,7 +38,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { status: 400 },
     );
   }
-  const parsed = shiftPresetSchema.safeParse(await request.json());
+  const parsed = shiftPresetUpdateSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -43,27 +48,72 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { status: 400 },
     );
   }
+  const { syncFutureShifts, ...presetData } = parsed.data;
+
+  const businessId = access.context.business.id;
+  const locationId = access.location.id;
+  const today = formatInTimeZone(
+    new Date(),
+    access.location.timezone,
+    "yyyy-MM-dd",
+  );
+  const todayDate = new Date(`${today}T00:00:00.000Z`);
 
   try {
-    const updated = await prisma.shiftPreset.updateMany({
-      where: {
-        id: presetId,
-        businessId: access.context.business.id,
-        locationId: access.location.id,
-      },
-      data: parsed.data,
+    const existing = await prisma.shiftPreset.findFirst({
+      where: { id: presetId, businessId, locationId },
+      select: { startsAt: true, endsAt: true },
     });
-    if (!updated.count) {
+    if (!existing) {
       return NextResponse.json(
         { error: "Predložak smjene nije pronađen." },
         { status: 404 },
       );
     }
+
+    const result = await prisma.$transaction(async (transaction) => {
+      await transaction.shiftPreset.update({
+        where: { id: presetId },
+        data: presetData,
+      });
+
+      if (syncFutureShifts) {
+        const syncedCount = await syncPresetShifts(transaction, {
+          businessId,
+          locationId,
+          presetId,
+          previous: syncFutureShifts,
+          next: { startsAt: presetData.startsAt, endsAt: presetData.endsAt },
+          today,
+        });
+        return { syncedCount, outOfSync: null };
+      }
+
+      const timesChanged =
+        existing.startsAt !== presetData.startsAt ||
+        existing.endsAt !== presetData.endsAt;
+      if (!timesChanged) return { syncedCount: 0, outOfSync: null };
+
+      const mismatches = await findPresetShiftMismatches(transaction, {
+        businessId,
+        locationId,
+        presetId,
+        previous: existing,
+        today: todayDate,
+      });
+      return {
+        syncedCount: 0,
+        outOfSync: mismatches.length
+          ? { previous: existing, shifts: mismatches }
+          : null,
+      };
+    });
+
     const preset = await prisma.shiftPreset.findUniqueOrThrow({
       where: { id: presetId },
       select: presetSelect,
     });
-    return NextResponse.json({ preset });
+    return NextResponse.json({ preset, ...result });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

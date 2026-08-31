@@ -348,20 +348,43 @@ export const workerScheduleSchema = z
   })
   .strict();
 
-export const shiftPresetSchema = z
-  .object({
-    name: z.string().trim().min(1).max(80),
-    startsAt: clockSchema,
-    endsAt: clockSchema,
-    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-    sortOrder: z.number().int().min(0).max(10_000).optional().default(0),
-    isActive: z.boolean().optional().default(true),
-  })
-  .strict()
-  .refine((value) => value.startsAt < value.endsAt, {
+const shiftPresetShape = z.object({
+  name: z.string().trim().min(1).max(80),
+  startsAt: clockSchema,
+  endsAt: clockSchema,
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  sortOrder: z.number().int().min(0).max(10_000).optional().default(0),
+  isActive: z.boolean().optional().default(true),
+});
+
+const startsBeforeEnds = {
+  check: (value: { startsAt: string; endsAt: string }) =>
+    value.startsAt < value.endsAt,
+  options: {
     message: "Start time must be before end time.",
     path: ["endsAt"],
-  });
+  },
+};
+
+export const shiftPresetSchema = shiftPresetShape
+  .strict()
+  .refine(startsBeforeEnds.check, startsBeforeEnds.options);
+
+/**
+ * `syncFutureShifts` carries the preset's *previous* times. Existing future
+ * shifts that still match them were generated from this template and are the
+ * ones the planner offers to move onto the new times; anything else was edited
+ * by hand and is left alone.
+ */
+export const shiftPresetUpdateSchema = shiftPresetShape
+  .extend({
+    syncFutureShifts: z
+      .object({ startsAt: clockSchema, endsAt: clockSchema })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(startsBeforeEnds.check, startsBeforeEnds.options);
 
 export const shiftAssignmentSchema = z
   .object({

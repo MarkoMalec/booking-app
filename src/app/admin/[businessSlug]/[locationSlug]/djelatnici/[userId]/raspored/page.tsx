@@ -8,6 +8,7 @@ import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
+import { prisma } from "~/lib/prisma";
 
 export default async function WorkerSchedulePage({
   params,
@@ -25,11 +26,20 @@ export default async function WorkerSchedulePage({
     })
   )
     notFound();
-  const user = await getWorkerSchedule(
-    context.business.id,
-    userId,
-    location.id,
-  );
+  const [user, openingHours] = await Promise.all([
+    getWorkerSchedule(context.business.id, userId, location.id),
+    // Shown shifts — and the hours they add up to — are clipped to these.
+    prisma.locationOpeningHour.findMany({
+      where: { locationId: location.id },
+      orderBy: { dayOfWeek: "asc" },
+      select: {
+        dayOfWeek: true,
+        opensAt: true,
+        closesAt: true,
+        isClosed: true,
+      },
+    }),
+  ]);
   if (!user?.workerProfile) notFound();
   const worker = user.workerProfile;
   const adminBase = adminPath(context.business.slug, location.slug);
@@ -54,6 +64,7 @@ export default async function WorkerSchedulePage({
       </div>
       <WorkerScheduleEditor
         plannerManaged
+        openingHours={openingHours}
         initialWorker={{
           id: worker.id,
           name: user.name ?? `Djelatnik ${worker.id}`,

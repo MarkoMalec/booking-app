@@ -1,6 +1,7 @@
 import { getAllWorkers } from "~/lib/getAllWorkers";
 import WorkersTable from "~/components/tables/workers/WorkersTable";
 import AddWorkerDialog from "~/components/workers/AddWorkerDialog";
+import { AddSelfAsWorkerButton } from "~/components/workers/AddSelfAsWorkerButton";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { visibleWorkerWhere } from "~/lib/authorization/scopes";
@@ -15,6 +16,12 @@ const DjelatniciPage = async () => {
       businessId: context.business.id,
       locationId: context.activeLocation.id,
     });
+  // The signed-in user cannot be added through the create form — their e-mail
+  // already belongs to their own account — so they get a dedicated action until
+  // they are a worker at this location.
+  const canAddSelf =
+    canAddWorker &&
+    !workers.some((worker) => worker.user.id === context.actor.userId);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-12">
@@ -29,7 +36,12 @@ const DjelatniciPage = async () => {
             rasporedom svakog člana tima.
           </p>
         </div>
-        {canAddWorker && <AddWorkerDialog />}
+        {canAddWorker && (
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
+            {canAddSelf && <AddSelfAsWorkerButton />}
+            <AddWorkerDialog />
+          </div>
+        )}
       </div>
       {!context.activeLocation && (
         <p className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">

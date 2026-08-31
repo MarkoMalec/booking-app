@@ -35,6 +35,17 @@ import {
 } from "~/components/ui/select";
 import { Separator } from "~/components/ui/separator";
 import { Switch } from "~/components/ui/switch";
+import {
+  effectiveShiftRange,
+  formatHours,
+  isShiftClipped,
+  openingHourForDay,
+  rangeMinutes,
+  type OpeningHour,
+} from "~/lib/scheduling/effectiveShift";
+
+/** Stable empty default so the memo below is not invalidated every render. */
+const NO_OPENING_HOURS: OpeningHour[] = [];
 
 const DAYS = [
   { id: 1, short: "Pon", label: "Ponedjeljak" },
@@ -152,8 +163,8 @@ function isInvalidShift(shift: ClockRange): boolean {
     shift.startsAt >= shift.endsAt ||
     Boolean(
       shift.effectiveFrom &&
-        shift.effectiveTo &&
-        shift.effectiveFrom > shift.effectiveTo,
+      shift.effectiveTo &&
+      shift.effectiveFrom > shift.effectiveTo,
     ) ||
     (shift.recurrenceKind === "DAILY" && !shift.recurrenceAnchor) ||
     (shift.recurrenceInterval ?? 1) < 1
@@ -175,9 +186,12 @@ function isInvalidException(exception: WorkerException): boolean {
 export function WorkerScheduleEditor({
   initialWorker,
   plannerManaged = false,
+  openingHours = NO_OPENING_HOURS,
 }: {
   initialWorker: WorkerScheduleValue;
   plannerManaged?: boolean;
+  /** Location opening hours; shifts are shown clipped to them. */
+  openingHours?: OpeningHour[];
 }) {
   const scopedAdminPath = useAdminPath();
   const [worker, setWorker] = useState(() => cloneSchedule(initialWorker));
@@ -198,6 +212,40 @@ export function WorkerScheduleEditor({
     }),
     [worker.breaks, worker.shifts],
   );
+  /**
+   * The overview and its hours total both read the effective shift — the part
+   * of the rule that falls inside the location's opening hours — so a Saturday
+   * template of 08:00–14:00 at a location that opens at 09:00 is reported as
+   * six hours, never seven.
+   */
+  const effectiveWeek = useMemo(() => {
+    const today = scheduleDateToday();
+    const byDay = new Map<
+      number,
+      {
+        shift: ClockRange;
+        effective: { startsAt: string; endsAt: string } | null;
+        clipped: boolean;
+      }[]
+    >();
+    let totalMinutes = 0;
+    for (const shift of [...worker.shifts].sort((left, right) =>
+      left.startsAt.localeCompare(right.startsAt),
+    )) {
+      // Rules that have already run out are history, not this week's schedule.
+      if (shift.effectiveTo && shift.effectiveTo < today) continue;
+      const effective = effectiveShiftRange(
+        shift,
+        openingHourForDay(openingHours, shift.dayOfWeek),
+      );
+      const clipped = isShiftClipped(shift, effective);
+      if (effective) totalMinutes += rangeMinutes(effective);
+      const entries = byDay.get(shift.dayOfWeek) ?? [];
+      entries.push({ shift, effective, clipped });
+      byDay.set(shift.dayOfWeek, entries);
+    }
+    return { byDay, totalMinutes };
+  }, [openingHours, worker.shifts]);
 
   const updateDay = (
     dayOfWeek: number,
@@ -340,33 +388,50 @@ export function WorkerScheduleEditor({
         </section>
 
         <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10">
-          <div className="mb-4">
-            <h3 className="font-semibold">Pregled rasporeda</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Aktivna i ponavljajuća pravila za ovu lokaciju.
-            </p>
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h3 className="font-semibold">Pregled rasporeda</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Aktivna i ponavljajuća pravila za ovu lokaciju, skraćena na
+                radno vrijeme lokacije.
+              </p>
+            </div>
+            <div className="shrink-0 rounded-lg bg-muted/60 px-3 py-2 text-right">
+              <p className="text-xs text-muted-foreground">Tjedno efektivno</p>
+              <p className="text-lg font-semibold leading-tight">
+                {formatHours(effectiveWeek.totalMinutes)}
+              </p>
+            </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {DAYS.map((day) => {
-              const shifts = worker.shifts
-                .filter((entry) => entry.dayOfWeek === day.id)
-                .sort((left, right) =>
-                  left.startsAt.localeCompare(right.startsAt),
-                );
+              const entries = effectiveWeek.byDay.get(day.id) ?? [];
               return (
                 <div key={day.id} className="rounded-xl bg-muted/45 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {day.label}
                   </p>
-                  {shifts.length ? (
+                  {entries.length ? (
                     <div className="mt-2 space-y-1">
-                      {shifts.map((shift, index) => (
-                        <p
-                          key={`${shift.startsAt}-${shift.endsAt}-${index}`}
-                          className="text-sm font-medium"
-                        >
-                          {shift.startsAt}–{shift.endsAt}
-                        </p>
+                      {entries.map((entry, index) => (
+                        <div key={`${entry.shift.startsAt}-${index}`}>
+                          {entry.effective ? (
+                            <p className="text-sm font-medium">
+                              {entry.effective.startsAt}–
+                              {entry.effective.endsAt}
+                            </p>
+                          ) : (
+                            <p className="text-sm font-medium text-destructive">
+                              izvan radnog vremena
+                            </p>
+                          )}
+                          {entry.clipped && (
+                            <p className="text-[11px] text-muted-foreground">
+                              predložak {entry.shift.startsAt}–
+                              {entry.shift.endsAt}
+                            </p>
+                          )}
+                        </div>
                       ))}
                     </div>
                   ) : (
@@ -831,8 +896,8 @@ function ShiftRecurrenceEditor({
   const interval = value.recurrenceInterval ?? 1;
   const invalidDates = Boolean(
     value.effectiveFrom &&
-      value.effectiveTo &&
-      value.effectiveFrom > value.effectiveTo,
+    value.effectiveTo &&
+    value.effectiveFrom > value.effectiveTo,
   );
   return (
     <div className="space-y-3 rounded-lg bg-muted/40 p-3">

@@ -1,6 +1,7 @@
 import { AlertTriangle, Ban, Clock, Info, MailWarning } from "lucide-react";
 import { getUsageSummary, type LimitKind } from "~/lib/billing/access";
 import { prisma } from "~/lib/prisma";
+import { ResendVerificationButton } from "./ResendVerificationButton";
 
 /** "još 12 dana" / "istječe danas" — never a bare timestamp. */
 function trialDaysLeft(endsAt: Date | null): string {
@@ -161,6 +162,7 @@ export async function PlanStatusBanner({
           Provjerite sandučić i otvorite poveznicu koju smo poslali pri
           registraciji. Potvrda je potrebna prije aktivacije pretplate.
         </p>
+        <ResendVerificationButton />
       </Banner>,
     );
   }

@@ -54,11 +54,18 @@ import {
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import {
+  effectiveShiftRange,
+  isShiftClipped,
+  openingHourForDay,
+  type OpeningHour,
+} from "~/lib/scheduling/effectiveShift";
+import {
   effectiveShiftRulesForDate,
   formatScheduleDate,
   isShiftActiveOnDate,
   weekdayForScheduleDate,
 } from "~/lib/scheduling/shiftRecurrence";
+import { normalizeHexColor } from "~/lib/colors";
 import { cn } from "~/lib/utils";
 import type { ShiftPlannerData } from "~/lib/scheduling/planner";
 
@@ -140,6 +147,30 @@ type AssignmentInput = {
 type SelectedOccurrence = { shift: ShiftRule; date: string };
 
 type PresetDraft = Omit<Preset, "id">;
+
+/** Future shifts still carrying a preset's previous times. */
+type PresetSyncPrompt = {
+  presetId: number;
+  draft: PresetDraft;
+  previous: { startsAt: string; endsAt: string };
+  next: { startsAt: string; endsAt: string };
+  shifts: {
+    workerId: number;
+    workerName: string | null;
+    dayOfWeek: number;
+    startsAt: string;
+    endsAt: string;
+  }[];
+};
+
+type PresetSaveResponse = {
+  preset: Preset;
+  syncedCount: number;
+  outOfSync: {
+    previous: { startsAt: string; endsAt: string };
+    shifts: PresetSyncPrompt["shifts"];
+  } | null;
+};
 
 const EMPTY_PRESET: PresetDraft = {
   name: "",
@@ -301,6 +332,9 @@ export function ShiftPlanner({
   const [shifts, setShifts] = useState<ShiftRule[]>(initialData.shifts);
   const [pendingShifts, setPendingShifts] = useState<ShiftRule[]>([]);
   const [presets, setPresets] = useState<Preset[]>(initialData.presets);
+  const [openingHours, setOpeningHours] = useState<OpeningHour[]>(
+    initialData.openingHours,
+  );
   const [activePresetId, setActivePresetId] = useState<number | null>(
     initialData.presets.find((preset) => preset.isActive)?.id ?? null,
   );
@@ -357,11 +391,13 @@ export function ShiftPlanner({
         workers: Worker[];
         shifts: ShiftRule[];
         presets: Preset[];
+        openingHours: OpeningHour[];
       }>(
         `/api/admin/scheduling/shift-assignments?from=${visibleRange.from}&to=${visibleRange.to}`,
       );
       setWorkers(planner.workers);
       setShifts(planner.shifts);
+      setOpeningHours(planner.openingHours);
       setPendingShifts((current) =>
         current.filter(
           (pending) =>
@@ -796,6 +832,7 @@ export function ShiftPlanner({
               today={today}
               loading={loading}
               shifts={displayedShifts}
+              openingHours={openingHours}
               canManage={canManage}
               onEdit={(shift, date) => setEditingOccurrence({ shift, date })}
               onRemove={(shift, date) => setDeletingOccurrence({ shift, date })}
@@ -806,7 +843,7 @@ export function ShiftPlanner({
         {canManage && (
           <>
             <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
-              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] max-w-2xl">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto overflow-x-hidden">
                 <DialogHeader>
                   <DialogTitle>Predlošci smjena</DialogTitle>
                   <DialogDescription>
@@ -824,7 +861,7 @@ export function ShiftPlanner({
               </DialogContent>
             </Dialog>
             <Dialog open={rangeDialogOpen} onOpenChange={setRangeDialogOpen}>
-              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-3xl">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden sm:w-full sm:max-w-3xl">
                 <DialogHeader>
                   <DialogTitle>Dodjela za razdoblje</DialogTitle>
                   <DialogDescription>
@@ -916,17 +953,27 @@ function WorkerChip({
 
 function PlannerDateCell({
   date,
+  layout,
   canManage,
   className,
   children,
 }: {
   date: string;
+  /**
+   * The agenda list and the seven-column grid render the same dates, and only
+   * one of them is visible at a time. dnd-kit keys droppables by id, so sharing
+   * one id per date meant the later registration — the grid, `display:none` on
+   * a phone — replaced the visible agenda cell. Its zero-sized box never
+   * collided with the pointer, which is why a drag started on touch but never
+   * found a drop target.
+   */
+  layout: "agenda" | "grid";
   canManage: boolean;
   className: string;
   children: ReactNode;
 }) {
   const { ref, isDropTarget } = useDroppable({
-    id: `date-${date}`,
+    id: `date-${layout}-${date}`,
     accept: "worker",
     data: { date },
     disabled: !canManage,
@@ -969,16 +1016,27 @@ function shiftsForDate(shifts: ShiftRule[], date: string) {
 function ShiftChip({
   shift,
   date,
+  openingHour,
   canManage,
   onEdit,
   onRemove,
 }: {
   shift: ShiftRule;
   date: string;
+  openingHour: OpeningHour | null;
   canManage: boolean;
   onEdit: (rule: ShiftRule, date: string) => void;
   onRemove: (rule: ShiftRule, date: string) => void;
 }) {
+  // The location's opening hours win: showing the raw template here would
+  // promise hours that booking availability already refuses to sell.
+  const effective = effectiveShiftRange(shift, openingHour);
+  const clipped = isShiftClipped(shift, effective);
+  const recurrenceLabel =
+    shift.recurrenceKind === "DAILY"
+      ? `Svaka ${shift.recurrenceInterval} dana`
+      : `Svaka ${shift.recurrenceInterval} tjedna`;
+
   return (
     <div
       className={cn(
@@ -989,9 +1047,13 @@ function ShiftChip({
         boxShadow: `inset 3px 0 0 ${shift.shiftPreset?.color ?? "#94A3B8"}`,
       }}
       title={
-        shift.recurrenceKind === "DAILY"
-          ? `Svaka ${shift.recurrenceInterval} dana`
-          : `Svaka ${shift.recurrenceInterval} tjedna`
+        clipped
+          ? `${recurrenceLabel} · predložak ${shift.startsAt}–${shift.endsAt}, radno vrijeme lokacije ${
+              openingHour && !openingHour.isClosed
+                ? `${openingHour.opensAt}–${openingHour.closesAt}`
+                : "zatvoreno"
+            }`
+          : recurrenceLabel
       }
     >
       <div className="flex items-start justify-between gap-1">
@@ -1000,9 +1062,23 @@ function ShiftChip({
             {shift.worker.user.name ?? `Djelatnik ${shift.workerId}`}
           </p>
           <p className="truncate text-muted-foreground">
-            {shift.shiftPreset?.name ?? "Prilagođena"} · {shift.startsAt}–
-            {shift.endsAt}
+            {shift.shiftPreset?.name ?? "Prilagođena"} ·{" "}
+            {effective ? (
+              <span className={cn(clipped && "font-medium text-foreground")}>
+                {effective.startsAt}–{effective.endsAt}
+              </span>
+            ) : (
+              <span className="font-medium text-destructive">
+                izvan radnog vremena
+              </span>
+            )}
           </p>
+          {clipped && effective && (
+            <p className="truncate text-[10px] text-muted-foreground/80">
+              predložak {shift.startsAt}–{shift.endsAt} · skraćeno radnim
+              vremenom lokacije
+            </p>
+          )}
         </div>
         {canManage && !shift.optimisticStatus && (
           <div className="flex shrink-0 items-center opacity-100 transition md:opacity-60 md:group-hover:opacity-100">
@@ -1061,6 +1137,7 @@ function PlannerGrid({
   today,
   loading,
   shifts,
+  openingHours,
   canManage,
   onEdit,
   onRemove,
@@ -1071,20 +1148,24 @@ function PlannerGrid({
   today: string;
   loading: boolean;
   shifts: ShiftRule[];
+  openingHours: OpeningHour[];
   canManage: boolean;
   onEdit: (rule: ShiftRule, date: string) => void;
   onRemove: (rule: ShiftRule, date: string) => void;
 }) {
   const isOutsideMonth = (date: string) =>
     view === "MONTH" && date.slice(0, 7) !== focusDate.slice(0, 7);
+  const openingHourFor = (date: string) =>
+    openingHourForDay(openingHours, weekdayForScheduleDate(date));
 
   return (
     <>
       {/*
         Phones get an agenda list instead of the seven-column grid: a 7×~120px
         calendar cannot be read or dropped onto on a 360px screen, and the grid
-        below would have to be dragged sideways. Both layouts share the same
-        droppable cells, so drag-to-assign keeps working on touch.
+        below would have to be dragged sideways. Each layout registers its own
+        droppable per date (see PlannerDateCell) so the visible one is always
+        the one that receives the drop.
       */}
       <div className="space-y-1.5 md:hidden">
         {dates
@@ -1098,6 +1179,7 @@ function PlannerGrid({
               <PlannerDateCell
                 key={date}
                 date={date}
+                layout="agenda"
                 canManage={canManage}
                 className={cn(
                   "flex gap-3 rounded-xl border bg-background p-3 transition-[background-color,box-shadow] duration-150",
@@ -1123,6 +1205,7 @@ function PlannerGrid({
                       key={shift.id}
                       shift={shift}
                       date={date}
+                      openingHour={openingHourFor(date)}
                       canManage={canManage}
                       onEdit={onEdit}
                       onRemove={onRemove}
@@ -1158,6 +1241,7 @@ function PlannerGrid({
               <PlannerDateCell
                 key={date}
                 date={date}
+                layout="grid"
                 canManage={canManage}
                 className={cn(
                   "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
@@ -1187,6 +1271,7 @@ function PlannerGrid({
                       key={shift.id}
                       shift={shift}
                       date={date}
+                      openingHour={openingHourFor(date)}
                       canManage={canManage}
                       onEdit={onEdit}
                       onRemove={onRemove}
@@ -1294,7 +1379,7 @@ function ShiftEditDialog({
 
   return (
     <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden sm:w-full sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Uredi smjenu</DialogTitle>
           <DialogDescription>
@@ -1519,7 +1604,7 @@ function ShiftDeleteDialog({
 
   return (
     <Dialog open={Boolean(selection)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] sm:w-full sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden sm:w-full sm:max-w-md">
         <DialogHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <Trash2 className="size-4" />
@@ -1748,7 +1833,7 @@ function BulkShiftDeleteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden w-[calc(100vw-2rem)] max-w-xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-xl overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <Trash2 className="size-4" />
@@ -1978,6 +2063,7 @@ function PresetPanel({
   const [draft, setDraft] = useState<PresetDraft>(EMPTY_PRESET);
   const [saving, setSaving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [syncPrompt, setSyncPrompt] = useState<PresetSyncPrompt | null>(null);
   const selected =
     presets.find((preset) => preset.id === editingPresetId) ?? null;
 
@@ -2009,7 +2095,7 @@ function PresetPanel({
   const save = async () => {
     setSaving(true);
     try {
-      const response = await jsonRequest<{ preset: Preset }>(
+      const response = await jsonRequest<PresetSaveResponse>(
         creating || !selected
           ? "/api/admin/scheduling/shift-presets"
           : `/api/admin/scheduling/shift-presets/${selected.id}`,
@@ -2024,9 +2110,53 @@ function PresetPanel({
       setEditingPresetId(response.preset.id);
       if (response.preset.isActive) onSelect(response.preset.id);
       toast.success("Predložak smjene je spremljen.");
+      // Changing the times leaves shifts already generated from this template
+      // on the old hours; ask before touching them.
+      if (response.outOfSync) {
+        setSyncPrompt({
+          presetId: response.preset.id,
+          draft,
+          previous: response.outOfSync.previous,
+          next: { startsAt: draft.startsAt, endsAt: draft.endsAt },
+          shifts: response.outOfSync.shifts,
+        });
+      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Spremanje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncFutureShifts = async () => {
+    if (!syncPrompt) return;
+    setSaving(true);
+    try {
+      const response = await jsonRequest<PresetSaveResponse>(
+        `/api/admin/scheduling/shift-presets/${syncPrompt.presetId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...syncPrompt.draft,
+            syncFutureShifts: syncPrompt.previous,
+          }),
+        },
+      );
+      await onChanged();
+      setSyncPrompt(null);
+      toast.success(
+        `Sinkronizirano ${response.syncedCount} ${
+          response.syncedCount === 1 ? "buduća smjena" : "budućih smjena"
+        }. Prošle smjene su ostale nepromijenjene.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Sinkronizacija smjena nije uspjela.",
       );
     } finally {
       setSaving(false);
@@ -2113,9 +2243,9 @@ function PresetPanel({
                 <Sparkles className="size-5 text-primary" /> Predlošci smjena
               </CardTitle>
               <CardDescription className="mt-1">
-                Odabrani predložak koristi se pri povlačenju djelatnika.
-                Promjena vremena vrijedi za nove dodjele; postojeći rasporedi
-                zadržavaju svoje sate.
+                Odabrani predložak koristi se pri povlačenju djelatnika. Kod
+                promjene vremena ponudit ćemo sinkronizaciju budućih smjena;
+                prošle smjene ostaju nepromijenjene.
               </CardDescription>
             </div>
             {canManage && (
@@ -2269,7 +2399,7 @@ function PresetPanel({
                 <Label className="mb-1.5 block text-xs">Boja</Label>
                 <Input
                   type="color"
-                  value={draft.color}
+                  value={normalizeHexColor(draft.color, EMPTY_PRESET.color)}
                   className="p-1"
                   onChange={(event) =>
                     setDraft({ ...draft, color: event.target.value })
@@ -2353,6 +2483,70 @@ function PresetPanel({
           </div>
         )}
       </CardContent>
+
+      <Dialog
+        open={syncPrompt !== null}
+        onOpenChange={(open) => {
+          if (!open) setSyncPrompt(null);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto overflow-x-hidden">
+          <DialogHeader>
+            <DialogTitle>Uskladiti buduće smjene s predloškom?</DialogTitle>
+            <DialogDescription>
+              {syncPrompt && (
+                <>
+                  Pronašli smo {syncPrompt.shifts.length}{" "}
+                  {syncPrompt.shifts.length === 1
+                    ? "buduću smjenu"
+                    : "budućih smjena"}{" "}
+                  koje još rade po starom vremenu{" "}
+                  <strong>
+                    {syncPrompt.previous.startsAt}–{syncPrompt.previous.endsAt}
+                  </strong>
+                  . Novi predložak glasi{" "}
+                  <strong>
+                    {syncPrompt.next.startsAt}–{syncPrompt.next.endsAt}
+                  </strong>
+                  . Prošle smjene i ručno izmijenjene smjene ostaju
+                  nepromijenjene.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {syncPrompt && syncPrompt.shifts.length > 0 && (
+            <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg bg-muted/50 p-3 text-sm">
+              {syncPrompt.shifts.map((shift, index) => (
+                <li
+                  key={`${shift.workerId}-${shift.dayOfWeek}-${index}`}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <span className="truncate">
+                    {shift.workerName ?? `Djelatnik ${shift.workerId}`}
+                  </span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {WEEKDAYS.find((day) => day.id === shift.dayOfWeek)?.short}{" "}
+                    · {shift.startsAt}–{shift.endsAt}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setSyncPrompt(null)}
+              disabled={saving}
+            >
+              Zadrži postojeće
+            </Button>
+            <Button onClick={() => void syncFutureShifts()} disabled={saving}>
+              {saving ? <LoaderCircle className="animate-spin" /> : <Repeat2 />}
+              Sinkroniziraj buduće smjene
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

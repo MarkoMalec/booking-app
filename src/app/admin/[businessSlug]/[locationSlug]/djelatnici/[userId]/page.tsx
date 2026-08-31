@@ -129,9 +129,7 @@ export default async function WorkerPage({
                     className="flex items-start justify-between gap-3 py-3 first:pt-0"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {appointment.name}
-                      </p>
+                      <p className="truncate font-medium">{appointment.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {appointment.service.name}
                       </p>

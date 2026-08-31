@@ -63,6 +63,9 @@ export async function getPublicBookingCatalog(
         select: {
           businessName: true,
           currency: true,
+          brandColors: true,
+          brandFontFamily: true,
+          brandLogoUrl: true,
           bookingPrimaryColor: true,
           bookingBackgroundColor: true,
           bookingSurfaceColor: true,

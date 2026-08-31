@@ -14,7 +14,7 @@ const formSchema = z.object({
   name: z.string().min(2, {
     message: "Ime mora sadržavati najmanje 2 znaka.",
   }),
-  email: z.string().min(2, {
+  email: z.string().email({
     message: "Ova e-mail adresa nije ispravna.",
   }),
   password: z.string().min(8, {
@@ -23,7 +23,13 @@ const formSchema = z.object({
   image: z.string().optional(),
 });
 
-const AddWorkerForm = () => {
+const AddWorkerForm = ({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess?: () => void;
+  onCancel?: () => void;
+}) => {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -46,6 +52,7 @@ const AddWorkerForm = () => {
       {
         onSuccessCallback: () => {
           toast.success(`Korisnik ${values.name} je uspješno dodan!`);
+          onSuccess?.();
         },
         refresh: true,
       },
@@ -54,7 +61,7 @@ const AddWorkerForm = () => {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <WorkerFormInput
           control={form.control}
           name="name"
@@ -76,12 +83,17 @@ const AddWorkerForm = () => {
           label="Lozinka"
           placeholder="Unesite lozinku radnika"
         />
-        <Button type="submit" disabled={isMutating}>
-          {isMutating ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : null}
-          Dodaj radnika
-        </Button>
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          {onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Odustani
+            </Button>
+          )}
+          <Button type="submit" disabled={isMutating}>
+            {isMutating ? <Loader2 className="size-4 animate-spin" /> : null}
+            Dodaj djelatnika
+          </Button>
+        </div>
       </form>
     </Form>
   );

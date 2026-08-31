@@ -22,6 +22,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
+import { normalizeHexColor } from "~/lib/colors";
 
 type WorkerProfileValue = {
   name: string;
@@ -141,7 +142,8 @@ export function WorkerProfileEditor({
               <Input
                 type="color"
                 className="w-14 shrink-0 p-1"
-                value={value.color}
+                aria-label="Boja u kalendaru — birač"
+                value={normalizeHexColor(value.color)}
                 onChange={(event) =>
                   setValue({ ...value, color: event.target.value })
                 }

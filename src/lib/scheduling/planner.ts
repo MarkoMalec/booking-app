@@ -61,7 +61,7 @@ export async function getShiftPlannerData({
   const now = new Date();
   const fromDate = databaseDate(from);
   const toDate = databaseDate(to);
-  const [workers, shiftRows, presets] = await Promise.all([
+  const [workers, shiftRows, presets, openingHours] = await Promise.all([
     prisma.worker.findMany({
       relationLoadStrategy: "join",
       where: {
@@ -130,6 +130,18 @@ export async function getShiftPlannerData({
         sortOrder: true,
       },
     }),
+    // Opening hours travel with the planner so the grid can show the shift the
+    // location actually allows, not the raw template.
+    prisma.locationOpeningHour.findMany({
+      where: { locationId },
+      orderBy: { dayOfWeek: "asc" },
+      select: {
+        dayOfWeek: true,
+        opensAt: true,
+        closesAt: true,
+        isClosed: true,
+      },
+    }),
   ]);
 
   const shifts = shiftRows.map((shift) => ({
@@ -140,7 +152,7 @@ export async function getShiftPlannerData({
     createdAt: shift.createdAt.toISOString(),
   }));
 
-  return { from, to, workers, shifts, presets };
+  return { from, to, workers, shifts, presets, openingHours };
 }
 
 export type ShiftPlannerData = Awaited<ReturnType<typeof getShiftPlannerData>>;

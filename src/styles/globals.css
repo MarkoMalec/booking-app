@@ -2,14 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* .e-schedule .e-vertical-view .e-work-cells {
-    height: 20px!important;
-}
-
-.e-schedule .e-vertical-view .e-time-cells-wrap table td, .e-schedule .e-vertical-view .e-work-cells {
-    height: 19px;
-} */
-
 @layer base {
   :root {
     --background: 0 0% 100%;
@@ -81,8 +73,18 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
-  /* Dashboard palette, sampled from the product landing page. */
-  .dashboard-theme {
+  /*
+    Dashboard palette, sampled from the product landing page.
+
+    The class sits on the SidebarProvider wrapper, but Radix portals dialogs,
+    sheets, selects and popovers to <body> — outside that wrapper — where they
+    would otherwise pick up the default shadcn tokens above and render as a
+    white surface with near-black text. Declaring the same tokens on the body
+    that contains a dashboard puts every portalled surface on the same palette,
+    which is why the mobile sidebar (a portalled Sheet) matches the desktop one.
+  */
+  .dashboard-theme,
+  body:has(.dashboard-theme) {
     --background: 40.9 47.8% 91%;
     --foreground: 153.6 34.2% 14.3%;
     --card: 40 100% 98.8%;
@@ -117,7 +119,8 @@
     --sidebar-ring: 19.4 66.5% 54.3%;
   }
 
-  .dark .dashboard-theme {
+  .dark .dashboard-theme,
+  .dark body:has(.dashboard-theme) {
     --background: 150 36% 9.8%;
     --foreground: 40.9 47.8% 91%;
     --card: 153.6 34.2% 14.3%;
@@ -188,72 +191,6 @@ body:has(.landing-page) {
   background-color: #F7EEE2;
 }
 
-.templatewrap {
-  text-align: center;
-  width: 100%;
-}
-
-.templatewrap img {
-  width: 20px;
-  height: 20px;
-}
-
-/* csslint ignore:start */
-.schedule-cell-dimension.e-schedule
-  .e-vertical-view
-  .e-date-header-wrap
-  table
-  col,
-.schedule-cell-dimension.e-schedule .e-vertical-view .e-content-wrap table col {
-  width: 100px;
-}
-
-.schedule-cell-dimension.e-schedule
-  .e-vertical-view
-  .e-time-cells-wrap
-  table
-  td,
-.schedule-cell-dimension.e-schedule .e-vertical-view .e-work-cells {
-  height: var(--scheduler-slot-height);
-}
-
-.schedule-cell-dimension.e-schedule .e-timeline-view .e-resource-cells,
-.schedule-cell-dimension.e-schedule .e-timeline-view .e-work-cells {
-  height: 52px;
-}
-
-.schedule-container {
-  height: calc(100dvh - 7.5rem);
-  max-height: calc(100dvh - 7.5rem);
-}
-
-/* .schedule-cell-dimension.e-schedule .e-month-view .e-work-cells,
-.schedule-cell-dimension.e-schedule .e-month-view .e-date-header-wrap table col {
-    width: 100px;
-}
-
-.schedule-cell-dimension.e-schedule .e-month-view .e-work-cells {
-    height: 20px;
-} */
-/* csslint ignore:end */
-
-.e-time-cells-wrap tr {
-  overflow: visible !important;
-}
-
-.e-time-cells-wrap tr * {
-  overflow: visible !important;
-}
-
-.e-time-cells-wrap tr td {
-  position: relative;
-}
-
-.e-time-cells-wrap tr td span {
-  position: absolute;
-  top: -8px;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -305,10 +242,6 @@ body:has(.landing-page) {
     var(--booking-summary, #f4f4ff) 14px
   );
   background-repeat: repeat-x;
-}
-
-.custom-field-row.phone {
-  margin-bottom: 12px;
 }
 
 /* "Notify client" action rendered as a custom field inside the scheduler's

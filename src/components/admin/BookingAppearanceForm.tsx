@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, LoaderCircle, MapPin, RotateCcw, Save } from "lucide-react";
+import Link from "next/link";
+import {
+  Check,
+  LoaderCircle,
+  MapPin,
+  RotateCcw,
+  Save,
+  Undo2,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -19,10 +27,13 @@ import type { PublicBookingAppearanceDto } from "~/lib/public-booking/contracts"
 import {
   bookingAppearanceSchema,
   bookingFontStack,
-  DEFAULT_BOOKING_APPEARANCE,
+  BOOKING_COLOR_KEYS,
   hexToHslChannels,
   readableForeground,
+  type BookingColorKey,
+  type BookingColorOverrides,
 } from "~/lib/public-booking/appearance";
+import { normalizeHexColor } from "~/lib/colors";
 
 type Appearance = PublicBookingAppearanceDto;
 
@@ -62,21 +73,61 @@ const PRESETS: Array<{ label: string; value: Partial<Appearance> }> = [
   },
 ];
 
+/**
+ * Colours are saved as overrides: a field the owner has not touched keeps
+ * following "Identitet", so changing the brand there moves the booking form
+ * with it. `value` always holds the resolved colour — it is what the preview,
+ * the contrast check and the public form all read — while `overrides` records
+ * which of them the owner actually decided.
+ */
 export function BookingAppearanceForm({
   businessName,
   initialValue,
+  initialOverrides,
+  identityDefaults,
+  identityPath,
 }: {
   businessName: string;
   initialValue: Appearance;
+  initialOverrides: BookingColorOverrides;
+  identityDefaults: Appearance;
+  identityPath: string;
 }) {
   const [value, setValue] = useState(initialValue);
+  const [overrides, setOverrides] =
+    useState<BookingColorOverrides>(initialOverrides);
   const [saving, setSaving] = useState(false);
   const [savedValue, setSavedValue] = useState(initialValue);
-  const hasChanges = JSON.stringify(value) !== JSON.stringify(savedValue);
+  const [savedOverrides, setSavedOverrides] = useState(initialOverrides);
+  const hasChanges =
+    JSON.stringify(value) !== JSON.stringify(savedValue) ||
+    JSON.stringify(overrides) !== JSON.stringify(savedOverrides);
   const validation = useMemo(
     () => bookingAppearanceSchema.safeParse(value),
     [value],
   );
+
+  const setColor = (key: BookingColorKey, color: string) => {
+    setValue((current) => ({ ...current, [key]: color }));
+    setOverrides((current) => ({ ...current, [key]: color }));
+  };
+  const inheritColor = (key: BookingColorKey) => {
+    setValue((current) => ({ ...current, [key]: identityDefaults[key] }));
+    setOverrides((current) => ({ ...current, [key]: null }));
+  };
+  const inheritAllColors = () => {
+    setValue((current) => ({
+      ...current,
+      ...Object.fromEntries(
+        BOOKING_COLOR_KEYS.map((key) => [key, identityDefaults[key]]),
+      ),
+    }));
+    setOverrides(
+      Object.fromEntries(
+        BOOKING_COLOR_KEYS.map((key) => [key, null]),
+      ) as BookingColorOverrides,
+    );
+  };
 
   const save = async () => {
     if (!validation.success) {
@@ -88,13 +139,19 @@ export function BookingAppearanceForm({
       const response = await fetch("/api/admin/settings/booking-appearance", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validation.data),
+        body: JSON.stringify({ ...validation.data, ...overrides }),
       });
-      const body = (await response.json()) as Appearance & { error?: string };
-      if (!response.ok)
+      const body = (await response.json()) as {
+        appearance?: Appearance;
+        overrides?: BookingColorOverrides;
+        error?: string;
+      };
+      if (!response.ok || !body.appearance || !body.overrides)
         throw new Error(body.error ?? "Spremanje izgleda nije uspjelo.");
-      setValue(body);
-      setSavedValue(body);
+      setValue(body.appearance);
+      setSavedValue(body.appearance);
+      setOverrides(body.overrides);
+      setSavedOverrides(body.overrides);
       toast.success("Izgled forme je spremljen.");
     } catch (error) {
       toast.error(
@@ -132,7 +189,10 @@ export function BookingAppearanceForm({
                   key={preset.label}
                   type="button"
                   variant="outline"
-                  onClick={() => setValue({ ...value, ...preset.value })}
+                  onClick={() => {
+                    setValue({ ...value, ...preset.value });
+                    setOverrides({ ...overrides, ...preset.value });
+                  }}
                 >
                   {preset.label}
                 </Button>
@@ -141,41 +201,44 @@ export function BookingAppearanceForm({
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Boje</CardTitle>
+            <CardHeader className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-lg">Boje</CardTitle>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={BOOKING_COLOR_KEYS.every(
+                    (key) => overrides[key] === null,
+                  )}
+                  onClick={inheritAllColors}
+                >
+                  <Undo2 className="mr-2 size-4" />
+                  Preuzmi sve iz Identiteta
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Boje bez vlastite postavke prate{" "}
+                <Link
+                  href={identityPath}
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  Identitet
+                </Link>
+                . Čim promijenite pojedinu boju, ona nadjačava Identitet.
+              </p>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <ColorField
-                label="Glavna boja"
-                value={value.primaryColor}
-                onChange={(color) =>
-                  setValue({ ...value, primaryColor: color })
-                }
-              />
-              <ColorField
-                label="Pozadina forme"
-                value={value.surfaceColor}
-                onChange={(color) =>
-                  setValue({ ...value, surfaceColor: color })
-                }
-              />
-              <ColorField
-                label="Obrubi i polja"
-                value={value.borderColor}
-                onChange={(color) => setValue({ ...value, borderColor: color })}
-              />
-              <ColorField
-                label="Sažetak rezervacije"
-                value={value.summaryColor}
-                onChange={(color) =>
-                  setValue({ ...value, summaryColor: color })
-                }
-              />
-              <ColorField
-                label="Tekst"
-                value={value.textColor}
-                onChange={(color) => setValue({ ...value, textColor: color })}
-              />
+              {COLOR_FIELDS.map((field) => (
+                <ColorField
+                  key={field.key}
+                  label={field.label}
+                  value={value[field.key]}
+                  inherited={overrides[field.key] === null}
+                  onChange={(color) => setColor(field.key, color)}
+                  onInherit={() => inheritColor(field.key)}
+                />
+              ))}
               {!validation.success && (
                 <p className="self-end text-sm text-destructive">
                   {validation.error.issues[0]?.message}
@@ -283,7 +346,15 @@ export function BookingAppearanceForm({
             type="button"
             variant="outline"
             disabled={saving}
-            onClick={() => setValue(DEFAULT_BOOKING_APPEARANCE)}
+            onClick={() => {
+              // The default *is* the identity now, layout options included.
+              setValue(identityDefaults);
+              setOverrides(
+                Object.fromEntries(
+                  BOOKING_COLOR_KEYS.map((key) => [key, null]),
+                ) as BookingColorOverrides,
+              );
+            }}
           >
             <RotateCcw className="mr-2 size-4" />
             Zadane postavke
@@ -308,23 +379,50 @@ export function BookingAppearanceForm({
   );
 }
 
+const COLOR_FIELDS: { key: BookingColorKey; label: string }[] = [
+  { key: "primaryColor", label: "Glavna boja" },
+  { key: "surfaceColor", label: "Pozadina forme" },
+  { key: "borderColor", label: "Obrubi i polja" },
+  { key: "summaryColor", label: "Sažetak rezervacije" },
+  { key: "textColor", label: "Tekst" },
+];
+
 function ColorField({
   label,
   value,
+  inherited,
   onChange,
+  onInherit,
 }: {
   label: string;
   value: string;
+  inherited: boolean;
   onChange: (value: string) => void;
+  onInherit: () => void;
 }) {
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <Label>{label}</Label>
+        {inherited ? (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            Iz Identiteta
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="text-[11px] font-medium text-primary underline underline-offset-2"
+            onClick={onInherit}
+          >
+            Vrati na Identitet
+          </button>
+        )}
+      </div>
       <div className="flex gap-2">
         <Input
           aria-label={`${label} birač`}
           type="color"
-          value={/^#[0-9A-Fa-f]{6}$/.test(value) ? value : "#000000"}
+          value={normalizeHexColor(value)}
           className="h-10 w-14 cursor-pointer p-1"
           onChange={(event) => onChange(event.target.value.toUpperCase())}
         />

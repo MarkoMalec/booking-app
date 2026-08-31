@@ -47,7 +47,7 @@ export default function WorkersTable({
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-start gap-3 sm:gap-4">
                 <Avatar className="size-11 shrink-0 sm:size-12">
-                  <AvatarImage src={worker.image ?? undefined} />
+                  <AvatarImage src={worker.image?.length ? worker.image : undefined} />
                   <AvatarFallback>{initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">

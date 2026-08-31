@@ -654,12 +654,14 @@ model BusinessSettings {
   bookingHorizonDays         Int                   @default(14)
   minimumLeadMinutes         Int                   @default(60)
   slotIntervalMinutes        Int                   @default(15)
-  bookingPrimaryColor        String                @default("#E5B585")
-  bookingBackgroundColor     String                @default("#F7F5F2")
-  bookingSurfaceColor        String                @default("#FFFFFF")
-  bookingBorderColor         String                @default("#E4E4E7")
-  bookingSummaryColor        String                @default("#F4F4FF")
-  bookingTextColor           String                @default("#18181B")
+  /// Booking-form colours are overrides. NULL means "inherit from Identitet"
+  /// (`brandColors`), resolved in `lib/public-booking/appearance`.
+  bookingPrimaryColor        String?
+  bookingBackgroundColor     String?
+  bookingSurfaceColor        String?
+  bookingBorderColor         String?
+  bookingSummaryColor        String?
+  bookingTextColor           String?
   bookingCornerRadius        Int                   @default(16)
   bookingFontFamily          String                @default("POPPINS")
   bookingDensity             String                @default("COMFORTABLE")

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  brandIdentityFromSettings,
+  type BrandIdentity,
+  type BrandIdentitySettings,
+} from "../branding/identity.ts";
 import type { PublicBookingAppearanceDto } from "./contracts.ts";
 
 export const BOOKING_FONT_FAMILIES = ["POPPINS", "SYSTEM", "SERIF"] as const;
@@ -82,35 +87,158 @@ export const DEFAULT_BOOKING_APPEARANCE: PublicBookingAppearanceDto = {
 
 export type BookingAppearanceInput = z.infer<typeof bookingAppearanceSchema>;
 
-export function bookingAppearanceFromSettings(settings: {
-  bookingPrimaryColor: string;
-  bookingBackgroundColor: string;
-  bookingSurfaceColor: string;
-  bookingBorderColor: string;
-  bookingSummaryColor: string;
-  bookingTextColor: string;
+/** The colours a business may override; everything else is booking-only. */
+export const BOOKING_COLOR_KEYS = [
+  "primaryColor",
+  "backgroundColor",
+  "surfaceColor",
+  "borderColor",
+  "summaryColor",
+  "textColor",
+] as const;
+
+export type BookingColorKey = (typeof BOOKING_COLOR_KEYS)[number];
+export type BookingColors = Record<BookingColorKey, string>;
+export type BookingColorOverrides = Record<BookingColorKey, string | null>;
+
+/**
+ * What the form is saved as: every colour may be `null`, meaning "keep
+ * inheriting this one from Identitet". The readable-contrast rules are checked
+ * on the *resolved* palette instead, in `resolveBookingAppearance`.
+ */
+export const bookingAppearanceOverrideSchema = z
+  .object({
+    primaryColor: hexColor.nullable(),
+    backgroundColor: hexColor.nullable(),
+    surfaceColor: hexColor.nullable(),
+    borderColor: hexColor.nullable(),
+    summaryColor: hexColor.nullable(),
+    textColor: hexColor.nullable(),
+    cornerRadius: z.number().int().min(0).max(32),
+    fontFamily: z.enum(BOOKING_FONT_FAMILIES),
+    density: z.enum(BOOKING_DENSITIES),
+    showLocationContact: z.boolean(),
+    showWorkerImages: z.boolean(),
+    cardShadow: z.boolean(),
+  })
+  .strict();
+
+export type BookingAppearanceOverrideInput = z.infer<
+  typeof bookingAppearanceOverrideSchema
+>;
+
+function mixHex(base: string, towards: string, ratio: number) {
+  const [baseRgb, towardsRgb] = [rgb(base), rgb(towards)];
+  const channels = [0, 1, 2].map((index) => {
+    const from = baseRgb[index] ?? 0;
+    const to = towardsRgb[index] ?? 0;
+    return Math.round(from + (to - from) * ratio);
+  });
+  return `#${channels
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`.toUpperCase();
+}
+
+/**
+ * The booking palette a business gets from "Identitet" alone.
+ *
+ * The identity's first three colours have fixed jobs (header/buttons, accent,
+ * surface), the same ones the e-mail templates read. The form needs three more
+ * — border, summary panel and text — which are derived from the surface so the
+ * result stays on-brand and readable no matter which colours were picked.
+ */
+export function bookingAppearanceFromBrandIdentity(
+  identity: BrandIdentity,
+): PublicBookingAppearanceDto {
+  const [primary, accent, surface] = identity.colors;
+  const surfaceValue =
+    surface?.value ?? DEFAULT_BOOKING_APPEARANCE.surfaceColor;
+  const textValue = readableForeground(surfaceValue);
+  return {
+    ...DEFAULT_BOOKING_APPEARANCE,
+    primaryColor: primary?.value ?? DEFAULT_BOOKING_APPEARANCE.primaryColor,
+    backgroundColor: surfaceValue,
+    surfaceColor: surfaceValue,
+    borderColor: mixHex(surfaceValue, textValue, 0.18),
+    summaryColor: mixHex(
+      surfaceValue,
+      accent?.value ?? DEFAULT_BOOKING_APPEARANCE.summaryColor,
+      0.18,
+    ),
+    textColor: textValue,
+    fontFamily: identity.fontFamily,
+  };
+}
+
+export type BookingAppearanceSettings = BrandIdentitySettings & {
+  bookingPrimaryColor: string | null;
+  bookingBackgroundColor: string | null;
+  bookingSurfaceColor: string | null;
+  bookingBorderColor: string | null;
+  bookingSummaryColor: string | null;
+  bookingTextColor: string | null;
   bookingCornerRadius: number;
   bookingFontFamily: string;
   bookingDensity: string;
   bookingShowLocationContact: boolean;
   bookingShowWorkerImages: boolean;
   bookingCardShadow: boolean;
-}): PublicBookingAppearanceDto {
-  const parsed = bookingAppearanceSchema.safeParse({
+};
+
+/** Which colours the settings row overrides; `null` means inherited. */
+export function bookingColorOverridesFromSettings(
+  settings: BookingAppearanceSettings,
+): BookingColorOverrides {
+  return {
     primaryColor: settings.bookingPrimaryColor,
     backgroundColor: settings.bookingBackgroundColor,
     surfaceColor: settings.bookingSurfaceColor,
     borderColor: settings.bookingBorderColor,
     summaryColor: settings.bookingSummaryColor,
     textColor: settings.bookingTextColor,
-    cornerRadius: settings.bookingCornerRadius,
-    fontFamily: settings.bookingFontFamily,
-    density: settings.bookingDensity,
-    showLocationContact: settings.bookingShowLocationContact,
-    showWorkerImages: settings.bookingShowWorkerImages,
-    cardShadow: settings.bookingCardShadow,
-  });
-  return parsed.success ? parsed.data : DEFAULT_BOOKING_APPEARANCE;
+  };
+}
+
+/** `booking override ?? identity default`, one colour at a time. */
+export function resolveBookingAppearance(
+  identityDefaults: PublicBookingAppearanceDto,
+  overrides: BookingColorOverrides,
+  rest: Omit<PublicBookingAppearanceDto, BookingColorKey>,
+): PublicBookingAppearanceDto {
+  const colors = Object.fromEntries(
+    BOOKING_COLOR_KEYS.map((key) => [
+      key,
+      overrides[key] ?? identityDefaults[key],
+    ]),
+  ) as BookingColors;
+  return { ...rest, ...colors };
+}
+
+export function bookingAppearanceFromSettings(
+  settings: BookingAppearanceSettings,
+): PublicBookingAppearanceDto {
+  const identityDefaults = bookingAppearanceFromBrandIdentity(
+    brandIdentityFromSettings(settings),
+  );
+  const resolved = resolveBookingAppearance(
+    identityDefaults,
+    bookingColorOverridesFromSettings(settings),
+    {
+      cornerRadius: settings.bookingCornerRadius,
+      fontFamily:
+        settings.bookingFontFamily as PublicBookingAppearanceDto["fontFamily"],
+      density: settings.bookingDensity as PublicBookingAppearanceDto["density"],
+      showLocationContact: settings.bookingShowLocationContact,
+      showWorkerImages: settings.bookingShowWorkerImages,
+      cardShadow: settings.bookingCardShadow,
+    },
+  );
+  const parsed = bookingAppearanceSchema.safeParse(resolved);
+  if (parsed.success) return parsed.data;
+  // A palette that fails the contrast rules must not black out the form: fall
+  // back to the identity-derived defaults, then to the stock palette.
+  const fallback = bookingAppearanceSchema.safeParse(identityDefaults);
+  return fallback.success ? fallback.data : DEFAULT_BOOKING_APPEARANCE;
 }
 
 export function bookingFontStack(

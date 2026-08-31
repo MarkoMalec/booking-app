@@ -35,9 +35,19 @@ export const REGISTER_THROTTLE: ThrottleRule = {
   blockSeconds: 60 * 60,
 };
 
+/**
+ * Re-sending the verification e-mail is free to trigger but costs a real send,
+ * so it is capped harder than sign-in: a handful per hour is plenty for someone
+ * whose message went missing, and stops the button from being a spam button.
+ */
+export const RESEND_VERIFICATION_THROTTLE: ThrottleRule = {
+  limit: 3,
+  windowSeconds: 60 * 60,
+  blockSeconds: 60 * 60,
+};
+
 export type ThrottleResult =
-  | { allowed: true }
-  | { allowed: false; retryAfterSeconds: number };
+  { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 const ALLOWED: ThrottleResult = { allowed: true };
 
@@ -113,7 +123,7 @@ export async function resetAttempts(key: string): Promise<void> {
 
 /** Checks the IP and identity keys for one form together. */
 export async function guardAuthAttempt(
-  action: "login" | "register",
+  action: "login" | "register" | "resend-verification",
   identifier: string,
   rule: ThrottleRule,
 ): Promise<{ result: ThrottleResult; keys: string[] }> {
