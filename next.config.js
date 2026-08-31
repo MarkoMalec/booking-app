@@ -7,9 +7,6 @@ import "./src/env.js";
 /** @type {import("next").NextConfig} */
 const config = {
   outputFileTracingRoot: process.cwd(),
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   async redirects() {
     return [
       // `salon` assumed every customer was one. The segment is now

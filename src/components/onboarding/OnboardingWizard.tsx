@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -206,8 +206,16 @@ export function OnboardingWizard({ ownerName }: { ownerName: string }) {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6">
           <div className="space-y-5">
+            {/*
+              Keyed for the same reason the buttons below are, and the bug here
+              was uglier. Two unkeyed fragments in one slot let React match the
+              steps child-by-child: the business-name input became the location
+              -name input and kept its value, and the business-type Select fed
+              its enum ("OTHER") straight into the address field. Distinct keys
+              tear the old step down instead of renaming its fields.
+            */}
             {step === 0 ? (
-              <>
+              <Fragment key="step-business">
                 <FormField
                   control={form.control}
                   name="businessName"
@@ -288,9 +296,9 @@ export function OnboardingWizard({ ownerName }: { ownerName: string }) {
                     </FormItem>
                   )}
                 />
-              </>
+              </Fragment>
             ) : (
-              <>
+              <Fragment key="step-location">
                 <FormField
                   control={form.control}
                   name="locationName"
@@ -404,7 +412,7 @@ export function OnboardingWizard({ ownerName }: { ownerName: string }) {
                     </FormItem>
                   )}
                 />
-              </>
+              </Fragment>
             )}
           </div>
 

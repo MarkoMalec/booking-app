@@ -156,8 +156,11 @@ export function SchedulerPreviewClient({
     null,
   );
   const visibleRangeRef = useRef({ from: date, to: date });
+  const lastVisibleRangeKeyRef = useRef(`${date}|${date}`);
   const appointmentFetchVersionRef = useRef(0);
   const appointmentFetchControllerRef = useRef<AbortController | null>(null);
+  const availabilityFetchVersionRef = useRef(0);
+  const availabilityFetchControllerRef = useRef<AbortController | null>(null);
   const pendingEventsRef = useRef(pendingEvents);
   const eventMutationSequenceRef = useRef(new Map<string, number>());
   const eventMutationQueueRef = useRef(new PerKeyMutationQueue());
@@ -276,6 +279,16 @@ export function SchedulerPreviewClient({
     };
   }, []);
 
+  const startAvailabilityFetch = useCallback(() => {
+    availabilityFetchControllerRef.current?.abort();
+    const controller = new AbortController();
+    availabilityFetchControllerRef.current = controller;
+    return {
+      controller,
+      requestVersion: ++availabilityFetchVersionRef.current,
+    };
+  }, []);
+
   const refreshAppointments = useCallback(async () => {
     const { controller, requestVersion } = startAppointmentFetch();
     const { from, to } = visibleRangeRef.current;
@@ -299,36 +312,37 @@ export function SchedulerPreviewClient({
     }
   }, [applyAppointmentSnapshot, startAppointmentFetch]);
 
-  const refreshVisibleRange = useCallback(async () => {
-    const { controller, requestVersion } = startAppointmentFetch();
+  const refreshAvailability = useCallback(async () => {
+    const { controller, requestVersion } = startAvailabilityFetch();
     const { from, to } = visibleRangeRef.current;
     const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
     try {
-      const [appointmentResponse, availabilityResponse] = await Promise.all([
-        apiRequest<{ appointments: AppointmentRecord[] }>(
-          `/api/admin/appointments?${query}`,
-          { signal: controller.signal },
-        ),
-        apiRequest<{ availability: SchedulerAvailability[] }>(
-          `/api/admin/scheduler-availability?${query}`,
-          { signal: controller.signal },
-        ),
-      ]);
-      if (requestVersion !== appointmentFetchVersionRef.current) return;
-      applyAppointmentSnapshot(appointmentResponse.appointments);
+      const availabilityResponse = await apiRequest<{
+        availability: SchedulerAvailability[];
+      }>(`/api/admin/scheduler-availability?${query}`, {
+        signal: controller.signal,
+      });
+      if (requestVersion !== availabilityFetchVersionRef.current) return;
       setSchedulerAvailability(availabilityResponse.availability);
       setLastSyncedAt(new Date());
       setBlockedMessage(null);
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (requestVersion !== appointmentFetchVersionRef.current) return;
+      if (requestVersion !== availabilityFetchVersionRef.current) return;
       setBlockedMessage(
         error instanceof Error
           ? error.message
-          : "Podaci rasporeda trenutačno se ne mogu osvježiti.",
+          : "Dostupnost se trenutačno ne može osvježiti.",
       );
     }
-  }, [applyAppointmentSnapshot, startAppointmentFetch]);
+  }, [startAvailabilityFetch]);
+
+  const refreshVisibleRange = useCallback(() => {
+    // These request lanes are deliberately independent. Appointment realtime
+    // reconciliation must not abort the less frequent availability request.
+    void refreshAppointments();
+    void refreshAvailability();
+  }, [refreshAppointments, refreshAvailability]);
 
   const handleRealtimeChange = useCallback(
     (change: AppointmentRealtimeChange<AppointmentRecord>) => {
@@ -793,6 +807,12 @@ export function SchedulerPreviewClient({
 
   const handleVisibleRangeChange = (range: SchedulerVisibleRange) => {
     visibleRangeRef.current = { from: range.startDate, to: range.endDate };
+    const rangeKey = `${range.startDate}|${range.endDate}`;
+
+    // The server supplied the initial day already. Also avoid duplicate reads
+    // when a view changes without changing its date range.
+    if (lastVisibleRangeKeyRef.current === rangeKey) return;
+    lastVisibleRangeKeyRef.current = rangeKey;
     void refreshVisibleRange();
   };
 
@@ -906,6 +926,7 @@ export function SchedulerPreviewClient({
         initialScrollTime={7}
         locale="hr-HR"
         timeZone={timeZone}
+        hour12={false}
         eventLayout="stack"
         allowSelection={canManageAppointments}
         allowEventCreation={canManageAppointments}

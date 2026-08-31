@@ -191,7 +191,7 @@ export function SetupWizard({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-16">
+    <div className="mx-auto w-full min-w-0 max-w-6xl pb-16">
       {!active && (
         <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -222,7 +222,7 @@ export function SetupWizard({
         onClose={active ? () => setClosing(true) : null}
       />
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <StepRail
           currentId={step.id}
           statusById={statusById}
@@ -434,11 +434,11 @@ function StepRail({
   return (
     <nav
       aria-label="Koraci vodiča"
-      className="rounded-2xl border bg-card p-2 shadow-sm lg:sticky lg:top-4"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border bg-card p-2 shadow-sm lg:sticky lg:top-4 lg:overflow-visible"
     >
       {/* Horizontal on phones, vertical from lg up: the same list either way,
           so the reader never has to relearn where they are. */}
-      <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+      <ol className="flex min-w-0 max-w-full gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
         {SETUP_STEPS.map((step, position) => {
           const entry = statusById.get(step.id);
           // The welcome and the closing screen are chrome, not work: ticking

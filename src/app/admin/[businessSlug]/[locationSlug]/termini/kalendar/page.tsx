@@ -188,6 +188,15 @@ export default async function SchedulerPreviewPage() {
 
   return (
     <div className="min-w-0 space-y-5 pb-8">
+      {!locationId ? (
+        <div
+          className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+          role="status"
+        >
+          Prikaz svih lokacija služi samo za pregled. Odaberite konkretnu
+          lokaciju za kreiranje, uređivanje i premještanje termina.
+        </div>
+      ) : null}
       <SchedulerPreviewClient
         resourceWorkers={resourceWorkers}
         initialEvents={events}

@@ -10,7 +10,7 @@ import {
 } from "~/lib/admin/routes";
 import { ONBOARDING_PATH } from "~/lib/onboarding/paths";
 
-export default auth((req) => {
+const proxy = auth((req) => {
   const { nextUrl, auth: session } = req;
   const isLoggedIn = !!session;
   const { pathname } = nextUrl;
@@ -63,6 +63,8 @@ export default auth((req) => {
 
   return NextResponse.next();
 });
+
+export default proxy;
 
 export const config = {
   matcher: [
