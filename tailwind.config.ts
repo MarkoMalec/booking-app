@@ -113,10 +113,17 @@ export default {
         marquee: {
           'from': { transform: 'translateX(0%)' },
           'to': { transform: 'translateX(-50%)' }
+        },
+        // Indeterminate fill bar: the work has no measurable progress, so the
+        // bar reports "still running" rather than pretending to know how far.
+        'task-progress': {
+          'from': { transform: 'translateX(-100%)' },
+          'to': { transform: 'translateX(300%)' }
         }
       },
       animation: {
-        marquee: 'marquee 15s linear infinite'
+        marquee: 'marquee 15s linear infinite',
+        'task-progress': 'task-progress 1.2s ease-in-out infinite'
       }
     },
   },

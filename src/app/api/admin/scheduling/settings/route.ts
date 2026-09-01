@@ -118,6 +118,8 @@ export async function PUT(request: NextRequest) {
       onlineBookingSlotMode: settings.onlineBookingSlotMode,
       multiServiceBookingMode: settings.multiServiceBookingMode,
       maxInterServiceWaitMinutes: settings.maxInterServiceWaitMinutes,
+      clientCancellationEnabled: settings.clientCancellationEnabled,
+      clientCancellationCutoffMinutes: settings.clientCancellationCutoffMinutes,
       waitlistEnabled: settings.waitlistEnabled,
       waitlistMode: settings.waitlistMode,
       waitlistResponseMinutes: settings.waitlistResponseMinutes,

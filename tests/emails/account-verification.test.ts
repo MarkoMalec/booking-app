@@ -17,8 +17,11 @@ void test("account verification renders the Sloth palette, mascot and fallback l
   assert.ok(email.html.includes("#F3ECDD"));
   assert.ok(email.html.includes("sloth-waving.png"));
   assert.ok(email.html.includes("sl-account-hero"));
-  assert.ok(email.html.includes("overflow:hidden"));
-  assert.ok(email.html.includes("translateY(40%)"));
+  // The mascot sits in its own bottom-aligned column: Gmail strips
+  // `position`, so absolute placement would hide it entirely.
+  assert.ok(email.html.includes("sl-account-mascot"));
+  assert.ok(!email.html.includes("position:absolute"));
+  assert.ok(email.html.includes("vertical-align:bottom"));
   assert.ok(email.html.includes("Potvrdi email adresu"));
   assert.ok(email.html.includes("token=test-token"));
   assert.ok(email.text.includes("Poveznica vrijedi 24 sata."));

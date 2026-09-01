@@ -129,12 +129,11 @@ button, anywhere with an appointment id, can use the hook:
 ```tsx
 const { confirmCancel, notifyChange } = useAppointmentNotifications();
 
-// Ask before cancelling, then run your own delete with the answer.
+// Ask before cancelling, then run your own delete.
 confirmCancel({
   appointmentId,
   summary: "Manikura · 31.08. 15:00",
-  onConfirm: ({ notifyClient, reason }) =>
-    deleteAppointment({ notifyClient, cancellationReason: reason }),
+  onConfirm: () => deleteAppointment(),
 });
 
 // Send the "booking changed" e-mail on purpose.
@@ -143,6 +142,29 @@ notifyChange({ appointmentId });
 
 `confirmCancel` only asks the question — each caller keeps its own delete so
 optimistic scheduler state and page refreshes stay where they already are.
+
+Callers never send the e-mail themselves and never pass a `notifyClient` flag to
+`/api/appointments/delete`: both dialogs post to
+`POST /api/admin/appointments/notify` and hand the result to the task centre, so
+the staff member watches the message reach the client instead of being told it
+was sent the moment the appointment disappears. See "Undelivered notifications"
+below.
+
+### Undelivered notifications
+
+Every send that nobody is watching — `after()` callbacks, both cron sweeps —
+goes through `reportNotification`, which records a real delivery failure in
+`NotificationFailure` and deletes that record as soon as the same message gets
+through. Successful sends write nothing; `DISABLED`, `PLAN_RESTRICTED` and
+`NO_RECIPIENT` are rules working, not faults, and are neither logged nor
+recorded.
+
+Staff see what is left at `/admin/<business>/<location>/obavijesti`, with a
+badge in the sidebar until the page is opened.
+`GET /api/cron/notification-retries` replays what it can every five minutes;
+`~/lib/notifications/policy.ts` holds the rules for what may be replayed and
+when, including the two cases nothing may replay from stored data — a change
+e-mail typed by hand, and any waiting-list link, which exists only as a hash.
 
 ### Reminder sweep
 

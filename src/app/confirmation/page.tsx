@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CancelBookingCard } from "~/components/booking/CancelBookingCard";
 import { EmbedMessenger } from "~/components/booking/EmbedMessenger";
 import { googleCalendarUrl } from "~/lib/calendar/google";
 import { getPublicBookingConfirmation } from "~/lib/public-booking/confirmation";
@@ -12,12 +13,11 @@ export default async function ConfirmationPage({
   searchParams: Promise<{ token?: string; parentOrigin?: string }>;
 }) {
   const query = await searchParams;
-  const confirmation = query.token
-    ? await getPublicBookingConfirmation(query.token)
-    : null;
+  const token = query.token;
+  const confirmation = token ? await getPublicBookingConfirmation(token) : null;
   const parentOrigin = resolvePublicEmbedParentOrigin(query.parentOrigin);
 
-  if (!confirmation) {
+  if (!confirmation || !token) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
         <div className="max-w-lg rounded-xl bg-white p-8 text-center shadow-sm">
@@ -34,7 +34,8 @@ export default async function ConfirmationPage({
     );
   }
 
-  const { booking, business } = confirmation;
+  const { booking, business, cancellation } = confirmation;
+  const cancelled = booking.status.startsWith("CANCELLED_");
   const calendarUrl = googleCalendarUrl({
     title: `${booking.segments.map((segment) => segment.name).join(" + ")} — ${business.name}`,
     startTime: booking.startTime,
@@ -42,11 +43,14 @@ export default async function ConfirmationPage({
     details: booking.segments
       .map(
         (segment) =>
-          `${segment.name}: ${segment.worker.name} (${new Intl.DateTimeFormat("hr-HR", {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: business.timezone,
-          }).format(new Date(segment.startTime))})`,
+          `${segment.name}: ${segment.worker.name} (${new Intl.DateTimeFormat(
+            "hr-HR",
+            {
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: business.timezone,
+            },
+          ).format(new Date(segment.startTime))})`,
       )
       .join("\n"),
     location: business.address,
@@ -63,13 +67,15 @@ export default async function ConfirmationPage({
       <main className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
         <div className="w-full max-w-2xl rounded-xl bg-white p-8 shadow-sm">
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">
-            Zahtjev zaprimljen
+            {cancelled ? "Termin otkazan" : "Termin potvrđen"}
           </p>
           <h1 className="mt-2 text-3xl font-semibold">
             Hvala, {booking.name}!
           </h1>
           <p className="mt-4 text-muted-foreground">
-            Vaš zahtjev za rezervaciju je spremljen.
+            {cancelled
+              ? "Ovaj termin više ne vrijedi."
+              : "Vaš termin je rezerviran. Ovu poveznicu sačuvajte — na njoj su detalji i možete otkazati termin."}
           </p>
           <dl className="mt-6 grid gap-4 rounded-lg border p-5 sm:grid-cols-2">
             {booking.segments.map((segment, index) => (
@@ -79,7 +85,8 @@ export default async function ConfirmationPage({
                 </dt>
                 <dd className="font-medium">{segment.name}</dd>
                 <dd className="text-sm text-muted-foreground">
-                  {segment.worker.name} · {formatter.format(new Date(segment.startTime))}
+                  {segment.worker.name} ·{" "}
+                  {formatter.format(new Date(segment.startTime))}
                 </dd>
               </div>
             ))}
@@ -101,14 +108,16 @@ export default async function ConfirmationPage({
               </div>
             )}
           </dl>
-          <a
-            className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground"
-            href={calendarUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Dodaj u Google Kalendar
-          </a>
+          {!cancelled && (
+            <a
+              className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground"
+              href={calendarUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Dodaj u Google Kalendar
+            </a>
+          )}
           {business.contactPhone && (
             <p className="mt-5 text-sm text-muted-foreground">
               Pitanja:{" "}
@@ -117,6 +126,12 @@ export default async function ConfirmationPage({
               </a>
             </p>
           )}
+          <CancelBookingCard
+            token={token}
+            cancellation={cancellation}
+            timezone={business.timezone}
+            contactPhone={business.contactPhone}
+          />
         </div>
       </main>
     </EmbedMessenger>

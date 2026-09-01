@@ -46,8 +46,13 @@ survivor can then adopt a number one of them was holding without tripping the
 unique index.
 
 **"Spent" is not a payments table.** There is none; money lives on the
-appointment. Totals are the sum of `price` over `COMPLETED` appointments, the
-same basis the dashboard uses, so moving appointments moves the money with them.
+appointment. Totals are the sum of `price` over appointments that actually
+happened -- the visit is over and was not cancelled or a no-show, which is what
+`completedAppointmentWhere` in `lib/scheduling/appointmentStatus` expresses.
+That is the same basis the dashboard uses, so moving appointments moves the
+money with them. It is deliberately not `status = COMPLETED`: nothing writes
+that status any more, because "the visit is over" is a fact about the clock
+rather than something staff should have to click.
 
 **Future visits get re-addressed, past ones do not.** Reminders and
 confirmations are sent to the contact details copied onto the visit, not to the

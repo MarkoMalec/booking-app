@@ -6,10 +6,6 @@ import { prisma } from "~/lib/prisma";
 import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { canManageAppointment } from "~/lib/authorization/check";
-import {
-  reportNotification,
-  sendBookingCancelledNotification,
-} from "~/lib/email/notifications";
 import { broadcastAppointmentChange } from "~/lib/realtime/appointments";
 import { refillFromWaitlist } from "~/lib/waitlist/triggers";
 
@@ -18,9 +14,6 @@ const requestSchema = z
     id: z.string().cuid(),
     clientMutationId: z.string().trim().min(1).max(128).optional(),
     sourceClientId: z.string().trim().min(1).max(128).optional(),
-    /** Staff opt-in, taken from the cancel confirmation dialog. */
-    notifyClient: z.boolean().optional(),
-    cancellationReason: z.string().trim().max(200).optional(),
   })
   .strict();
 
@@ -120,8 +113,10 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
         });
       }
     });
-    // Offers are made in `after()`: staff must never wait on slot generation,
-    // let alone on e-mail, to cancel an appointment.
+    // Offers are made in `after()`: staff must never wait on slot generation
+    // to cancel an appointment. The cancellation e-mail is deliberately not
+    // sent here — the dialog sends it as its own tracked request, so staff see
+    // whether the client was actually reached.
     after(() =>
       Promise.all([
         refillFromWaitlist({ businessId: context.business.id, freed }),
@@ -135,17 +130,6 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
             sourceClientId: parsed.data.sourceClientId,
           },
         ),
-        parsed.data.notifyClient
-          ? reportNotification(
-              "booking cancelled",
-              sendBookingCancelledNotification(
-                existing.bookingId
-                  ? { bookingId: existing.bookingId }
-                  : { appointmentId: existing.id },
-                { reason: parsed.data.cancellationReason },
-              ),
-            )
-          : null,
       ]),
     );
     return NextResponse.json({

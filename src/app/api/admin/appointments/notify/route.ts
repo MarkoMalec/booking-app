@@ -3,14 +3,21 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { canManageAppointment } from "~/lib/authorization/check";
 import { buildBookingEmailData } from "~/lib/email/bookingEmailData";
-import { sendBookingChangedNotification } from "~/lib/email/notifications";
+import {
+  reportNotification,
+  sendBookingCancelledNotification,
+  sendBookingChangedNotification,
+  type NotificationOutcome,
+} from "~/lib/email/notifications";
 import { subscriptionWriteBlock } from "~/lib/api/authorization";
 import { getDashboardApiContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
 
 /**
- * Manual "notify client about a change". Never triggered automatically —
- * staff move appointments in the scheduler far too often for that to be safe.
+ * The manual "tell the client" endpoint, for both the change and the
+ * cancellation template. Never triggered automatically — staff move
+ * appointments in the scheduler far too often for that to be safe, and a
+ * cancellation e-mail sent from here is one the staff member watches finish.
  */
 
 const isoDateTime = z.string().datetime({ offset: true });
@@ -18,10 +25,11 @@ const isoDateTime = z.string().datetime({ offset: true });
 const notifyRequestSchema = z
   .object({
     appointmentId: z.string().cuid(),
+    template: z.enum(["CHANGED", "CANCELLED"]).default("CHANGED"),
     // CURRENT: the appointment was already updated, describe it as it stands.
     // CUSTOM: staff describe the new appointment; the stored values become the
     // "previous" side of the comparison.
-    mode: z.enum(["CURRENT", "CUSTOM"]),
+    mode: z.enum(["CURRENT", "CUSTOM"]).default("CURRENT"),
     override: z
       .object({
         startTime: isoDateTime,
@@ -31,8 +39,14 @@ const notifyRequestSchema = z
       })
       .strict()
       .optional(),
+    /** Shown to the client in the cancellation template. */
+    reason: z.string().trim().max(200).optional(),
   })
   .strict()
+  .refine((value) => value.template === "CHANGED" || value.mode === "CURRENT", {
+    message: "Otkazivanje se uvijek šalje s trenutnim podacima.",
+    path: ["mode"],
+  })
   .refine((value) => value.mode !== "CUSTOM" || value.override !== undefined, {
     message: "Unesite nove podatke o terminu.",
     path: ["override"],
@@ -143,8 +157,22 @@ export async function POST(request: NextRequest) {
     ? { bookingId: access.appointment.bookingId }
     : { appointmentId: access.appointment.id };
 
+  // Reported like every other send: the staff member sees the result in the
+  // task centre, and a failure they dismiss without retrying still leaves a
+  // record behind rather than disappearing with the toast.
+  if (parsed.data.template === "CANCELLED") {
+    const outcome = await reportNotification(
+      sendBookingCancelledNotification(target, {
+        reason: parsed.data.reason ?? null,
+      }),
+    );
+    return respond(outcome);
+  }
+
   if (parsed.data.mode === "CURRENT") {
-    const outcome = await sendBookingChangedNotification(target);
+    const outcome = await reportNotification(
+      sendBookingChangedNotification(target),
+    );
     return respond(outcome);
   }
 
@@ -156,31 +184,31 @@ export async function POST(request: NextRequest) {
       { status: 404 },
     );
   }
-  const outcome = await sendBookingChangedNotification(target, {
-    previous: {
-      startTime: stored.data.booking.startTime,
-      endTime: stored.data.booking.endTime,
-    },
-    override: {
-      startTime: override.startTime,
-      endTime: override.endTime,
-      segments: [
-        {
-          serviceName: override.serviceName,
-          workerName: override.workerName,
-          startTime: override.startTime,
-          endTime: override.endTime,
-          price: stored.data.booking.totalPrice,
-        },
-      ],
-    },
-  });
+  const outcome = await reportNotification(
+    sendBookingChangedNotification(target, {
+      previous: {
+        startTime: stored.data.booking.startTime,
+        endTime: stored.data.booking.endTime,
+      },
+      override: {
+        startTime: override.startTime,
+        endTime: override.endTime,
+        segments: [
+          {
+            serviceName: override.serviceName,
+            workerName: override.workerName,
+            startTime: override.startTime,
+            endTime: override.endTime,
+            price: stored.data.booking.totalPrice,
+          },
+        ],
+      },
+    }),
+  );
   return respond(outcome);
 }
 
-function respond(
-  outcome: Awaited<ReturnType<typeof sendBookingChangedNotification>>,
-) {
+function respond(outcome: NotificationOutcome) {
   if (outcome.sent) return NextResponse.json({ sent: true });
   const messages: Record<string, { message: string; status: number }> = {
     NO_RECIPIENT: {
@@ -189,7 +217,8 @@ function respond(
     },
     NOT_FOUND: { message: "Termin nije pronađen.", status: 404 },
     NOT_CONFIGURED: {
-      message: "Slanje e-maila nije konfigurirano (RESEND_API_KEY, EMAIL_FROM).",
+      message:
+        "Slanje e-maila nije konfigurirano (RESEND_API_KEY, EMAIL_FROM).",
       status: 503,
     },
     DISABLED: { message: "Slanje ove poruke je isključeno.", status: 409 },

@@ -55,10 +55,7 @@ export async function POST(request: NextRequest) {
     if (created.token) {
       const { id, token } = created;
       after(() =>
-        reportNotification(
-          "waitlist joined",
-          sendWaitlistJoinedNotification(id, token),
-        ),
+        reportNotification(sendWaitlistJoinedNotification(id, token)),
       );
     }
     return NextResponse.json(

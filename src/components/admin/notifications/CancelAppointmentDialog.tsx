@@ -15,9 +15,21 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
+import { useTaskCenter } from "~/components/task-center";
+import {
+  loadAppointmentRecipient,
+  sendAppointmentNotification,
+} from "~/lib/notifications/appointmentNotify";
 import type { CancelRequest } from "./AppointmentNotifications";
 
-/** Shared "are you sure?" step for every cancel/delete action. */
+/**
+ * Shared "are you sure?" step for every cancel/delete action.
+ *
+ * The cancellation itself belongs to the caller; the e-mail belongs here. It
+ * leaves as a tracked task rather than inside the delete request, so the staff
+ * member sees whether the client was actually reached instead of being told
+ * "obaviješten" the moment the appointment disappears.
+ */
 export function CancelAppointmentDialog({
   request,
   notifyByDefault,
@@ -27,10 +39,15 @@ export function CancelAppointmentDialog({
   notifyByDefault: boolean;
   onClose: () => void;
 }) {
+  const { track } = useTaskCenter();
   const [notifyClient, setNotifyClient] = useState(notifyByDefault);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState(false);
   const [waiting, setWaiting] = useState(0);
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const [recipientKnown, setRecipientKnown] = useState(false);
+
+  const appointmentId = request?.appointmentId ?? null;
 
   useEffect(() => {
     if (request) {
@@ -39,17 +56,21 @@ export function CancelAppointmentDialog({
     }
   }, [request, notifyByDefault]);
 
-  // What the freed slot is worth. Asked here rather than after the fact,
-  // because "3 clients are waiting for this" is what makes staff comfortable
-  // letting the cancellation go through.
+  // What the freed slot is worth, and whether the client can be told at all.
+  // "3 clients are waiting for this" is what makes staff comfortable letting
+  // the cancellation go through; a missing e-mail address is what stops them
+  // believing a notification was sent when none could be.
   useEffect(() => {
     setWaiting(0);
-    if (!request) return;
+    setRecipient(null);
+    setRecipientKnown(false);
+    if (!appointmentId) return;
     const controller = new AbortController();
+
     void (async () => {
       try {
         const response = await fetch(
-          `/api/admin/waitlist/waiting?appointmentId=${encodeURIComponent(request.appointmentId)}`,
+          `/api/admin/waitlist/waiting?appointmentId=${encodeURIComponent(appointmentId)}`,
           { signal: controller.signal },
         );
         if (!response.ok) return;
@@ -59,22 +80,56 @@ export function CancelAppointmentDialog({
         // A missing hint must never block a cancellation.
       }
     })();
+
+    void (async () => {
+      try {
+        const summary = await loadAppointmentRecipient(
+          appointmentId,
+          controller.signal,
+        );
+        setRecipient(summary.recipientEmail);
+        setRecipientKnown(true);
+      } catch {
+        // Could not ask. Leave the switch alone rather than claiming the
+        // client has no address — the send itself reports the real fault.
+      }
+    })();
+
     return () => controller.abort();
-  }, [request]);
+  }, [appointmentId]);
+
+  const canNotify = !recipientKnown || Boolean(recipient);
+  const willNotify = notifyClient && canNotify;
 
   const confirm = async () => {
     if (!request) return;
     setWorking(true);
     try {
-      await request.onConfirm({ notifyClient, reason: reason.trim() });
-      onClose();
+      await request.onConfirm();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Otkazivanje nije uspjelo.",
       );
-    } finally {
       setWorking(false);
+      return;
     }
+    setWorking(false);
+    onClose();
+
+    if (!willNotify) return;
+    const trimmedReason = reason.trim();
+    void track(
+      () =>
+        sendAppointmentNotification(request.appointmentId, {
+          template: "CANCELLED",
+          ...(trimmedReason ? { reason: trimmedReason } : {}),
+        }),
+      {
+        title: "Obavijest o otkazivanju",
+        detail: recipient ?? undefined,
+        retryable: true,
+      },
+    );
   };
 
   return (
@@ -114,14 +169,20 @@ export function CancelAppointmentDialog({
                   Obavijesti klijenta e-mailom
                 </span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Šalje predložak „Rezervacija otkazana“ na e-mail iz termina.
+                  {canNotify
+                    ? "Šalje predložak „Rezervacija otkazana“ na e-mail iz termina."
+                    : "Ovaj termin nema spremljenu e-mail adresu klijenta."}
                 </span>
               </span>
             </span>
-            <Switch checked={notifyClient} onCheckedChange={setNotifyClient} />
+            <Switch
+              checked={willNotify}
+              disabled={!canNotify}
+              onCheckedChange={setNotifyClient}
+            />
           </label>
 
-          {notifyClient && (
+          {willNotify && (
             <div className="space-y-2">
               <Label htmlFor="cancel-reason">Razlog (nije obavezno)</Label>
               <Input
@@ -132,7 +193,8 @@ export function CancelAppointmentDialog({
                 onChange={(event) => setReason(event.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Prikazuje se klijentu u poruci. Ostavite prazno za neutralan ton.
+                Prikazuje se klijentu u poruci. Ostavite prazno za neutralan
+                ton.
               </p>
             </div>
           )}
@@ -148,7 +210,7 @@ export function CancelAppointmentDialog({
             onClick={() => void confirm()}
           >
             {working && <LoaderCircle className="animate-spin" />}
-            {notifyClient ? "Otkaži i obavijesti" : "Otkaži termin"}
+            {willNotify ? "Otkaži i obavijesti" : "Otkaži termin"}
           </Button>
         </DialogFooter>
       </DialogContent>

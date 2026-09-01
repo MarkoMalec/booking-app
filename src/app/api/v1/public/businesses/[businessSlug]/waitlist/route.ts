@@ -48,7 +48,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { businessSlug } = await context.params;
   if (!publicBusinessSlugSchema.safeParse(businessSlug).success) {
-    return publicJson(request, { error: "Salon nije pronađen." }, { status: 404 });
+    return publicJson(
+      request,
+      { error: "Salon nije pronađen." },
+      { status: 404 },
+    );
   }
   const rawLocationSlug = request.nextUrl.searchParams.get("locationSlug");
   const locationSlug = rawLocationSlug
@@ -117,10 +121,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (created.token) {
       const { id, token } = created;
       after(() =>
-        reportNotification(
-          "waitlist joined",
-          sendWaitlistJoinedNotification(id, token),
-        ),
+        reportNotification(sendWaitlistJoinedNotification(id, token)),
       );
     }
     return publicJson(

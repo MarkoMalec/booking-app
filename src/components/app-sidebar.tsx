@@ -13,6 +13,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Mail,
+  MailWarning,
   MapPinned,
   Palette,
   Repeat2,
@@ -46,6 +47,8 @@ export function AppSidebar({
   canViewClients,
   canViewWaitlist,
   waitlistOpenCount,
+  canViewNotifications,
+  notificationFailureCount,
   canManageSettings,
   canManageServices,
   canManageBusinessSettings,
@@ -66,6 +69,8 @@ export function AppSidebar({
   canViewWaitlist: boolean;
   /** Clients currently waiting at the active location, for the nav badge. */
   waitlistOpenCount: number;
+  canViewNotifications: boolean;
+  notificationFailureCount: number;
   canManageSettings: boolean;
   canManageServices: boolean;
   canManageBusinessSettings: boolean;
@@ -129,6 +134,21 @@ export function AppSidebar({
             title: "Klijenti",
             url: url("/klijenti"),
             icon: ContactRound,
+          },
+        ]
+      : []),
+    // Sits with the daily work rather than in Postavke: an undelivered message
+    // is something to act on today, not a setting to revisit.
+    ...(canViewNotifications
+      ? [
+          {
+            title: "Obavijesti",
+            url: url("/obavijesti"),
+            icon: MailWarning,
+            badge:
+              notificationFailureCount > 0
+                ? notificationFailureCount
+                : undefined,
           },
         ]
       : []),
@@ -279,24 +299,22 @@ export function AppSidebar({
   // left out, `/vodic` would fall back to its nearest ancestor and light up
   // "Pregled" instead.
   const wizardUrl = url(`/${SETUP_WIZARD_PATH}`);
-  const activeUrl = resolveActiveNavUrl(
-    pathname,
-    searchParams.toString(),
-    [
-      ...(setupWizard ? [wizardUrl] : []),
-      ...groups.flatMap((group) =>
-        group.items.flatMap((item) => [
-          item.url,
-          ...(item.items?.map((subItem) => subItem.url) ?? []),
-        ]),
-      ),
-    ],
-  );
+  const activeUrl = resolveActiveNavUrl(pathname, searchParams.toString(), [
+    ...(setupWizard ? [wizardUrl] : []),
+    ...groups.flatMap((group) =>
+      group.items.flatMap((item) => [
+        item.url,
+        ...(item.items?.map((subItem) => subItem.url) ?? []),
+      ]),
+    ),
+  ]);
 
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
-        <strong className="text-2xl">Sloth<span className="text-sidebar-accent">.</span></strong>
+        <strong className="text-2xl">
+          Sloth<span className="text-sidebar-accent">.</span>
+        </strong>
         <LocationSwitcher
           businessSlug={businessSlug}
           businessName={businessName ?? "Poslovanje"}

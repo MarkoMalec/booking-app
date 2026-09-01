@@ -246,6 +246,13 @@ export type PublicConfirmationDto = {
     currency: string;
     location: { slug: string; name: string };
   };
+  /** Whether this link may still call the visit off, and why not if it may not. */
+  cancellation: {
+    allowed: boolean;
+    reason: "DISABLED" | "TOO_LATE" | "PASSED" | "ALREADY_CANCELLED" | null;
+    deadline: string | null;
+    cutoffMinutes: number;
+  };
   booking: {
     name: string;
     description: string | null;

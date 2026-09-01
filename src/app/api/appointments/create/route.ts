@@ -159,7 +159,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             (parsed.data.email?.length ? parsed.data.email : null),
           serviceId: parsed.data.serviceId,
           price: resolved.price,
-          status: AppointmentStatus.PENDING,
+          // Booking something is the confirmation; there is no review step to
+          // wait on, and staff should never have to click a visit into being
+          // real. `PENDING` stays available as a manual "not settled yet" flag.
+          status: AppointmentStatus.CONFIRMED,
           businessId: context.business.id,
           locationId,
           clientId: selectedClient?.id,
@@ -212,7 +215,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sourceClientId: parsed.data.sourceClientId,
         }),
         reportNotification(
-          "booking confirmed",
           sendBookingConfirmedNotification({ appointmentId: appointment.id }),
         ),
       ]),

@@ -136,7 +136,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         Promise.all([
           broadcastAppointmentInvalidation([location.id]),
           reportNotification(
-            "booking confirmed",
             sendBookingConfirmedNotification({ bookingId: result.bookingId }),
           ),
         ]),

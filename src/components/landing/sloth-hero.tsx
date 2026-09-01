@@ -14,11 +14,18 @@ import {
 
 import { Title } from "~/components/ui/title";
 
-const FRAME_RATE = 24;
-const LOOP_DURATION = 180 / FRAME_RATE;
-const SOURCE_WIDTH = 1920;
-const SOURCE_HEIGHT = 1080;
-const SLOTH_HEAD_Y = 250;
+const DEFAULT_FRAME_RATE = 24;
+const DEFAULT_FRAME_COUNT = 180;
+const DEFAULT_SOURCE_WIDTH = 1920;
+const DEFAULT_SOURCE_HEIGHT = 1080;
+const DEFAULT_SLOTH_HEAD_Y = 250;
+const DEFAULT_POSTER_SRC = "/assets/sloth-poses/center-newer.jpg";
+const DEFAULT_VIDEO_SOURCES = [
+  {
+    src: "/assets/videos/sloth-cursor-loop-fullhd.mp4",
+    type: "video/mp4",
+  },
+] as const;
 const FULL_TURN = Math.PI * 2;
 
 const directionNames = [
@@ -43,8 +50,8 @@ function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-function wrapPlayhead(time: number) {
-  return ((time % LOOP_DURATION) + LOOP_DURATION) % LOOP_DURATION;
+function wrapPlayhead(time: number, duration: number) {
+  return ((time % duration) + duration) % duration;
 }
 
 function normalizeAngle(angle: number) {
@@ -59,7 +66,31 @@ function getDirectionName(angle: number): Direction {
   return directionNames[index] ?? "up";
 }
 
-export function SlothHero() {
+export type SlothVideoSource = {
+  src: string;
+  type: string;
+};
+
+export type SlothHeroProps = {
+  frameRate?: number;
+  frameCount?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  slothHeadY?: number;
+  posterSrc?: string;
+  videoSources?: readonly SlothVideoSource[];
+};
+
+export function SlothHero({
+  frameRate = DEFAULT_FRAME_RATE,
+  frameCount = DEFAULT_FRAME_COUNT,
+  sourceWidth = DEFAULT_SOURCE_WIDTH,
+  sourceHeight = DEFAULT_SOURCE_HEIGHT,
+  slothHeadY = DEFAULT_SLOTH_HEAD_Y,
+  posterSrc = DEFAULT_POSTER_SRC,
+  videoSources = DEFAULT_VIDEO_SOURCES,
+}: SlothHeroProps = {}) {
+  const loopDuration = frameCount / frameRate;
   const heroRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
@@ -73,7 +104,7 @@ export function SlothHero() {
   const isCenteredRef = useRef(true);
   const directionRef = useRef<Direction>("center");
   const [isCentered, setIsCentered] = useState(true);
-  const [isTracking, setIsTracking] = useState(false);
+  const [, setIsTracking] = useState(false);
   const [direction, setDirection] = useState<Direction>("center");
   const [motionStatus, setMotionStatus] = useState<MotionStatus>("idle");
 
@@ -89,45 +120,51 @@ export function SlothHero() {
     setDirection(nextDirection);
   }, []);
 
-  const animateToAngle = useCallback((angle: number) => {
-    const video = videoRef.current;
-    if (!video || !isVideoReadyRef.current) return;
+  const animateToAngle = useCallback(
+    (angle: number) => {
+      const video = videoRef.current;
+      if (!video || !isVideoReadyRef.current) return;
 
-    const targetTime = (normalizeAngle(angle) / FULL_TURN) * LOOP_DURATION;
-    const currentTime = playheadRef.current.time;
-    const wrappedCurrentTime = wrapPlayhead(currentTime);
-    let distance = targetTime - wrappedCurrentTime;
+      const targetTime = (normalizeAngle(angle) / FULL_TURN) * loopDuration;
+      const currentTime = playheadRef.current.time;
+      const wrappedCurrentTime = wrapPlayhead(currentTime, loopDuration);
+      let distance = targetTime - wrappedCurrentTime;
 
-    // The directional clip is a true loop. Keeping the playhead unwrapped lets
-    // it cross the up-left/up seam without ever touching the center pose.
-    if (distance > LOOP_DURATION / 2) distance -= LOOP_DURATION;
-    if (distance < -LOOP_DURATION / 2) distance += LOOP_DURATION;
+      // The directional clip is a true loop. Keeping the playhead unwrapped lets
+      // it cross the up-left/up seam without ever touching the center pose.
+      if (distance > loopDuration / 2) distance -= loopDuration;
+      if (distance < -loopDuration / 2) distance += loopDuration;
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
 
-    tweenRef.current?.kill();
-    tweenRef.current = gsap.to(playheadRef.current, {
-      time: currentTime + distance,
-      duration: prefersReducedMotion
-        ? 0
-        : Math.min(0.72, Math.max(0.2, Math.abs(distance) * 0.16)),
-      ease: "power2.out",
-      overwrite: true,
-      onUpdate: () => {
-        const wrappedTime = wrapPlayhead(playheadRef.current.time);
-        const frameTime = Math.min(
-          LOOP_DURATION - 1 / FRAME_RATE,
-          Math.round(wrappedTime * FRAME_RATE) / FRAME_RATE,
-        );
+      tweenRef.current?.kill();
+      tweenRef.current = gsap.to(playheadRef.current, {
+        time: currentTime + distance,
+        duration: prefersReducedMotion
+          ? 0
+          : Math.min(0.72, Math.max(0.2, Math.abs(distance) * 0.16)),
+        ease: "power2.out",
+        overwrite: true,
+        onUpdate: () => {
+          const wrappedTime = wrapPlayhead(
+            playheadRef.current.time,
+            loopDuration,
+          );
+          const frameTime = Math.min(
+            loopDuration - 1 / frameRate,
+            Math.round(wrappedTime * frameRate) / frameRate,
+          );
 
-        if (Math.abs(video.currentTime - frameTime) > 0.01) {
-          video.currentTime = frameTime;
-        }
-      },
-    });
-  }, []);
+          if (Math.abs(video.currentTime - frameTime) > 0.01) {
+            video.currentTime = frameTime;
+          }
+        },
+      });
+    },
+    [frameRate, loopDuration],
+  );
 
   const readPointer = useCallback(() => {
     frameRef.current = null;
@@ -136,16 +173,15 @@ export function SlothHero() {
     const video = videoRef.current;
     if (!hero || !video) return;
 
-    const heroRect = hero.getBoundingClientRect();
     const videoRect = video.getBoundingClientRect();
     const coverScale = Math.max(
-      videoRect.width / SOURCE_WIDTH,
-      videoRect.height / SOURCE_HEIGHT,
+      videoRect.width / sourceWidth,
+      videoRect.height / sourceHeight,
     );
-    const renderedHeight = SOURCE_HEIGHT * coverScale;
+    const renderedHeight = sourceHeight * coverScale;
     const imageOffsetY = (videoRect.height - renderedHeight) / 2;
     const originX = videoRect.left + videoRect.width / 2;
-    const originY = videoRect.top + imageOffsetY + SLOTH_HEAD_Y * coverScale;
+    const originY = videoRect.top + imageOffsetY + slothHeadY * coverScale;
     const deltaX = pointerRef.current.x - originX;
     const deltaY = pointerRef.current.y - originY;
     const deadZone = Math.max(
@@ -173,7 +209,14 @@ export function SlothHero() {
     setCentered(false);
     setCurrentDirection(getDirectionName(angle));
     animateToAngle(angle);
-  }, [animateToAngle, setCentered, setCurrentDirection]);
+  }, [
+    animateToAngle,
+    setCentered,
+    setCurrentDirection,
+    slothHeadY,
+    sourceHeight,
+    sourceWidth,
+  ]);
 
   const readMotion = useCallback(() => {
     motionFrameRef.current = null;
@@ -235,9 +278,7 @@ export function SlothHero() {
       };
       setIsTracking(true);
 
-      if (motionFrameRef.current === null) {
-        motionFrameRef.current = requestAnimationFrame(readMotion);
-      }
+      motionFrameRef.current ??= requestAnimationFrame(readMotion);
     },
     [readMotion],
   );
@@ -287,9 +328,7 @@ export function SlothHero() {
     pointerRef.current = { x: event.clientX, y: event.clientY };
     setIsTracking(true);
 
-    if (frameRef.current === null) {
-      frameRef.current = requestAnimationFrame(readPointer);
-    }
+    frameRef.current ??= requestAnimationFrame(readPointer);
   };
 
   const handlePointerLeave = () => {
@@ -355,19 +394,24 @@ export function SlothHero() {
       >
         <video
           ref={videoRef}
-          src="/assets/videos/sloth-cursor-loop-fullhd.mp4"
           muted
           playsInline
           preload="auto"
+          poster={posterSrc}
+          disablePictureInPicture
           tabIndex={-1}
           aria-hidden="true"
-          className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-250px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
-        />
+          // className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-250px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
+        >
+          {videoSources.map((source) => (
+            <source key={source.src} src={source.src} type={source.type} />
+          ))}
+        </video>
         <Image
-          src="/assets/sloth-poses/center-newer.jpg"
+          src={posterSrc}
           alt=""
-          width={SOURCE_WIDTH}
-          height={SOURCE_HEIGHT}
+          width={sourceWidth}
+          height={sourceHeight}
           priority
           sizes="(max-width: 639px) 180vw, 100vw"
           aria-hidden="true"

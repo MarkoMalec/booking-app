@@ -49,103 +49,120 @@ function VerificationHero({
           backgroundColor: theme.design.cardBackground,
         }}
       >
-        <div
+        {/* Two columns instead of absolute positioning: Gmail drops
+            `position`, which would push the mascot out of the hero. */}
+        <table
+          role="presentation"
           className="sl-account-hero"
+          width="100%"
+          cellPadding={0}
+          cellSpacing={0}
+          border={0}
           style={{
-            position: "relative",
-            height: "238px",
-            overflow: "hidden",
+            width: "100%",
             borderRadius: "12px",
             backgroundColor: "#183126",
           }}
         >
-          <div
-            className="sl-account-copy sl-pad"
-            style={{
-              position: "relative",
-              zIndex: 2,
-              boxSizing: "border-box",
-              width: imageUrl ? "64%" : "100%",
-              padding: "25px 8px 32px 32px",
-            }}
-          >
-            <span
-              style={{
-                fontFamily: theme.fontStack,
-                fontSize: "25px",
-                fontWeight: 700,
-                letterSpacing: "-1px",
-                color: "#F3ECDD",
-              }}
-            >
-              sloth<span style={{ color: "#D86F3D" }}>.</span>
-            </span>
-            <span
-              style={{
-                display: "block",
-                marginTop: "36px",
-                marginBottom: "10px",
-                fontFamily: theme.fontStack,
-                fontSize: "11px",
-                fontWeight: 600,
-                letterSpacing: "1.8px",
-                textTransform: "uppercase",
-                color: "#D86F3D",
-              }}
-            >
-              Dobro došli u Sloth
-            </span>
-            <h1
-              className="sl-heading"
-              style={{
-                margin: 0,
-                fontFamily: theme.fontStack,
-                fontSize: "30px",
-                fontWeight: 600,
-                letterSpacing: "-0.7px",
-                lineHeight: 1.16,
-                color: "#F3ECDD",
-              }}
-            >
-              Još samo jedan klik.
-            </h1>
-            <p
-              style={{
-                margin: "12px 0 0",
-                fontFamily: theme.fontStack,
-                fontSize: "14px",
-                lineHeight: 1.55,
-                color: "#B8CAC2",
-              }}
-            >
-              Potvrdite adresu i znat ćemo da važne obavijesti stižu na pravo
-              mjesto.
-            </p>
-          </div>
-          {imageUrl ? (
-            <>
-              {/* E-mail clients require a plain image element. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="sl-account-mascot"
-                src={imageUrl}
-                width="300"
-                alt="Sloth maskota maše"
+          <tbody>
+            <tr>
+              <td
+                className="sl-account-copy"
+                width={imageUrl ? "60%" : "100%"}
                 style={{
-                  position: "absolute",
-                  zIndex: 1,
-                  right: "2px",
-                  bottom: 0,
-                  display: "block",
-                  width: "300px",
-                  maxWidth: "none",
-                  height: "auto",
-                  transform: "translateY(40%)",
+                  verticalAlign: "top",
+                  boxSizing: "border-box",
+                  width: imageUrl ? "60%" : "100%",
+                  padding: "25px 6px 30px 32px",
                 }}
-              />
-            </>
-          ) : null}
-        </div>
+              >
+                <span
+                  style={{
+                    fontFamily: theme.fontStack,
+                    fontSize: "25px",
+                    fontWeight: 700,
+                    letterSpacing: "-1px",
+                    color: "#F3ECDD",
+                  }}
+                >
+                  sloth<span style={{ color: "#D86F3D" }}>.</span>
+                </span>
+                <span
+                  style={{
+                    display: "block",
+                    marginTop: "36px",
+                    marginBottom: "10px",
+                    fontFamily: theme.fontStack,
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    letterSpacing: "1.8px",
+                    textTransform: "uppercase",
+                    color: "#D86F3D",
+                  }}
+                >
+                  Dobro došli u Sloth
+                </span>
+                <h1
+                  className="sl-heading"
+                  style={{
+                    margin: 0,
+                    fontFamily: theme.fontStack,
+                    fontSize: "30px",
+                    fontWeight: 600,
+                    letterSpacing: "-0.7px",
+                    lineHeight: 1.16,
+                    color: "#F3ECDD",
+                  }}
+                >
+                  Još samo jedan klik.
+                </h1>
+                <p
+                  className="sl-account-lede"
+                  style={{
+                    margin: "12px 0 0",
+                    fontFamily: theme.fontStack,
+                    fontSize: "14px",
+                    lineHeight: 1.55,
+                    color: "#B8CAC2",
+                  }}
+                >
+                  Potvrdite adresu i znat ćemo da važne obavijesti stižu na
+                  pravo mjesto.
+                </p>
+              </td>
+              {imageUrl ? (
+                <td
+                  className="sl-account-mascot-cell"
+                  width="40%"
+                  align="right"
+                  style={{
+                    verticalAlign: "bottom",
+                    width: "40%",
+                    padding: 0,
+                    fontSize: "0",
+                    lineHeight: "0",
+                  }}
+                >
+                  {/* E-mail clients require a plain image element. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="sl-account-mascot"
+                    src={imageUrl}
+                    width="210"
+                    alt="Sloth maskota maše"
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      maxWidth: "210px",
+                      height: "auto",
+                      marginLeft: "auto",
+                    }}
+                  />
+                </td>
+              ) : null}
+            </tr>
+          </tbody>
+        </table>
       </td>
     </tr>
   );

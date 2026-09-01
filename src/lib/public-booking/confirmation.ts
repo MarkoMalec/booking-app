@@ -4,19 +4,40 @@ import { prisma } from "~/lib/prisma";
 import { confirmationTokenSchema } from "~/lib/public-booking/contracts";
 import type { PublicConfirmationDto } from "~/lib/public-booking/contracts";
 import { hashConfirmationToken } from "~/lib/public-booking/token";
+import { resolveCancellationAvailability } from "~/lib/public-booking/cancelBooking";
 
-const TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000;
+/** How long the link stays usable after the visit is over. */
+const TOKEN_GRACE_MS = 24 * 60 * 60 * 1000;
+/** Floor for a booking whose end time is unknown or already behind us. */
+const TOKEN_MINIMUM_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The link a client uses to see their booking, and to cancel it.
+ *
+ * It has to outlive the wait: a visit booked three weeks out is worthless
+ * behind a link that died on day one, and cancelling is exactly the thing a
+ * client wants to do in week two. So the token expires a day after the visit
+ * ends, never sooner than a day from now.
+ */
 export async function issueConfirmationToken(
   database: Prisma.TransactionClient,
-  target: { bookingId: string } | { appointmentId: string },
+  target: ({ bookingId: string } | { appointmentId: string }) & {
+    endTime?: Date;
+  },
 ) {
+  const { endTime, ...link } = target;
   const token = randomBytes(32).toString("base64url");
+  const now = Date.now();
   await database.bookingConfirmationToken.create({
     data: {
-      ...target,
+      ...link,
       tokenHash: hashConfirmationToken(token),
-      expiresAt: new Date(Date.now() + TOKEN_LIFETIME_MS),
+      expiresAt: new Date(
+        Math.max(
+          now + TOKEN_MINIMUM_LIFETIME_MS,
+          (endTime?.getTime() ?? 0) + TOKEN_GRACE_MS,
+        ),
+      ),
     },
   });
   return token;
@@ -62,6 +83,12 @@ export async function getPublicBookingConfirmation(
               city: true,
               contactPhone: true,
               timezone: true,
+              settings: {
+                select: {
+                  clientCancellationEnabled: true,
+                  clientCancellationCutoffMinutes: true,
+                },
+              },
             },
           },
           business: {
@@ -91,6 +118,12 @@ export async function getPublicBookingConfirmation(
               city: true,
               contactPhone: true,
               timezone: true,
+              settings: {
+                select: {
+                  clientCancellationEnabled: true,
+                  clientCancellationCutoffMinutes: true,
+                },
+              },
             },
           },
           business: {
@@ -144,6 +177,11 @@ export async function getPublicBookingConfirmation(
 
   return {
     version: "v1",
+    cancellation: resolveCancellationAvailability({
+      status: record?.booking?.status ?? record?.appointment?.status ?? "",
+      startTime: source.startTime,
+      policy: source.location.settings,
+    }),
     business: {
       slug: source.business.slug,
       name: settings.businessName,

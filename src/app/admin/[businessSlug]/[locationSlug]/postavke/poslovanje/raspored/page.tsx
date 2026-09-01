@@ -42,6 +42,8 @@ export default async function SalonSchedulingPage() {
           onlineBookingSlotMode: true,
           multiServiceBookingMode: true,
           maxInterServiceWaitMinutes: true,
+          clientCancellationEnabled: true,
+          clientCancellationCutoffMinutes: true,
           ...WAITLIST_SETTINGS_SELECT,
         },
       },
@@ -81,10 +83,10 @@ export default async function SalonSchedulingPage() {
         onlineBookingSlotMode: data.settings.onlineBookingSlotMode,
         multiServiceBookingMode: data.settings.multiServiceBookingMode,
         maxInterServiceWaitMinutes: data.settings.maxInterServiceWaitMinutes as
-          | 0
-          | 5
-          | 10
-          | 15,
+          0 | 5 | 10 | 15,
+        clientCancellationEnabled: data.settings.clientCancellationEnabled,
+        clientCancellationCutoffMinutes:
+          data.settings.clientCancellationCutoffMinutes,
         openingHours: data.openingHours.map(
           ({ dayOfWeek, opensAt, closesAt, isClosed }) => ({
             dayOfWeek,

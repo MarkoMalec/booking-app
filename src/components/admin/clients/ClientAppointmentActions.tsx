@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
-import { CalendarX2, CopyPlus, LoaderCircle, MailPlus, Pencil } from "lucide-react";
+import {
+  CalendarX2,
+  CopyPlus,
+  LoaderCircle,
+  MailPlus,
+  Pencil,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { ClientBookingDialog } from "~/components/admin/clients/ClientBookingDialog";
@@ -27,6 +33,8 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
+import { SELECTABLE_APPOINTMENT_STATUSES } from "~/lib/scheduling/appointmentStatus";
 
 type ServiceOption = {
   id: number;
@@ -42,17 +50,6 @@ type AppointmentActionItem = {
   status: string;
 };
 type Slot = { startTime: string; endTime: string; timeZone: string };
-
-const statuses = [
-  ["PENDING", "Na čekanju"],
-  ["CONFIRMED", "Potvrđeno"],
-  ["CHECKED_IN", "Klijent stigao"],
-  ["IN_PROGRESS", "U tijeku"],
-  ["COMPLETED", "Završeno"],
-  ["NO_SHOW", "Nije došao"],
-  ["CANCELLED_CLIENT", "Otkazao klijent"],
-  ["CANCELLED_SALON", "Otkazao salon"],
-] as const;
 
 export function ClientAppointmentActions({
   appointment,
@@ -336,9 +333,9 @@ function EditAppointmentDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {statuses.map(([value, label]) => (
+                {SELECTABLE_APPOINTMENT_STATUSES.map((value) => (
                   <SelectItem key={value} value={value}>
-                    {label}
+                    {APPOINTMENT_STATUS_LABELS[value] ?? value}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -409,29 +406,16 @@ function CancelAppointmentButton({
   const router = useRouter();
   const { confirmCancel } = useAppointmentNotifications();
 
-  const cancel = async ({
-    notifyClient,
-    reason,
-  }: {
-    notifyClient: boolean;
-    reason: string;
-  }) => {
+  const cancel = async () => {
     const response = await fetch("/api/appointments/delete", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: appointmentId,
-        notifyClient,
-        ...(reason ? { cancellationReason: reason } : {}),
-      }),
+      body: JSON.stringify({ id: appointmentId }),
     });
     const body = (await response.json()) as { error?: string };
-    if (!response.ok) throw new Error(body.error ?? "Otkazivanje nije uspjelo.");
-    toast.success(
-      notifyClient
-        ? "Termin je otkazan i klijent je obaviješten."
-        : "Termin je otkazan i sačuvan u povijesti.",
-    );
+    if (!response.ok)
+      throw new Error(body.error ?? "Otkazivanje nije uspjelo.");
+    toast.success("Termin je otkazan i sačuvan u povijesti.");
     router.refresh();
   };
 

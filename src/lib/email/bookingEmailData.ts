@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { BookingEmailData } from "~/emails/types";
 import { env } from "~/env";
 import { prisma } from "~/lib/prisma";
+import { issueConfirmationToken } from "~/lib/public-booking/confirmation";
 
 /**
  * Turns a booking (or a stand-alone staff-created appointment) into the payload
@@ -12,6 +13,7 @@ import { prisma } from "~/lib/prisma";
 const sourceSelect = {
   name: true,
   email: true,
+  locationId: true,
   description: true,
   startTime: true,
   endTime: true,
@@ -51,6 +53,7 @@ const segmentSelect = {
 
 export type BookingEmailContext = {
   businessId: string;
+  locationId: string;
   recipientEmail: string | null;
   data: BookingEmailData;
 };
@@ -101,8 +104,7 @@ export async function buildBookingEmailData(
 
   // A grouped booking describes the whole visit; a stand-alone appointment is
   // its own single segment.
-  const grouped =
-    "booking" in source && source.booking ? source.booking : null;
+  const grouped = "booking" in source && source.booking ? source.booking : null;
   const rawSegments =
     "appointments" in source
       ? source.appointments
@@ -127,6 +129,17 @@ export async function buildBookingEmailData(
         ));
 
   const origin = appOrigin();
+  // The link that lets the client see and cancel their visit. It is minted per
+  // e-mail rather than reused, because the token is stored hashed and there is
+  // nothing to read back; it expires a day after the visit either way. Without
+  // this the cancel page exists but nobody can reach it.
+  const manageToken =
+    origin && source.email
+      ? await issueConfirmationToken(database, {
+          ...target,
+          endTime: source.endTime,
+        })
+      : null;
   const { settings, slug } = source.business;
   const address =
     [source.location.addressLine1, source.location.city]
@@ -135,6 +148,7 @@ export async function buildBookingEmailData(
 
   return {
     businessId: source.business.id,
+    locationId: source.locationId,
     recipientEmail: source.email,
     data: {
       business: {
@@ -161,6 +175,9 @@ export async function buildBookingEmailData(
         note: source.description,
         segments,
       },
+      manageUrl: manageToken
+        ? `${origin}/confirmation?token=${encodeURIComponent(manageToken)}`
+        : null,
       rebookUrl: origin
         ? `${origin}/book/${encodeURIComponent(slug)}/${encodeURIComponent(source.location.slug)}`
         : null,

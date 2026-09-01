@@ -25,6 +25,10 @@ import type { DashboardContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
 import { addCalendarDays } from "~/lib/scheduling/calendarRange";
 import {
+  isStickyAppointmentStatus,
+  resolveAppointmentStatus,
+} from "~/lib/scheduling/appointmentStatus";
+import {
   WAITLIST_MODE_LABELS,
   WAITLIST_SETTINGS_SELECT,
   waitlistSettingsFrom,
@@ -104,7 +108,13 @@ function segmentMinutes(segment: { startTime: Date; endTime: Date }) {
   return (segment.endTime.getTime() - segment.startTime.getTime()) / 60_000;
 }
 
-function groupVisits(segments: SegmentRow[]): OverviewVisit[] {
+/**
+ * A visit is one client sitting down, which may be several appointments under
+ * one booking. Its status is resolved once, at the end, against the grouped
+ * span: a two-service booking reads "U tijeku" from the first minute of the
+ * first service to the last of the second, not per segment.
+ */
+function groupVisits(segments: SegmentRow[], now: Date): OverviewVisit[] {
   const visits = new Map<string, OverviewVisit>();
   for (const segment of segments) {
     const key = visitKey(segment);
@@ -136,10 +146,18 @@ function groupVisits(segments: SegmentRow[]): OverviewVisit[] {
     const end = segment.endTime.toISOString();
     if (start < existing.startTime) existing.startTime = start;
     if (end > existing.endTime) existing.endTime = end;
+    // A cancellation on any segment speaks for the whole visit, and the clock
+    // must not override it, so it has to survive the grouping.
+    if (isStickyAppointmentStatus(segment.status)) {
+      existing.status = segment.status;
+    }
   }
-  return [...visits.values()].sort((left, right) =>
-    left.startTime.localeCompare(right.startTime),
-  );
+  return [...visits.values()]
+    .map((visit) => ({
+      ...visit,
+      status: resolveAppointmentStatus(visit, now),
+    }))
+    .sort((left, right) => left.startTime.localeCompare(right.startTime));
 }
 
 function distinctVisits(segments: { id: string; bookingId: string | null }[]) {
@@ -205,7 +223,10 @@ export async function getDashboardOverview(
    * Bookings and reminders are read per location rather than per appointment,
    * so they are only counted where the actor may see the whole location.
    */
-  const bookingScope = { businessId, locationId: { in: allAppointmentLocationIds } };
+  const bookingScope = {
+    businessId,
+    locationId: { in: allAppointmentLocationIds },
+  };
 
   const [
     todaySegments,
@@ -411,14 +432,21 @@ export async function getDashboardOverview(
     activeLocation
       ? prisma.locationOpeningHour.findUnique({
           where: {
-            locationId_dayOfWeek: { locationId: activeLocation.id, dayOfWeek: weekday },
+            locationId_dayOfWeek: {
+              locationId: activeLocation.id,
+              dayOfWeek: weekday,
+            },
           },
           select: { opensAt: true, closesAt: true, isClosed: true },
         })
       : Promise.resolve(null),
     activeLocation && can.viewSchedules
       ? prisma.workerShift.findMany({
-          where: { businessId, locationId: activeLocation.id, worker: workerWhere },
+          where: {
+            businessId,
+            locationId: activeLocation.id,
+            worker: workerWhere,
+          },
           select: {
             id: true,
             workerId: true,
@@ -438,7 +466,11 @@ export async function getDashboardOverview(
       : Promise.resolve([]),
     activeLocation && can.viewSchedules
       ? prisma.workerBreak.findMany({
-          where: { businessId, locationId: activeLocation.id, worker: workerWhere },
+          where: {
+            businessId,
+            locationId: activeLocation.id,
+            worker: workerWhere,
+          },
           select: {
             workerId: true,
             workerShiftId: true,
@@ -451,7 +483,7 @@ export async function getDashboardOverview(
   ]);
 
   const nowIso = now.toISOString();
-  const visitsToday = groupVisits(todaySegments);
+  const visitsToday = groupVisits(todaySegments, now);
   const liveVisits = visitsToday.filter((visit) =>
     LIVE_STATUSES.includes(visit.status),
   );
@@ -581,8 +613,7 @@ export async function getDashboardOverview(
             href: adminPath(context.business.slug, location.slug),
             visits: own.length,
             remaining: own.filter(
-              (visit) =>
-                visit.status !== "COMPLETED" && visit.endTime > nowIso,
+              (visit) => visit.status !== "COMPLETED" && visit.endTime > nowIso,
             ).length,
             revenue: own.reduce((total, visit) => total + visit.price, 0),
             waitlistOpen: waitlistByLocation.get(location.id) ?? 0,
@@ -590,7 +621,9 @@ export async function getDashboardOverview(
         })
         .sort((left, right) => right.visits - left.visits);
 
-  const noShowVisits = visitsToday.filter((visit) => visit.status === "NO_SHOW");
+  const noShowVisits = visitsToday.filter(
+    (visit) => visit.status === "NO_SHOW",
+  );
   const pendingConfirmation = remaining.filter(
     (visit) => visit.status === "PENDING",
   );
@@ -616,7 +649,7 @@ export async function getDashboardOverview(
   const waitlistSettings = locationSettings
     ? waitlistSettingsFrom(locationSettings)
     : null;
-  const upcomingVisits = groupVisits(upcomingSegments);
+  const upcomingVisits = groupVisits(upcomingSegments, now);
 
   return {
     timezone,
@@ -646,13 +679,16 @@ export async function getDashboardOverview(
           : null,
       lastWeekVisits: distinctVisits(lastWeekSegments),
       tomorrowVisits: load[1]?.visits ?? 0,
-      isClosed: Boolean(activeLocation) && (!openingHour || openingHour.isClosed),
+      isClosed:
+        Boolean(activeLocation) && (!openingHour || openingHour.isClosed),
       openingLabel:
         openingHour && !openingHour.isClosed
           ? `${openingHour.opensAt}–${openingHour.closesAt}`
           : null,
     },
-    agenda: remaining.length ? remaining.slice(0, 6) : upcomingVisits.slice(0, 6),
+    agenda: remaining.length
+      ? remaining.slice(0, 6)
+      : upcomingVisits.slice(0, 6),
     agendaIsToday: remaining.length > 0,
     attention,
     automation: {

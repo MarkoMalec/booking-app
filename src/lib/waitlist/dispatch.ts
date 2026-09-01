@@ -18,11 +18,9 @@ export async function sendWaitlistDispatches(dispatches: WaitlistDispatch[]) {
     dispatches.map((dispatch) =>
       dispatch.kind === "OFFER"
         ? reportNotification(
-            "waitlist offer",
             sendWaitlistOfferNotification(dispatch.offerId, dispatch.token),
           )
         : reportNotification(
-            "waitlist closed",
             sendWaitlistClosedNotification(dispatch.entryId, dispatch.reason),
           ),
     ),

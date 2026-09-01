@@ -16,28 +16,25 @@ import { NotifyClientChangeDialog } from "./NotifyClientChangeDialog";
  *
  *   <Button onClick={() => confirmCancel({
  *     appointmentId,
- *     onConfirm: ({ notifyClient, reason }) => deleteAppointment({ notifyClient, reason }),
+ *     onConfirm: () => deleteAppointment(),
  *   })}>Otkaži</Button>
  *
- * `confirmCancel` only asks the question — the caller still performs its own
- * delete so optimistic scheduler state and page refreshes stay where they are.
+ * `confirmCancel` only asks the question and performs its own cancellation
+ * e-mail — the caller still runs its own delete, so optimistic scheduler state
+ * and page refreshes stay where they are. Callers never send the e-mail
+ * themselves: it leaves as a tracked task the staff member watches finish.
  */
-
-export type CancelConfirmation = {
-  notifyClient: boolean;
-  reason: string;
-};
 
 export type CancelRequest = {
   appointmentId: string;
   /** Optional one-line description of the appointment being cancelled. */
   summary?: string;
-  onConfirm: (confirmation: CancelConfirmation) => void | Promise<void>;
+  onConfirm: () => void | Promise<void>;
 };
 
 export type NotifyChangeRequest = {
   appointmentId: string;
-  /** Called after the e-mail was accepted by Resend. */
+  /** Called once the e-mail has been handed to the task centre. */
   onSent?: () => void;
 };
 
@@ -57,10 +54,11 @@ export function AppointmentNotificationProvider({
   notifyOnCancelByDefault: boolean;
   children: React.ReactNode;
 }) {
-  const [cancelRequest, setCancelRequest] = useState<CancelRequest | null>(null);
-  const [changeRequest, setChangeRequest] = useState<NotifyChangeRequest | null>(
+  const [cancelRequest, setCancelRequest] = useState<CancelRequest | null>(
     null,
   );
+  const [changeRequest, setChangeRequest] =
+    useState<NotifyChangeRequest | null>(null);
 
   const api = useMemo<AppointmentNotificationApi>(
     () => ({

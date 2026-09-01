@@ -1,6 +1,7 @@
 import type { AppointmentStatus } from "@prisma/client";
 import { prisma } from "../prisma.ts";
 import type { MergeableClient } from "./merge.ts";
+import { completedAppointmentWhere } from "../scheduling/appointmentStatus.ts";
 
 /**
  * What the merge dialog needs to show before anybody commits to anything:
@@ -46,7 +47,9 @@ export async function loadMergeCandidates(
     }),
     prisma.appointment.groupBy({
       by: ["clientId"],
-      where: { ...scope, status: "COMPLETED" },
+      // "Actually happened" is now the clock plus the exceptions, not a
+      // status somebody remembered to set.
+      where: { ...scope, ...completedAppointmentWhere() },
       _count: { _all: true },
       _sum: { price: true },
       _max: { startTime: true },

@@ -13,6 +13,7 @@ import {
 } from "~/lib/clients/clientIdentity";
 import { prisma } from "~/lib/prisma";
 import { clientSchema } from "~/lib/scheduling/contracts";
+import { completedAppointmentWhere } from "~/lib/scheduling/appointmentStatus";
 
 type Context = { params: Promise<{ clientId: string }> };
 
@@ -103,10 +104,7 @@ export async function GET(_request: NextRequest, context: Context) {
     }),
     prisma.appointment.count({ where: appointmentScope }),
     prisma.appointment.count({
-      where: {
-        ...appointmentScope,
-        status: AppointmentStatus.COMPLETED,
-      },
+      where: { ...appointmentScope, ...completedAppointmentWhere() },
     }),
   ]);
 

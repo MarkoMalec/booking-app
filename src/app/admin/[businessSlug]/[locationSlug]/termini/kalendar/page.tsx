@@ -1,3 +1,5 @@
+import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
+import { resolveAppointmentStatus } from "~/lib/scheduling/appointmentStatus";
 import { AppointmentStatus } from "@prisma/client";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { SchedulerPreviewClient } from "~/components/admin/SchedulerPreviewClient";
@@ -32,16 +34,6 @@ const SERVICE_COLORS = [
   "#be123c",
   "#4d7c0f",
 ];
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Na čekanju",
-  CONFIRMED: "Potvrđeno",
-  CHECKED_IN: "Klijent je stigao",
-  IN_PROGRESS: "U tijeku",
-  COMPLETED: "Završeno",
-  CANCELLED: "Otkazano",
-  NO_SHOW: "Nije došao/la",
-};
 
 export default async function SchedulerPreviewPage() {
   const context = await getDashboardPageContext();
@@ -123,7 +115,7 @@ export default async function SchedulerPreviewPage() {
       serviceId: appointment.serviceId,
     },
     title: appointment.name,
-    subtitle: STATUS_LABELS[appointment.status] ?? appointment.status,
+    subtitle: APPOINTMENT_STATUS_LABELS[resolveAppointmentStatus(appointment)],
     start: appointment.startTime,
     end: appointment.endTime,
     color:

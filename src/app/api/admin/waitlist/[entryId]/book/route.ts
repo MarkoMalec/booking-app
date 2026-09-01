@@ -121,7 +121,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         broadcastAppointmentInvalidation([entry.locationId]),
         parsed.data.notifyClient
           ? reportNotification(
-              "booking confirmed",
               sendBookingConfirmedNotification({ bookingId: result.bookingId }),
             )
           : null,

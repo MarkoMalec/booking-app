@@ -18,6 +18,7 @@ import { parseOfferSegments } from "~/lib/waitlist/contracts";
 const entrySelect = {
   id: true,
   businessId: true,
+  locationId: true,
   name: true,
   email: true,
   note: true,
@@ -64,15 +65,18 @@ function calendarInstant(value: Date) {
   return `${value.toISOString().slice(0, 10)}T12:00:00.000Z`;
 }
 
-export type WaitlistEmailTarget =
-  | { entryId: string }
-  | { offerId: string };
+export type WaitlistEmailTarget = { entryId: string } | { offerId: string };
 
 export async function buildWaitlistEmailData(
   target: WaitlistEmailTarget,
   tokens: { manageToken?: string; offerToken?: string } = {},
 ): Promise<
-  (BookingEmailContext & { exclusive: boolean; hasSlot: boolean }) | null
+  | (BookingEmailContext & {
+      waitlistEntryId: string;
+      exclusive: boolean;
+      hasSlot: boolean;
+    })
+  | null
 > {
   const offer =
     "offerId" in target
@@ -199,6 +203,8 @@ export async function buildWaitlistEmailData(
 
   return {
     businessId: entry.businessId,
+    locationId: entry.locationId,
+    waitlistEntryId: entry.id,
     recipientEmail: entry.email,
     data,
     exclusive: offer?.holdsSlot ?? false,

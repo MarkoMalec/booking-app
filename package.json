@@ -12,6 +12,7 @@
     "db:studio": "prisma studio",
     "dev": "next dev -p 3001",
     "emails:preview": "TS_NODE_TRANSPILE_ONLY=true node --loader ts-node/esm scripts/preview-emails.ts",
+    "emails:send": "TS_NODE_TRANSPILE_ONLY=true node --env-file=.env --loader ts-node/esm scripts/send-test-email.ts",
     "postinstall": "prisma generate",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -23,7 +24,8 @@
     "test": "TS_NODE_TRANSPILE_ONLY=true node --test --loader ts-node/esm tests/**/*.test.ts",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
-    "db:reset-tenants": "TS_NODE_TRANSPILE_ONLY=true node --env-file=.env --loader ts-node/esm scripts/reset-tenants.ts"
+    "db:reset-tenants": "TS_NODE_TRANSPILE_ONLY=true node --env-file=.env --loader ts-node/esm scripts/reset-tenants.ts",
+    "seed:appointments": "TS_NODE_TRANSPILE_ONLY=true node --env-file=.env --loader ts-node/esm scripts/seed-appointments.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.2",

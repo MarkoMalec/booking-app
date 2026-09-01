@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { CalendarSync, LoaderCircle, PencilLine, Send } from "lucide-react";
+import { CalendarSync, PencilLine, Send } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
 import {
@@ -15,6 +15,8 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useTaskCenter } from "~/components/task-center";
+import { sendAppointmentNotification } from "~/lib/notifications/appointmentNotify";
 import type { NotifyChangeRequest } from "./AppointmentNotifications";
 
 type AppointmentSummary = {
@@ -36,6 +38,9 @@ const LOCAL_INPUT_FORMAT = "yyyy-MM-dd'T'HH:mm";
  * Sends the "booking changed" template on purpose — either describing the
  * appointment as it is stored now, or describing a new appointment the staff
  * member types in. Never triggered by a drag in the scheduler.
+ *
+ * The dialog closes as soon as it is submitted; the send continues in the task
+ * centre, which is also where a delivery failure and its retry appear.
  */
 export function NotifyClientChangeDialog({
   request,
@@ -44,9 +49,9 @@ export function NotifyClientChangeDialog({
   request: NotifyChangeRequest | null;
   onClose: () => void;
 }) {
+  const { track } = useTaskCenter();
   const [summary, setSummary] = useState<AppointmentSummary | null>(null);
   const [loading, setLoading] = useState(false);
-  const [sending, setSending] = useState(false);
   const [mode, setMode] = useState<Mode>("CURRENT");
   const [form, setForm] = useState({
     start: "",
@@ -81,7 +86,11 @@ export function NotifyClientChangeDialog({
             body.timeZone,
             LOCAL_INPUT_FORMAT,
           ),
-          end: formatInTimeZone(body.endTime, body.timeZone, LOCAL_INPUT_FORMAT),
+          end: formatInTimeZone(
+            body.endTime,
+            body.timeZone,
+            LOCAL_INPUT_FORMAT,
+          ),
           serviceName: body.serviceName,
           workerName: body.workerName,
         });
@@ -108,57 +117,43 @@ export function NotifyClientChangeDialog({
     form.workerName.trim().length > 0;
   const canSend =
     Boolean(summary?.recipientEmail) &&
-    !sending &&
     !loading &&
     (mode === "CURRENT" || customIsComplete);
 
-  const send = async () => {
+  const send = () => {
     if (!appointmentId || !summary) return;
-    setSending(true);
-    try {
-      const response = await fetch("/api/admin/appointments/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appointmentId,
-          mode,
-          ...(mode === "CUSTOM"
-            ? {
-                override: {
-                  startTime: fromZonedTime(
-                    form.start,
-                    summary.timeZone,
-                  ).toISOString(),
-                  endTime: fromZonedTime(
-                    form.end,
-                    summary.timeZone,
-                  ).toISOString(),
-                  serviceName: form.serviceName.trim(),
-                  workerName: form.workerName.trim(),
-                },
-              }
-            : {}),
-        }),
-      });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Slanje nije uspjelo.");
-      toast.success(`Obavijest je poslana na ${summary.recipientEmail}.`);
-      request?.onSent?.();
-      onClose();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Slanje nije uspjelo.",
-      );
-    } finally {
-      setSending(false);
-    }
+    const notification =
+      mode === "CUSTOM"
+        ? ({
+            template: "CHANGED",
+            mode: "CUSTOM",
+            override: {
+              startTime: fromZonedTime(
+                form.start,
+                summary.timeZone,
+              ).toISOString(),
+              endTime: fromZonedTime(form.end, summary.timeZone).toISOString(),
+              serviceName: form.serviceName.trim(),
+              workerName: form.workerName.trim(),
+            },
+          } as const)
+        : ({ template: "CHANGED", mode: "CURRENT" } as const);
+    const recipientEmail = summary.recipientEmail;
+
+    onClose();
+    request?.onSent?.();
+    void track(() => sendAppointmentNotification(appointmentId, notification), {
+      title: "Obavijest o promjeni termina",
+      detail: recipientEmail ?? undefined,
+      retryable: true,
+    });
   };
 
   return (
     <Dialog
       open={Boolean(request)}
       onOpenChange={(open) => {
-        if (!open && !sending) onClose();
+        if (!open) onClose();
       }}
     >
       {/* Opens from inside the scheduler's event editor, which renders on a
@@ -182,8 +177,8 @@ export function NotifyClientChangeDialog({
 
         {summary && !summary.recipientEmail && (
           <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            Ovaj termin nema spremljenu e-mail adresu klijenta, pa obavijest nije
-            moguće poslati.
+            Ovaj termin nema spremljenu e-mail adresu klijenta, pa obavijest
+            nije moguće poslati.
           </p>
         )}
 
@@ -264,15 +259,11 @@ export function NotifyClientChangeDialog({
         )}
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" disabled={sending} onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Odustani
           </Button>
-          <Button disabled={!canSend} onClick={() => void send()}>
-            {sending ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <Send className="size-4" />
-            )}
+          <Button disabled={!canSend} onClick={send}>
+            <Send className="size-4" />
             Pošalji obavijest
           </Button>
         </DialogFooter>
@@ -305,7 +296,11 @@ function ModeOption({
           : "hover:border-primary/40"
       }`}
     >
-      <span className={active ? "mt-0.5 text-primary" : "mt-0.5 text-muted-foreground"}>
+      <span
+        className={
+          active ? "mt-0.5 text-primary" : "mt-0.5 text-muted-foreground"
+        }
+      >
         {icon}
       </span>
       <span>

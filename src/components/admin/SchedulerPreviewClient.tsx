@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ResourceDirective,
   ResourcesDirective,
@@ -19,10 +19,7 @@ import {
   type SchedulerVisibleRange,
 } from "@sloth-scheduler/react";
 import { fromZonedTime } from "date-fns-tz";
-import {
-  useAppointmentNotifications,
-  type CancelConfirmation,
-} from "~/components/admin/notifications";
+import { useAppointmentNotifications } from "~/components/admin/notifications";
 import {
   SchedulerClientCard,
   type SchedulerClientSelection,
@@ -36,17 +33,11 @@ import {
   upsertVersionedEvent,
 } from "~/lib/scheduling/optimisticEventStore";
 import { PerKeyMutationQueue } from "~/lib/scheduling/perKeyMutationQueue";
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Na čekanju",
-  CONFIRMED: "Potvrđeno",
-  CHECKED_IN: "Klijent je stigao",
-  IN_PROGRESS: "U tijeku",
-  COMPLETED: "Završeno",
-  CANCELLED_CLIENT: "Otkazao klijent",
-  CANCELLED_SALON: "Otkazao salon",
-  NO_SHOW: "Nije došao/la",
-};
+import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
+import {
+  resolveAppointmentStatus,
+  SELECTABLE_APPOINTMENT_STATUSES,
+} from "~/lib/scheduling/appointmentStatus";
 
 const CANCELLED_STATUSES = new Set(["CANCELLED_CLIENT", "CANCELLED_SALON"]);
 const BLOCKING_STATUSES = new Set([
@@ -181,7 +172,8 @@ export function SchedulerPreviewClient({
           serviceId: appointment.serviceId,
         },
         title: appointment.name,
-        subtitle: STATUS_LABELS[appointment.status] ?? appointment.status,
+        subtitle:
+          APPOINTMENT_STATUS_LABELS[resolveAppointmentStatus(appointment)],
         start: new Date(appointment.startTime),
         end: new Date(appointment.endTime),
         color: service?.color ?? appointment.color ?? worker?.color,
@@ -201,10 +193,31 @@ export function SchedulerPreviewClient({
     [],
   );
 
-  const events = useMemo(
-    () => applyPendingEventOverlays(serverEvents, pendingEvents),
-    [pendingEvents, serverEvents],
-  );
+  // "U tijeku" and "Završeno" are read off the clock, so the board has to move
+  // on its own -- without this an event sits on "Potvrđeno" until something
+  // else forces a render. Half a minute keeps the label within 30s of the
+  // truth, which is below what anyone notices on an hour-long visit.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const events = useMemo(() => {
+    const now = new Date(nowMs);
+    return applyPendingEventOverlays(serverEvents, pendingEvents).map(
+      (event) =>
+        event.data
+          ? {
+              ...event,
+              subtitle:
+                APPOINTMENT_STATUS_LABELS[
+                  resolveAppointmentStatus(event.data, now)
+                ],
+            }
+          : event,
+    );
+  }, [nowMs, pendingEvents, serverEvents]);
 
   const setPendingEvent = useCallback(
     (
@@ -756,13 +769,12 @@ export function SchedulerPreviewClient({
     confirmCancel({
       appointmentId: String(event.id),
       summary: event.title,
-      onConfirm: (confirmation) => deleteAppointment(event, confirmation),
+      onConfirm: () => deleteAppointment(event),
     });
   };
 
   const deleteAppointment = async (
     event: SchedulerEvent<AppointmentRecord>,
-    confirmation: CancelConfirmation,
   ) => {
     if (!canManageAppointments) return;
     const eventId = String(event.id);
@@ -779,10 +791,6 @@ export function SchedulerPreviewClient({
             method: "DELETE",
             body: JSON.stringify({
               id: eventId,
-              notifyClient: confirmation.notifyClient,
-              ...(confirmation.reason
-                ? { cancellationReason: confirmation.reason }
-                : {}),
               clientMutationId,
               sourceClientId: realtimeClientId,
             }),
@@ -1029,9 +1037,13 @@ export function SchedulerPreviewClient({
                     name: "status",
                     label: "Status",
                     type: "select",
-                    options: Object.entries(STATUS_LABELS).map(
-                      ([value, label]) => ({ value, label }),
-                    ),
+                    // Only the decisions a person can actually make. "U tijeku"
+                    // and "Završeno" are the clock's to give, so offering them
+                    // here would just be a way to lie about the day.
+                    options: SELECTABLE_APPOINTMENT_STATUSES.map((value) => ({
+                      value,
+                      label: APPOINTMENT_STATUS_LABELS[value] ?? value,
+                    })),
                   },
                 ],
               }

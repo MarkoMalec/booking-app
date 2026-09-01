@@ -79,10 +79,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   }
   if (notifyClient) {
     after(() =>
-      reportNotification(
-        "waitlist closed",
-        sendWaitlistClosedNotification(entryId, reason),
-      ),
+      reportNotification(sendWaitlistClosedNotification(entryId, reason)),
     );
   }
   return NextResponse.json({ id: entryId, status: "CANCELLED" });

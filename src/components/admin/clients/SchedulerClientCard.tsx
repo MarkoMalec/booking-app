@@ -28,6 +28,8 @@ import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
 import { cn } from "~/lib/utils";
+import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
+import { resolveAppointmentStatus } from "~/lib/scheduling/appointmentStatus";
 
 export interface SchedulerClientSelection {
   id: string;
@@ -71,17 +73,6 @@ interface ClientDetailResponse {
   client?: SchedulerClientDetail;
   error?: string;
 }
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Na čekanju",
-  CONFIRMED: "Potvrđeno",
-  CHECKED_IN: "Klijent stigao",
-  IN_PROGRESS: "U tijeku",
-  COMPLETED: "Završeno",
-  CANCELLED_CLIENT: "Otkazao klijent",
-  CANCELLED_SALON: "Otkazao salon",
-  NO_SHOW: "Nije došao/la",
-};
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => null)) as T | null;
@@ -548,7 +539,11 @@ function AppointmentGroup({
                   {appointment.serviceName}
                 </p>
                 <span className="shrink-0 text-[9px] font-medium text-muted-foreground">
-                  {STATUS_LABELS[appointment.status] ?? appointment.status}
+                  {
+                    APPOINTMENT_STATUS_LABELS[
+                      resolveAppointmentStatus(appointment)
+                    ]
+                  }
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[10px] text-muted-foreground">

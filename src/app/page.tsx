@@ -8,6 +8,7 @@ import { ScheduleCinema } from "~/components/landing/schedule-cinema";
 import { SlothHero } from "~/components/landing/sloth-hero";
 import { TempoMarquee } from "~/components/landing/tempo-marquee";
 import { WorkflowUSP } from "~/components/landing/usp-section";
+// import { SlothHeroNew } from "~/components/landing/sloth-hero-new";
 
 export default function ProductLandingPage() {
   return (

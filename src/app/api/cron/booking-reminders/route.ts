@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { env } from "~/env";
 import { emailAutomationFromSettings } from "~/lib/email/automation";
-import { sendBookingReminderNotification } from "~/lib/email/notifications";
+import {
+  reportNotification,
+  sendBookingReminderNotification,
+} from "~/lib/email/notifications";
+import { pruneNotificationFailures } from "~/lib/notifications/failures";
 import { prisma } from "~/lib/prisma";
 
 /**
@@ -86,7 +90,10 @@ export async function GET(request: NextRequest) {
     ]);
 
     const targets = [
-      ...bookings.map((booking) => ({ kind: "booking" as const, id: booking.id })),
+      ...bookings.map((booking) => ({
+        kind: "booking" as const,
+        id: booking.id,
+      })),
       ...appointments.map((appointment) => ({
         kind: "appointment" as const,
         id: appointment.id,
@@ -107,10 +114,14 @@ export async function GET(request: NextRequest) {
       if (claim.count !== 1) continue;
       claimed += 1;
 
-      const outcome = await sendBookingReminderNotification(
-        target.kind === "booking"
-          ? { bookingId: target.id }
-          : { appointmentId: target.id },
+      // Wrapped so a reminder nobody was awake to watch still leaves a record
+      // staff can find in the morning.
+      const outcome = await reportNotification(
+        sendBookingReminderNotification(
+          target.kind === "booking"
+            ? { bookingId: target.id }
+            : { appointmentId: target.id },
+        ),
       );
       if (outcome.sent) {
         sent += 1;
@@ -134,7 +145,17 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ checkedAt: now.toISOString(), claimed, sent, failed });
+  // Retention rides the daily sweep: a 60-day cutoff has no reason to be
+  // checked every five minutes.
+  const pruned = await pruneNotificationFailures();
+
+  return NextResponse.json({
+    checkedAt: now.toISOString(),
+    claimed,
+    sent,
+    failed,
+    prunedFailures: pruned.count,
+  });
 }
 
 export const dynamic = "force-dynamic";

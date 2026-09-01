@@ -261,6 +261,7 @@ model Business {
   subscriptionEvents            SubscriptionEvent[]
   waitlistEntries               WaitlistEntry[]
   waitlistOffers                WaitlistOffer[]
+  notificationFailures          NotificationFailure[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -356,6 +357,7 @@ model Location {
   workerServiceSettings       WorkerLocationServiceSetting[]
   waitlistEntries             WaitlistEntry[]
   waitlistOffers              WaitlistOffer[]
+  notificationFailures        NotificationFailure[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
   archivedAt                  DateTime?
@@ -366,26 +368,32 @@ model Location {
 }
 
 model LocationSettings {
-  id                         String                  @id @default(cuid())
-  businessId                 String
-  locationId                 String                  @unique
-  business                   Business                @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  location                   Location                @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
-  bookingHorizonDays         Int                     @default(14)
-  minimumLeadMinutes         Int                     @default(60)
-  slotIntervalMinutes        Int                     @default(15)
-  onlineBookingSlotMode      OnlineBookingSlotMode   @default(ALL)
-  multiServiceBookingMode    MultiServiceBookingMode @default(SINGLE_SERVICE)
-  maxInterServiceWaitMinutes Int                     @default(0)
-  waitlistEnabled            Boolean                 @default(false)
-  waitlistMode               WaitlistMode            @default(ALL_AT_ONCE)
+  id                              String                  @id @default(cuid())
+  businessId                      String
+  locationId                      String                  @unique
+  business                        Business                @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location                        Location                @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  bookingHorizonDays              Int                     @default(14)
+  minimumLeadMinutes              Int                     @default(60)
+  slotIntervalMinutes             Int                     @default(15)
+  onlineBookingSlotMode           OnlineBookingSlotMode   @default(ALL)
+  multiServiceBookingMode         MultiServiceBookingMode @default(SINGLE_SERVICE)
+  maxInterServiceWaitMinutes      Int                     @default(0)
+  waitlistEnabled                 Boolean                 @default(false)
+  waitlistMode                    WaitlistMode            @default(ALL_AT_ONCE)
   /// SEQUENTIAL: how long one client keeps the slot before it moves on.
-  waitlistResponseMinutes    Int                     @default(30)
+  waitlistResponseMinutes         Int                     @default(30)
   /// ALL_AT_ONCE: how many clients are notified about the same freed slot.
-  waitlistMaxOffersPerSlot   Int                     @default(5)
+  waitlistMaxOffersPerSlot        Int                     @default(5)
   /// How many open requests one client may hold at this location.
-  waitlistMaxPerClient       Int                     @default(3)
-  updatedAt                  DateTime                @updatedAt
+  waitlistMaxPerClient            Int                     @default(3)
+  /// Whether a client may cancel their own visit from the booking link.
+  clientCancellationEnabled       Boolean                 @default(true)
+  /// How close to the start a client may still cancel unaided. Past this the
+  /// link tells them to phone the salon, so a 09:00 no-show cannot be dropped
+  /// at 08:55 with nobody able to refill the chair.
+  clientCancellationCutoffMinutes Int                     @default(1440)
+  updatedAt                       DateTime                @updatedAt
 
   @@unique([locationId, businessId])
   @@index([businessId])
@@ -837,6 +845,7 @@ model Booking {
   confirmationTokens     BookingConfirmationToken[]
   waitlistEntries        WaitlistEntry[]
   waitlistOffers         WaitlistOffer[]
+  notificationFailures   NotificationFailure[]
   createdAt              DateTime                   @default(now())
   updatedAt              DateTime                   @updatedAt
 
@@ -880,6 +889,7 @@ model Appointment {
   booking                Booking?                     @relation(fields: [bookingId, businessId, locationId], references: [id, businessId, locationId], onDelete: Cascade)
   confirmationTokens     BookingConfirmationToken[]
   overlapOverrides       AppointmentOverlapOverride[]
+  notificationFailures   NotificationFailure[]
 
   @@unique([businessId, idempotencyKey])
   @@unique([bookingId, bookingSequence])
@@ -940,46 +950,47 @@ model BookingConfirmationToken {
 /// slot generator the public booking form uses, so an entry is only ever
 /// offered a slot its services actually fit into.
 model WaitlistEntry {
-  id              String              @id @default(cuid())
-  businessId      String
-  business        Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  locationId      String
-  location        Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
-  clientId        String?
-  client          Client?             @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
-  name            String
-  phone           String
-  email           String?
-  note            String?
+  id                   String                @id @default(cuid())
+  businessId           String
+  business             Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId           String
+  location             Location              @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  clientId             String?
+  client               Client?               @relation(fields: [clientId, businessId], references: [id, businessId], onDelete: Restrict)
+  name                 String
+  phone                String
+  email                String?
+  note                 String?
   /// Ordered, exactly as the booking form submits them.
-  serviceIds      Int[]
+  serviceIds           Int[]
   /// Null means "any available employee".
-  workerId        Int?
-  worker          Worker?             @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Restrict)
-  earliestDate    DateTime            @db.Date
-  latestDate      DateTime            @db.Date
+  workerId             Int?
+  worker               Worker?               @relation(fields: [workerId, businessId], references: [id, businessId], onDelete: Restrict)
+  earliestDate         DateTime              @db.Date
+  latestDate           DateTime              @db.Date
   /// Local weekdays (0 = Sunday). Empty means every day in the range.
-  daysOfWeek      Int[]
+  daysOfWeek           Int[]
   /// Local "HH:mm" bounds for the *start* of the slot. Null means unbounded.
-  earliestTime    String?
-  latestTime      String?
-  status          WaitlistEntryStatus @default(ACTIVE)
-  source          WaitlistSource      @default(ONLINE)
+  earliestTime         String?
+  latestTime           String?
+  status               WaitlistEntryStatus   @default(ACTIVE)
+  source               WaitlistSource        @default(ONLINE)
   /// Higher wins when the queue is ordered. Staff bump a client with this.
-  priority        Int                 @default(0)
+  priority             Int                   @default(0)
   /// Hash of the self-service token in the "you are on the list" e-mail.
-  manageTokenHash String              @unique
-  notifiedCount   Int                 @default(0)
-  lastNotifiedAt  DateTime?           @db.Timestamptz(3)
+  manageTokenHash      String                @unique
+  notifiedCount        Int                   @default(0)
+  lastNotifiedAt       DateTime?             @db.Timestamptz(3)
   /// Set once the entry converted into a real booking.
-  bookingId       String?
-  booking         Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  closedAt        DateTime?           @db.Timestamptz(3)
+  bookingId            String?
+  booking              Booking?              @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  closedAt             DateTime?             @db.Timestamptz(3)
   /// Why the entry left ACTIVE/OFFERED. Rendered to staff and to the client.
-  closedReason    String?
-  offers          WaitlistOffer[]
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  closedReason         String?
+  offers               WaitlistOffer[]
+  notificationFailures NotificationFailure[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@index([locationId, status, earliestDate, latestDate])
   @@index([businessId, status, createdAt])
@@ -1021,4 +1032,64 @@ model WaitlistOffer {
   @@index([businessId, status, expiresAt])
   @@index([locationId, status, startTime])
   @@index([workerId, status, startTime, endTime])
+}
+
+enum NotificationKind {
+  BOOKING_CONFIRMED
+  BOOKING_CHANGED
+  BOOKING_CANCELLED
+  BOOKING_REMINDER
+  WAITLIST_JOINED
+  WAITLIST_OFFER
+  WAITLIST_CLOSED
+}
+
+/// One client who should have been told something and was not.
+///
+/// The table holds *only* what is still unfixed: a later success for the same
+/// message deletes the row, so "everything in here needs attention" is true by
+/// construction and no sweep is needed to keep it honest. Repeated failures for
+/// the same message update one row through `targetKey`, which is what keeps a
+/// provider outage from inserting a row per attempt.
+model NotificationFailure {
+  id              String           @id @default(cuid())
+  businessId      String
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId      String
+  location        Location         @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  kind            NotificationKind
+  /// `kind` plus the id of what it was about — one row per undelivered message.
+  targetKey       String
+  bookingId       String?
+  booking         Booking?         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  appointmentId   String?
+  appointment     Appointment?     @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  waitlistEntryId String?
+  waitlistEntry   WaitlistEntry?   @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+  /// Who never received it. Kept verbatim so staff can phone them instead.
+  recipient       String?
+  /// The `NotificationOutcome` reason, e.g. SEND_FAILED.
+  reason          String
+  /// The provider's own message, when there was one.
+  detail          String?
+  attempts        Int              @default(1)
+  /// False when replaying from stored data would send something untrue — a
+  /// change e-mail staff typed by hand, or a waiting-list link that exists
+  /// only as a hash. Staff fix those at the source instead.
+  retryable       Boolean          @default(true)
+  lastAttemptAt   DateTime         @db.Timestamptz(3)
+  /// When the retry sweep should try again. Null means nothing retries this on
+  /// its own and only staff can, either from here or from the waiting list.
+  nextAttemptAt   DateTime?        @db.Timestamptz(3)
+  /// Cleared badge state: staff have looked at this failure at least once.
+  seenAt          DateTime?        @db.Timestamptz(3)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([businessId, targetKey])
+  @@index([businessId, lastAttemptAt])
+  @@index([nextAttemptAt])
+  @@index([bookingId])
+  @@index([appointmentId])
+  @@index([waitlistEntryId])
 }

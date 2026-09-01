@@ -66,6 +66,8 @@ type BusinessSettings = WaitlistSettings & {
     | "PREFER_SAME_WORKER"
     | "ALLOW_DIFFERENT_WORKERS";
   maxInterServiceWaitMinutes: 0 | 5 | 10 | 15;
+  clientCancellationEnabled: boolean;
+  clientCancellationCutoffMinutes: number;
   openingHours: {
     dayOfWeek: number;
     opensAt: string;
@@ -74,6 +76,17 @@ type BusinessSettings = WaitlistSettings & {
   }[];
   closures: { startsAt: string; endsAt: string; reason: string }[];
 };
+
+/** How close to the start a client may still call the visit off themselves. */
+const CANCELLATION_CUTOFFS = [
+  { value: 0, label: "Do samog početka" },
+  { value: 120, label: "2 sata prije" },
+  { value: 240, label: "4 sata prije" },
+  { value: 720, label: "12 sati prije" },
+  { value: 1440, label: "24 sata prije" },
+  { value: 2880, label: "2 dana prije" },
+  { value: 10080, label: "7 dana prije" },
+] as const;
 
 const MULTI_SERVICE_OPTIONS = [
   {
@@ -326,10 +339,7 @@ export function BusinessScheduleEditor({
                 setSettings((current) => ({
                   ...current,
                   maxInterServiceWaitMinutes: Number(event.target.value) as
-                    | 0
-                    | 5
-                    | 10
-                    | 15,
+                    0 | 5 | 10 | 15,
                 }))
               }
             >
@@ -341,6 +351,56 @@ export function BusinessScheduleEditor({
             </select>
             <span className="mt-1 block font-normal text-muted-foreground">
               Nula znači da sve usluge moraju biti neposredno jedna iza druge.
+            </span>
+          </label>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="font-medium">Otkazivanje termina</h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={settings.clientCancellationEnabled}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  clientCancellationEnabled: event.target.checked,
+                }))
+              }
+            />
+            <span>
+              <span className="font-medium">
+                Klijent može sam otkazati termin
+              </span>
+              <span className="mt-1 block text-muted-foreground">
+                Iz poveznice koju dobije pri rezervaciji. Termin se odmah
+                oslobađa i nudi listi čekanja.
+              </span>
+            </span>
+          </label>
+          <label className="block max-w-sm text-sm font-medium">
+            Najkasnije otkazivanje
+            <select
+              className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 disabled:opacity-60"
+              disabled={!settings.clientCancellationEnabled}
+              value={settings.clientCancellationCutoffMinutes}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  clientCancellationCutoffMinutes: Number(event.target.value),
+                }))
+              }
+            >
+              {CANCELLATION_CUTOFFS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-muted-foreground">
+              Nakon toga poveznica upućuje klijenta da vas nazove, pa termin
+              preblizu početka ne ostane prazan bez vašeg znanja.
             </span>
           </label>
         </div>

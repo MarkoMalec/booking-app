@@ -102,7 +102,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
     Promise.all([
       broadcastAppointmentInvalidation([claimed.locationId]),
       reportNotification(
-        "booking confirmed",
         sendBookingConfirmedNotification({ bookingId: claimed.bookingId }),
       ),
       // Whoever lost this race is back in the queue; give them the next thing

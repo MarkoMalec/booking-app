@@ -64,7 +64,7 @@ export function TodayAgenda({ overview }: { overview: DashboardOverview }) {
       )}
       {agenda.length > 0 && !agendaIsToday && (
         <p className="mt-3 text-xs text-muted-foreground">
-Najbliži termini u sljedeća dva tjedna.
+          Najbliži termini u sljedeća dva tjedna.
         </p>
       )}
     </SectionCard>
@@ -89,7 +89,9 @@ function AgendaRow({
     <li
       className={cn(
         "flex gap-3 rounded-xl px-3 py-3 transition-colors sm:gap-4",
-        highlighted ? "bg-primary/5 ring-1 ring-primary/15" : "hover:bg-muted/50",
+        highlighted
+          ? "bg-primary/5 ring-1 ring-primary/15"
+          : "hover:bg-muted/50",
       )}
     >
       <div className="w-14 shrink-0 text-right sm:w-16">
@@ -114,9 +116,12 @@ function AgendaRow({
           >
             {APPOINTMENT_STATUS_LABELS[visit.status] ?? visit.status}
           </span>
-          {highlighted && (
+          {/* The countdown answers "when", so it has nothing to add once the
+              visit has started — the status pill beside it already says
+              "U tijeku". */}
+          {highlighted && !inProgress && (
             <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
-              {inProgress ? "u tijeku" : countdownLabel(start, new Date(overview.now))}
+              {countdownLabel(start, new Date(overview.now))}
             </span>
           )}
         </div>

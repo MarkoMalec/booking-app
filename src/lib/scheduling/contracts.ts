@@ -227,6 +227,10 @@ export const businessSettingsSchema = z
       z.literal(10),
       z.literal(15),
     ]),
+    clientCancellationEnabled: z.boolean(),
+    // A week is the outer edge of useful: past that the cutoff stops being a
+    // late-cancellation guard and just means "off", which the toggle says.
+    clientCancellationCutoffMinutes: z.number().int().min(0).max(10080),
     ...waitlistSettingsSchema.shape,
     openingHours: z.array(openingHourSchema).length(7),
     closures: z

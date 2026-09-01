@@ -100,7 +100,7 @@ export async function createPublicAppointment(input: {
           idempotencyKey: input.idempotencyKey,
         },
       },
-      select: { id: true, idempotencyFingerprint: true },
+      select: { id: true, idempotencyFingerprint: true, endTime: true },
     });
     if (existing) {
       if (existing.idempotencyFingerprint !== fingerprint) {
@@ -110,6 +110,7 @@ export async function createPublicAppointment(input: {
       }
       const confirmationToken = await issueConfirmationToken(transaction, {
         bookingId: existing.id,
+        endTime: existing.endTime,
       });
       return { bookingId: existing.id, confirmationToken, replayed: true };
     }
@@ -144,7 +145,7 @@ export async function createPublicAppointment(input: {
         email:
           client?.email ?? (input.data.email?.length ? input.data.email : null),
         totalPrice: resolved.totalPrice,
-        status: AppointmentStatus.PENDING,
+        status: AppointmentStatus.CONFIRMED,
         businessId: input.business.id,
         locationId: input.business.locationId,
         clientId: client?.id,
@@ -170,7 +171,7 @@ export async function createPublicAppointment(input: {
                 (input.data.email?.length ? input.data.email : null),
               serviceId: segment.serviceId,
               price: segment.price,
-              status: AppointmentStatus.PENDING,
+              status: AppointmentStatus.CONFIRMED,
               clientId: client?.id,
               bookingSequence,
             }),
@@ -190,6 +191,7 @@ export async function createPublicAppointment(input: {
     }
     const confirmationToken = await issueConfirmationToken(transaction, {
       bookingId: booking.id,
+      endTime: new Date(resolved.endTime),
     });
     return { bookingId: booking.id, confirmationToken, replayed: false };
   });
