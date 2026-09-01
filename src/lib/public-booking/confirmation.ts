@@ -5,6 +5,10 @@ import { confirmationTokenSchema } from "~/lib/public-booking/contracts";
 import type { PublicConfirmationDto } from "~/lib/public-booking/contracts";
 import { hashConfirmationToken } from "~/lib/public-booking/token";
 import { resolveCancellationAvailability } from "~/lib/public-booking/cancelBooking";
+import {
+  bookingAppearanceFromSettings,
+  bookingAppearanceSelect,
+} from "~/lib/public-booking/appearance";
 
 /** How long the link stays usable after the visit is over. */
 const TOKEN_GRACE_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +99,11 @@ export async function getPublicBookingConfirmation(
             select: {
               slug: true,
               settings: {
-                select: { businessName: true, currency: true },
+                select: {
+                  businessName: true,
+                  currency: true,
+                  ...bookingAppearanceSelect,
+                },
               },
             },
           },
@@ -136,6 +144,7 @@ export async function getPublicBookingConfirmation(
                   contactPhone: true,
                   address: true,
                   timezone: true,
+                  ...bookingAppearanceSelect,
                 },
               },
             },
@@ -196,6 +205,7 @@ export async function getPublicBookingConfirmation(
         slug: source.location.slug,
         name: source.location.name,
       },
+      appearance: bookingAppearanceFromSettings(settings),
     },
     booking: {
       name: source.name,

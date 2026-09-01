@@ -25,8 +25,7 @@ import {
 } from "~/lib/public-booking/contracts";
 import {
   bookingFontStack,
-  hexToHslChannels,
-  readableForeground,
+  bookingThemeVariables,
 } from "~/lib/public-booking/appearance";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -79,9 +78,9 @@ function parseSelectedTime(value: string | null): AppointmentTimeSlot | null {
       isValid(end) &&
       start < end &&
       Number.isInteger(assignedWorkerId) &&
-      assignedWorkerId > 0
-      && segments.length > 0
-      && segments.every(
+      assignedWorkerId > 0 &&
+      segments.length > 0 &&
+      segments.every(
         (segment) =>
           Number.isInteger(segment.serviceId) &&
           Number.isInteger(segment.workerId) &&
@@ -179,35 +178,35 @@ const AppointmentForm = ({
     },
   });
 
-  const selectedServices = useMemo(
-    () => {
-      const services = serviceCategories.flatMap((category) => category.services);
-      return serviceIds
-        .map((id) => services.find((service) => service.id.toString() === id))
-        .filter((service): service is NonNullable<typeof service> => Boolean(service));
-    },
-    [serviceCategories, serviceIds],
-  );
+  const selectedServices = useMemo(() => {
+    const services = serviceCategories.flatMap((category) => category.services);
+    return serviceIds
+      .map((id) => services.find((service) => service.id.toString() === id))
+      .filter((service): service is NonNullable<typeof service> =>
+        Boolean(service),
+      );
+  }, [serviceCategories, serviceIds]);
 
-  const selectedWorker = useMemo(
-    () => {
-      const first = selectedServices[0];
-      const worker = first?.workers.find((entry) => entry.id.toString() === workerId);
-      return worker &&
-        selectedServices.every((service) =>
-          service.workers.some((entry) => entry.id === worker.id),
-        )
-        ? worker
-        : null;
-    },
-    [selectedServices, workerId],
-  );
+  const selectedWorker = useMemo(() => {
+    const first = selectedServices[0];
+    const worker = first?.workers.find(
+      (entry) => entry.id.toString() === workerId,
+    );
+    return worker &&
+      selectedServices.every((service) =>
+        service.workers.some((entry) => entry.id === worker.id),
+      )
+      ? worker
+      : null;
+  }, [selectedServices, workerId]);
 
   const assignedWorker = useMemo(() => {
     const firstWorkerId = dateFNSSelectedTime?.segments[0]?.workerId;
-    return selectedServices
-      .flatMap((service) => service.workers)
-      .find((worker) => worker.id === firstWorkerId) ?? null;
+    return (
+      selectedServices
+        .flatMap((service) => service.workers)
+        .find((worker) => worker.id === firstWorkerId) ?? null
+    );
   }, [selectedServices, dateFNSSelectedTime]);
 
   const [availableSlots, setAvailableSlots] = useState<AppointmentTimeSlot[]>(
@@ -602,7 +601,10 @@ const AppointmentForm = ({
         );
 
       case 3: {
-        if (!selectedServices.length || (!selectedWorker && !automaticWorkerSelection))
+        if (
+          !selectedServices.length ||
+          (!selectedWorker && !automaticWorkerSelection)
+        )
           return null;
         if (showWaitlist) {
           return (
@@ -727,26 +729,14 @@ const AppointmentForm = ({
   };
 
   const appearance = catalog.business.appearance;
-  const primaryForeground = readableForeground(appearance.primaryColor);
   const bookingStyle = {
+    ...bookingThemeVariables(appearance),
     backgroundColor: embedded ? "transparent" : appearance.surfaceColor,
     color: appearance.textColor,
     fontFamily: bookingFontStack(appearance.fontFamily),
-    ["--primary" as string]: hexToHslChannels(appearance.primaryColor),
-    ["--primary-foreground" as string]: hexToHslChannels(primaryForeground),
-    ["--background" as string]: hexToHslChannels(appearance.surfaceColor),
-    ["--foreground" as string]: hexToHslChannels(appearance.textColor),
-    ["--card" as string]: hexToHslChannels(appearance.surfaceColor),
-    ["--card-foreground" as string]: hexToHslChannels(appearance.textColor),
-    ["--popover" as string]: hexToHslChannels(appearance.surfaceColor),
-    ["--popover-foreground" as string]: hexToHslChannels(appearance.textColor),
-    ["--border" as string]: hexToHslChannels(appearance.borderColor),
-    ["--input" as string]: hexToHslChannels(appearance.borderColor),
-    ["--ring" as string]: hexToHslChannels(appearance.primaryColor),
     ["--booking-surface" as string]: appearance.surfaceColor,
     ["--booking-border" as string]: appearance.borderColor,
     ["--booking-summary" as string]: appearance.summaryColor,
-    ["--radius" as string]: `${appearance.cornerRadius}px`,
   } as CSSProperties;
 
   return (

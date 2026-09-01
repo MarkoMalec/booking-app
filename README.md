@@ -129,17 +129,30 @@ for websites that call the public API directly instead of using the widget.
 
 ## Scheduled jobs
 
-Two cron endpoints, both authorised with `Authorization: Bearer $CRON_SECRET`
-and both scheduled in `vercel.json`:
+Three cron endpoints, all authorised with `Authorization: Bearer $CRON_SECRET`
+and all scheduled in `vercel.json`:
 
 | Route | Cadence | Purpose |
 | --- | --- | --- |
-| `/api/cron/booking-reminders` | daily | the reminder sweep |
+| `/api/cron/booking-reminders` | every 10 minutes | the reminder sweep |
 | `/api/cron/waitlist` | every 5 minutes | expire waiting-list offers, hand slots to the next client, close lapsed requests |
+| `/api/cron/notification-retries` | every 5 minutes | retry notifications that failed to send |
 
-The waiting-list route needs a short interval: its cadence is the accuracy of
-the response deadline each location configures. Any scheduler works — every step
-is idempotent and claim-based, so overlapping runs cannot double-send.
+Both cadences are floors set by what a location is allowed to configure, not
+preferences.
+
+The waiting-list route's interval *is* the accuracy of the response deadline:
+in `SEQUENTIAL` mode nothing hands the slot to the next client except an
+expiring offer, and `MIN_WAITLIST_RESPONSE_MINUTES` lets a location set that
+deadline as low as 5 minutes.
+
+The reminder route claims bookings starting within the configured lead time, so
+running it less often than the shortest lead leaves a gap nothing ever fills.
+`MIN_REMINDER_LEAD_MINUTES` is 15, and 10 minutes keeps a margin for a late or
+slow run.
+
+Any scheduler works — every step is idempotent and claim-based, so overlapping
+runs cannot double-send.
 
 See `src/lib/waitlist/README.md` for how the waiting list decides who is
 offered what.

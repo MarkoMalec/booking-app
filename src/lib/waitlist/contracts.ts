@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PublicBookingAppearanceDto } from "../public-booking/contracts.ts";
 
 /**
  * Waiting-list contracts.
@@ -109,11 +110,7 @@ export const publicWaitlistRequestSchema = z
     // Required, unlike on a booking: the waiting list has no other way to
     // reach the client, and an entry nobody can be told about is dead weight
     // in the queue.
-    email: z
-      .string()
-      .trim()
-      .email("Unesite ispravnu e-mail adresu.")
-      .max(254),
+    email: z.string().trim().email("Unesite ispravnu e-mail adresu.").max(254),
     note: z.string().trim().max(200).optional().default(""),
   })
   .strict()
@@ -193,6 +190,7 @@ export type PublicWaitlistOfferDto = {
     currency: string;
     contactPhone: string | null;
     location: { slug: string; name: string; address: string | null };
+    appearance: PublicBookingAppearanceDto;
   };
   offer: {
     status: WaitlistOfferStatus;
@@ -221,6 +219,7 @@ export type PublicWaitlistEntryDto = {
     name: string;
     timezone: string;
     location: { slug: string; name: string };
+    appearance: PublicBookingAppearanceDto;
   };
   entry: {
     status: WaitlistEntryStatus;

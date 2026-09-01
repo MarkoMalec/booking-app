@@ -178,61 +178,63 @@ export default async function WaitlistPage({
   const serviceName = new Map(services.map((service) => [service.id, service.name]));
 
   return (
-    <WaitlistManager
-      locationName={location.name}
-      timezone={location.timezone}
-      settings={waitlistSettingsFrom(settings)}
-      settingsHref={adminPath(
-        context.business.slug,
-        location.slug,
-        "postavke/poslovanje/raspored",
-      )}
-      canManage={canManage}
-      view={view}
-      search={search}
-      stats={{
-        open: openCount,
-        offered: offeredCount,
-        filled: filledCount,
-        closed: closedCount,
-      }}
-      services={services}
-      workers={workers.map((worker) => ({
-        id: worker.id,
-        name: worker.user.name ?? `Djelatnik ${worker.id}`,
-      }))}
-      entries={entries.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        phone: entry.phone,
-        email: entry.email,
-        note: entry.note,
-        status: entry.status,
-        source: entry.source,
-        priority: entry.priority,
-        serviceNames: entry.serviceIds.map(
-          (id) => serviceName.get(id) ?? "Usluga",
-        ),
-        workerName: entry.worker?.user.name ?? null,
-        earliestDate: calendarDateString(entry.earliestDate),
-        latestDate: calendarDateString(entry.latestDate),
-        daysOfWeek: entry.daysOfWeek,
-        earliestTime: entry.earliestTime,
-        latestTime: entry.latestTime,
-        notifiedCount: entry.notifiedCount,
-        lastNotifiedAt: entry.lastNotifiedAt?.toISOString() ?? null,
-        createdAt: entry.createdAt.toISOString(),
-        closedReason: entry.closedReason,
-        pendingOffer: entry.offers[0]
-          ? {
-              id: entry.offers[0].id,
-              startTime: entry.offers[0].startTime.toISOString(),
-              expiresAt: entry.offers[0].expiresAt.toISOString(),
-              holdsSlot: entry.offers[0].holdsSlot,
-            }
-          : null,
-      }))}
-    />
+    <div className="w-full mx-auto max-w-7xl">
+      <WaitlistManager
+        locationName={location.name}
+        timezone={location.timezone}
+        settings={waitlistSettingsFrom(settings)}
+        settingsHref={adminPath(
+          context.business.slug,
+          location.slug,
+          "postavke/poslovanje/raspored",
+        )}
+        canManage={canManage}
+        view={view}
+        search={search}
+        stats={{
+          open: openCount,
+          offered: offeredCount,
+          filled: filledCount,
+          closed: closedCount,
+        }}
+        services={services}
+        workers={workers.map((worker) => ({
+          id: worker.id,
+          name: worker.user.name ?? `Djelatnik ${worker.id}`,
+        }))}
+        entries={entries.map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          phone: entry.phone,
+          email: entry.email,
+          note: entry.note,
+          status: entry.status,
+          source: entry.source,
+          priority: entry.priority,
+          serviceNames: entry.serviceIds.map(
+            (id) => serviceName.get(id) ?? "Usluga",
+          ),
+          workerName: entry.worker?.user.name ?? null,
+          earliestDate: calendarDateString(entry.earliestDate),
+          latestDate: calendarDateString(entry.latestDate),
+          daysOfWeek: entry.daysOfWeek,
+          earliestTime: entry.earliestTime,
+          latestTime: entry.latestTime,
+          notifiedCount: entry.notifiedCount,
+          lastNotifiedAt: entry.lastNotifiedAt?.toISOString() ?? null,
+          createdAt: entry.createdAt.toISOString(),
+          closedReason: entry.closedReason,
+          pendingOffer: entry.offers[0]
+            ? {
+                id: entry.offers[0].id,
+                startTime: entry.offers[0].startTime.toISOString(),
+                expiresAt: entry.offers[0].expiresAt.toISOString(),
+                holdsSlot: entry.offers[0].holdsSlot,
+              }
+            : null,
+        }))}
+      />
+    </div>
   );
 }
 

@@ -185,6 +185,29 @@ export type BookingAppearanceSettings = BrandIdentitySettings & {
   bookingCardShadow: boolean;
 };
 
+/**
+ * The settings columns `bookingAppearanceFromSettings` needs, as a Prisma
+ * `select` fragment. Spread it wherever a public page loads a business so the
+ * palette travels with the data instead of being fetched separately.
+ */
+export const bookingAppearanceSelect = {
+  brandColors: true,
+  brandFontFamily: true,
+  brandLogoUrl: true,
+  bookingPrimaryColor: true,
+  bookingBackgroundColor: true,
+  bookingSurfaceColor: true,
+  bookingBorderColor: true,
+  bookingSummaryColor: true,
+  bookingTextColor: true,
+  bookingCornerRadius: true,
+  bookingFontFamily: true,
+  bookingDensity: true,
+  bookingShowLocationContact: true,
+  bookingShowWorkerImages: true,
+  bookingCardShadow: true,
+} as const;
+
 /** Which colours the settings row overrides; `null` means inherited. */
 export function bookingColorOverridesFromSettings(
   settings: BookingAppearanceSettings,
@@ -275,4 +298,59 @@ export function readableForeground(background: string) {
     contrastRatio("#18181B", background)
     ? "#FFFFFF"
     : "#18181B";
+}
+
+/**
+ * The shadcn colour tokens a business palette maps onto.
+ *
+ * Every client-facing page — booking form, confirmation, waiting list — spreads
+ * this onto its outermost element, so `bg-primary`, `text-muted-foreground`,
+ * `border` and friends resolve to the salon's identity instead of the stock
+ * `:root` palette in `~/styles/globals.css`.
+ *
+ * Only three colours are configured (primary, surface, text); the rest are
+ * derived from them so a dark or unusual brand surface still reads. Muted text
+ * in particular is stepped back towards the text colour until it clears the
+ * 4.5:1 contrast the appearance form itself enforces.
+ */
+export function bookingThemeVariables(
+  appearance: PublicBookingAppearanceDto,
+): Record<string, string> {
+  const { primaryColor, surfaceColor, textColor, borderColor } = appearance;
+  const accent = mixHex(surfaceColor, primaryColor, 0.12);
+  return {
+    "--primary": hexToHslChannels(primaryColor),
+    "--primary-foreground": hexToHslChannels(readableForeground(primaryColor)),
+    "--background": hexToHslChannels(surfaceColor),
+    "--foreground": hexToHslChannels(textColor),
+    "--card": hexToHslChannels(surfaceColor),
+    "--card-foreground": hexToHslChannels(textColor),
+    "--popover": hexToHslChannels(surfaceColor),
+    "--popover-foreground": hexToHslChannels(textColor),
+    "--muted": hexToHslChannels(mixHex(surfaceColor, textColor, 0.06)),
+    "--muted-foreground": hexToHslChannels(
+      readableMuted(textColor, surfaceColor),
+    ),
+    "--accent": hexToHslChannels(accent),
+    "--accent-foreground": hexToHslChannels(readableForeground(accent)),
+    "--secondary": hexToHslChannels(mixHex(surfaceColor, textColor, 0.08)),
+    "--secondary-foreground": hexToHslChannels(textColor),
+    "--border": hexToHslChannels(borderColor),
+    "--input": hexToHslChannels(borderColor),
+    "--ring": hexToHslChannels(primaryColor),
+    "--radius": `${appearance.cornerRadius}px`,
+  };
+}
+
+/**
+ * The dimmest version of `text` that still reads on `surface`. Starts at the
+ * usual secondary-text mix and walks back towards full contrast rather than
+ * shipping grey-on-grey when a business picks a low-contrast surface.
+ */
+export function readableMuted(text: string, surface: string) {
+  for (let ratio = 0.45; ratio > 0; ratio -= 0.05) {
+    const candidate = mixHex(text, surface, ratio);
+    if (contrastRatio(candidate, surface) >= 4.5) return candidate;
+  }
+  return text;
 }

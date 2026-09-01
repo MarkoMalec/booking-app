@@ -145,8 +145,10 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Retention rides the daily sweep: a 60-day cutoff has no reason to be
-  // checked every five minutes.
+  // Retention rides along rather than owning a schedule. A 60-day cutoff does
+  // not need checking this often, but the sweep has to run on the reminder
+  // cadence and one indexed delete that matches nothing is cheaper than a
+  // second cron to maintain.
   const pruned = await pruneNotificationFailures();
 
   return NextResponse.json({

@@ -6,6 +6,10 @@ import {
   WaitlistOfferUnavailableError,
 } from "../public-booking/createAppointment.ts";
 import {
+  bookingAppearanceFromSettings,
+  bookingAppearanceSelect,
+} from "../public-booking/appearance.ts";
+import {
   parseOfferSegments,
   waitlistTokenSchema,
   type PublicWaitlistEntryDto,
@@ -59,7 +63,13 @@ const offerSelect = {
   business: {
     select: {
       slug: true,
-      settings: { select: { businessName: true, currency: true } },
+      settings: {
+        select: {
+          businessName: true,
+          currency: true,
+          ...bookingAppearanceSelect,
+        },
+      },
     },
   },
 } as const;
@@ -118,6 +128,7 @@ export async function getPublicWaitlistOffer(
             .filter(Boolean)
             .join(", ") || null,
       },
+      appearance: bookingAppearanceFromSettings(offer.business.settings),
     },
     offer: {
       status: offer.status,
@@ -339,7 +350,12 @@ export async function getPublicWaitlistEntry(
       worker: { select: { user: { select: { name: true } } } },
       location: { select: { slug: true, name: true, timezone: true } },
       business: {
-        select: { slug: true, settings: { select: { businessName: true } } },
+        select: {
+          slug: true,
+          settings: {
+            select: { businessName: true, ...bookingAppearanceSelect },
+          },
+        },
       },
     },
   });
@@ -358,6 +374,7 @@ export async function getPublicWaitlistEntry(
       name: entry.business.settings.businessName,
       timezone: entry.location.timezone,
       location: { slug: entry.location.slug, name: entry.location.name },
+      appearance: bookingAppearanceFromSettings(entry.business.settings),
     },
     entry: {
       status: entry.status,

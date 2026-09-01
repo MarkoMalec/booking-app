@@ -245,6 +245,7 @@ export type PublicConfirmationDto = {
     timezone: string;
     currency: string;
     location: { slug: string; name: string };
+    appearance: PublicBookingAppearanceDto;
   };
   /** Whether this link may still call the visit off, and why not if it may not. */
   cancellation: {

@@ -174,8 +174,8 @@ export function WaitlistManager({
             Lista čekanja
           </h1>
           <p className="mt-2 max-w-3xl text-muted-foreground">
-            Klijenti koji čekaju da se termin oslobodi. Kad netko otkaže,
-            sustav sam provjeri kome taj termin stvarno odgovara i javi im se.
+            Klijenti koji čekaju da se termin oslobodi. Kad netko otkaže, sustav
+            sam provjeri kome taj termin stvarno odgovara i javi im se.
           </p>
         </div>
         {canManage && (
@@ -453,10 +453,11 @@ function WaitlistCard({
             {entry.pendingOffer && (
               <p className="text-sm text-amber-700">
                 Ponuđen termin{" "}
-                {offerFormatter.format(new Date(entry.pendingOffer.startTime))} ·
-                odgovor do{" "}
+                {offerFormatter.format(new Date(entry.pendingOffer.startTime))}{" "}
+                · odgovor do{" "}
                 {offerFormatter.format(new Date(entry.pendingOffer.expiresAt))}
-                {entry.pendingOffer.holdsSlot && " · termin je rezerviran za njega"}
+                {entry.pendingOffer.holdsSlot &&
+                  " · termin je rezerviran za njega"}
               </p>
             )}
 
