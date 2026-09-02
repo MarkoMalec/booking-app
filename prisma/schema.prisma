@@ -480,18 +480,23 @@ model VerificationToken {
 }
 
 model Service {
-  id           Int               @id @default(autoincrement())
-  name         String
-  price        Float             @default(0)
-  description  String?
-  duration     Int               @default(60)
-  workers      WorkerService[] // Many-to-many relationship with workers
-  appointments Appointment[]
-  categoryId   String?
-  category     ServiceCategory?  @relation(fields: [categoryId], references: [id])
-  businessId   String
-  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  locations    LocationService[]
+  id                        Int               @id @default(autoincrement())
+  name                      String
+  price                     Float             @default(0)
+  description               String?
+  duration                  Int               @default(60)
+  /// Minutes from the start of the service until the worker is free for a
+  /// "međutermin". NULL means the service occupies the worker throughout.
+  unattendedOffsetMinutes   Int?
+  /// How long the worker stays free while the client keeps the chair.
+  unattendedDurationMinutes Int?
+  workers                   WorkerService[] // Many-to-many relationship with workers
+  appointments              Appointment[]
+  categoryId                String?
+  category                  ServiceCategory?  @relation(fields: [categoryId], references: [id])
+  businessId                String
+  business                  Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locations                 LocationService[]
 
   @@unique([businessId, name])
   @@unique([id, businessId])
@@ -867,6 +872,12 @@ model Appointment {
   dateCreated            DateTime                     @default(now())
   startTime              DateTime                     @db.Timestamptz(3)
   endTime                DateTime                     @db.Timestamptz(3)
+  /// Snapshot of the service's "mjesto za međutermin", resolved when the
+  /// appointment was booked or last moved. Kept on the row so a later catalog
+  /// edit can never rewrite what an existing appointment occupies, and so both
+  /// the slot engine and the overlap trigger read occupancy without a join.
+  unattendedStartsAt     DateTime?                    @db.Timestamptz(3)
+  unattendedEndsAt       DateTime?                    @db.Timestamptz(3)
   name                   String
   phone                  String
   email                  String?

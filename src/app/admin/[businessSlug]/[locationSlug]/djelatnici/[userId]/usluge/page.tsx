@@ -76,6 +76,8 @@ export default async function UslugeTab({
         slotIntervalMinutes:
           assignments.get(service.id)?.locationSettings[0]
             ?.slotIntervalMinutes ?? null,
+        unattendedOffsetMinutes: service.unattendedOffsetMinutes,
+        unattendedDurationMinutes: service.unattendedDurationMinutes,
       }))}
     />
   );

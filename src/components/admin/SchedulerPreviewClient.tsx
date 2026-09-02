@@ -39,6 +39,7 @@ import {
   resolveAppointmentStatus,
   SELECTABLE_APPOINTMENT_STATUSES,
 } from "~/lib/scheduling/appointmentStatus";
+import { occupiedIntervals } from "~/lib/scheduling/unattendedWindow";
 
 const CANCELLED_STATUSES = new Set(["CANCELLED_CLIENT", "CANCELLED_SALON"]);
 const BLOCKING_STATUSES = new Set([
@@ -53,6 +54,9 @@ interface AppointmentRecord {
   name: string;
   startTime: string | Date;
   endTime: string | Date;
+  /** The stretch this appointment leaves its worker free for a međutermin. */
+  unattendedStartsAt?: string | Date | null;
+  unattendedEndsAt?: string | Date | null;
   description?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -88,9 +92,78 @@ interface SchedulerPreviewClientProps {
   realtimeTopics: string[];
   canManageAppointments: boolean;
   canViewClients: boolean;
+  /** Whether this actor may deliberately double-book a worker. */
   allowEventOverlap: boolean;
   timeZone: string;
   slotDuration: number;
+}
+
+/**
+ * Where an appointment would need its worker once moved or resized. The free
+ * window travels with the event, and `occupiedIntervals` falls back to the whole
+ * range whenever a resize leaves no room for it -- the rule the server applies.
+ */
+function shiftedOccupancy(
+  record: AppointmentRecord | undefined,
+  startTime: Date,
+  endTime: Date,
+) {
+  if (!record?.unattendedStartsAt || !record.unattendedEndsAt) {
+    return [{ start: startTime, end: endTime }];
+  }
+  const offset =
+    new Date(record.unattendedStartsAt).getTime() -
+    new Date(record.startTime).getTime();
+  const length =
+    new Date(record.unattendedEndsAt).getTime() -
+    new Date(record.unattendedStartsAt).getTime();
+  const unattendedStartsAt = new Date(startTime.getTime() + offset);
+  return occupiedIntervals({
+    startTime,
+    endTime,
+    unattendedStartsAt,
+    unattendedEndsAt: new Date(unattendedStartsAt.getTime() + length),
+  });
+}
+
+function movedOccupancy(
+  change: SchedulerEventChange<AppointmentRecord>,
+  timeZone: string,
+) {
+  const startTime = fromZonedTime(
+    `${change.date}T${change.startTime}`,
+    timeZone,
+  );
+  return shiftedOccupancy(
+    change.event.data,
+    startTime,
+    new Date(
+      startTime.getTime() + (change.endMinute - change.startMinute) * 60_000,
+    ),
+  );
+}
+
+/**
+ * A međutermin shares another appointment's range on purpose, so the scheduler
+ * lays events out in lanes and the conflict rule is applied here instead: the
+ * drop is refused only when both appointments really need the worker at once.
+ */
+function occupancyOf(record: {
+  startTime: string | Date;
+  endTime: string | Date;
+  unattendedStartsAt?: string | Date | null;
+  unattendedEndsAt?: string | Date | null;
+}) {
+  return occupiedIntervals({
+    startTime: new Date(record.startTime),
+    endTime: new Date(record.endTime),
+    unattendedStartsAt: record.unattendedStartsAt
+      ? new Date(record.unattendedStartsAt)
+      : null,
+    unattendedEndsAt: record.unattendedEndsAt
+      ? new Date(record.unattendedEndsAt)
+      : null,
+  });
 }
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -505,11 +578,15 @@ export function SchedulerPreviewClient({
     });
   }
 
+  /**
+   * Whether the worker would genuinely be in two places at once. A visit that
+   * lands inside another service's međutermin shares its range without ever
+   * needing an overlap override.
+   */
   const hasAppointmentCollision = (
     eventId: SchedulerId | null,
     workerId: SchedulerId,
-    start: Date,
-    end: Date,
+    occupancy: Array<{ start: Date; end: Date }>,
     status: string,
   ) =>
     BLOCKING_STATUSES.has(status) &&
@@ -518,10 +595,16 @@ export function SchedulerPreviewClient({
       if (!BLOCKING_STATUSES.has(event.data?.status ?? "PENDING")) return false;
       const candidateWorkerId =
         event.resourceValues?.resourceId ?? event.resourceId;
-      return (
-        String(candidateWorkerId) === String(workerId) &&
-        new Date(event.start).getTime() < end.getTime() &&
-        new Date(event.end).getTime() > start.getTime()
+      if (String(candidateWorkerId) !== String(workerId)) return false;
+      const busy = event.data
+        ? occupancyOf(event.data)
+        : [{ start: new Date(event.start), end: new Date(event.end) }];
+      return busy.some((busyInterval) =>
+        occupancy.some(
+          (candidate) =>
+            busyInterval.start < candidate.end &&
+            busyInterval.end > candidate.start,
+        ),
       );
     });
 
@@ -562,8 +645,7 @@ export function SchedulerPreviewClient({
       hasAppointmentCollision(
         null,
         selection.resourceId,
-        start,
-        end,
+        [{ start, end }],
         "PENDING",
       );
     const clientMutationId = createMutationId();
@@ -645,11 +727,20 @@ export function SchedulerPreviewClient({
     const targetServiceId =
       change.resourceValues?.serviceId ??
       change.event.resourceValues?.serviceId;
+    // The free window travels with the appointment until the server answers
+    // with the authoritative snapshot.
+    const movedIntervals = movedOccupancy(change, timeZone);
+    const movedWindow =
+      movedIntervals.length === 2
+        ? { startsAt: movedIntervals[0]!.end, endsAt: movedIntervals[1]!.start }
+        : null;
     optimisticEvent.data = change.event.data
       ? {
           ...change.event.data,
           startTime: start,
           endTime: end,
+          unattendedStartsAt: movedWindow?.startsAt ?? null,
+          unattendedEndsAt: movedWindow?.endsAt ?? null,
           workerId: Number(targetWorkerId),
           serviceId: Number(targetServiceId),
         }
@@ -659,8 +750,7 @@ export function SchedulerPreviewClient({
       hasAppointmentCollision(
         change.event.id,
         targetWorkerId,
-        start,
-        end,
+        movedIntervals,
         change.event.data?.status ?? "PENDING",
       );
 
@@ -725,8 +815,7 @@ export function SchedulerPreviewClient({
       hasAppointmentCollision(
         request.event.id,
         targetWorkerId,
-        start,
-        end,
+        shiftedOccupancy(request.event.data, start, end),
         targetStatus,
       );
     const workerId = Number(targetWorkerId);
@@ -977,7 +1066,7 @@ export function SchedulerPreviewClient({
         allowEventCreation={canManageAppointments}
         allowEventDrag={canManageAppointments}
         allowEventResize={canManageAppointments}
-        allowEventOverlap={allowEventOverlap}
+        allowEventOverlap
         eventContextMenu={
           canManageAppointments ? { longPressDelay: 500 } : false
         }
@@ -1104,7 +1193,7 @@ export function SchedulerPreviewClient({
             "warning",
           )
         }
-        validateEventChange={(change) => {
+        validateEventChange={(change, { events: currentEvents }) => {
           const service = services.find(
             (candidate) =>
               String(candidate.id) ===
@@ -1114,15 +1203,46 @@ export function SchedulerPreviewClient({
                   "",
               ),
           );
-          return !service?.resourceIds ||
-            service.resourceIds.some(
+          if (
+            service?.resourceIds &&
+            !service.resourceIds.some(
               (resourceId) => String(resourceId) === String(change.resourceId),
             )
-            ? true
-            : {
+          ) {
+            return {
+              valid: false,
+              reason: "Odabrani djelatnik ne pruža ovu uslugu.",
+            };
+          }
+          if (allowEventOverlap) return true;
+
+          const moved = movedOccupancy(change, timeZone);
+          const busy = (currentEvents ?? []).some((candidate) => {
+            if (String(candidate.id) === String(change.event.id)) return false;
+            const record = candidate.data;
+            if (!record || !BLOCKING_STATUSES.has(record.status)) return false;
+            if (
+              String(
+                candidate.resourceValues?.resourceId ?? candidate.resourceId,
+              ) !== String(change.resourceId)
+            ) {
+              return false;
+            }
+            return occupancyOf(record).some((busyInterval) =>
+              moved.some(
+                (movedInterval) =>
+                  busyInterval.start < movedInterval.end &&
+                  busyInterval.end > movedInterval.start,
+              ),
+            );
+          });
+          return busy
+            ? {
                 valid: false,
-                reason: "Odabrani djelatnik ne pruža ovu uslugu.",
-              };
+                reason:
+                  "Djelatnik u to vrijeme radi s drugim klijentom. Međutermin mora stati u slobodni dio termina.",
+              }
+            : true;
         }}
         renderSelection={({ selection }) => (
           <span>
@@ -1165,6 +1285,22 @@ export function SchedulerPreviewClient({
               {assignedService ? (
                 <span className="truncate text-[10px] font-medium opacity-70">
                   {assignedService.name}
+                </span>
+              ) : null}
+              {event.data?.unattendedStartsAt && event.data.unattendedEndsAt ? (
+                <span className="truncate text-[10px] font-medium opacity-70">
+                  Međutermin{" "}
+                  {formatTime(new Date(event.data.unattendedStartsAt), {
+                    locale: "hr-HR",
+                    timeZone,
+                    hour12: false,
+                  })}
+                  –
+                  {formatTime(new Date(event.data.unattendedEndsAt), {
+                    locale: "hr-HR",
+                    timeZone,
+                    hour12: false,
+                  })}
                 </span>
               ) : null}
               {event.subtitle ? (

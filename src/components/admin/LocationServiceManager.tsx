@@ -20,6 +20,8 @@ type LocationServiceItem = {
   durationOverride: number | null;
   defaultSlotIntervalMinutes: number;
   slotIntervalMinutes: number | null;
+  /** Set in the business catalog; shown here because the razmak resizes it. */
+  unattendedDurationMinutes: number | null;
 };
 
 export function LocationServiceManager({
@@ -185,6 +187,22 @@ export function LocationServiceManager({
                       Prazno koristi lokaciju ({item.defaultSlotIntervalMinutes}{" "}
                       min).
                     </span>
+                    {item.unattendedDurationMinutes !== null &&
+                      (() => {
+                        const separation =
+                          item.slotIntervalMinutes ??
+                          item.defaultSlotIntervalMinutes;
+                        const bookable =
+                          item.unattendedDurationMinutes - 2 * separation;
+                        return (
+                          <span className="mt-1 block text-foreground">
+                            Usluga ima mjesto za međutermin od{" "}
+                            {item.unattendedDurationMinutes} min. Uz ovaj razmak
+                            drugom je klijentu na raspolaganju{" "}
+                            {Math.max(0, bookable)} min.
+                          </span>
+                        );
+                      })()}
                   </label>
                   <Button
                     size="sm"

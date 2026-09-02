@@ -14,6 +14,7 @@ import {
   WAITLIST_MODE_LABELS,
   type WaitlistSettings,
 } from "~/lib/waitlist/settings";
+import { plural } from "~/lib/dashboard/labels";
 import { WAITLIST_MODES } from "~/lib/waitlist/contracts";
 import { SchedulingOptimizationExample } from "./SchedulingOptimizationExample";
 
@@ -142,11 +143,14 @@ export function BusinessScheduleEditor({
   initialSettings,
   canManageBookingIntervals,
   waitlistEntitled = true,
+  unattendedServiceCount = 0,
 }: {
   initialSettings: BusinessSettings;
   canManageBookingIntervals: boolean;
   /** False when the plan does not include the waiting list. */
   waitlistEntitled?: boolean;
+  /** Services here with a mjesto za međutermin, which this razmak resizes. */
+  unattendedServiceCount?: number;
 }) {
   const [settings, setSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
@@ -234,6 +238,20 @@ export function BusinessScheduleEditor({
             description="Zadana mreža početaka i najmanji razmak oko rezervacija. Usluga ili djelatnik mogu imati vlastitu vrijednost."
           />
         </div>
+        {unattendedServiceCount > 0 && (
+          <p
+            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+            role="status"
+          >
+            Razmak početaka vrijedi i na oba ruba mjesta za međutermin, pa
+            mijenja koliko vremena ostaje drugom klijentu kod{" "}
+            {unattendedServiceCount}{" "}
+            {plural(unattendedServiceCount, "usluge", "usluge", "usluga")} na
+            ovoj lokaciji. Uz {settings.slotIntervalMinutes} min razmaka
+            iskoristivo je trajanje međutermina umanjeno za{" "}
+            {2 * settings.slotIntervalMinutes} min.
+          </p>
+        )}
 
         <div className="space-y-3 border-t pt-5">
           <div>

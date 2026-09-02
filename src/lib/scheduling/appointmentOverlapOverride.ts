@@ -2,6 +2,8 @@ import "server-only";
 
 import { AppointmentStatus, type Prisma } from "@prisma/client";
 
+import { occupancyOverlaps } from "./unattendedWindow.ts";
+
 export const BLOCKING_APPOINTMENT_STATUSES: AppointmentStatus[] = [
   AppointmentStatus.PENDING,
   AppointmentStatus.CONFIRMED,
@@ -15,6 +17,11 @@ export async function enableAppointmentOverlapOverride(
   await transaction.$queryRaw`SELECT set_config('app.allow_appointment_overlap', 'on', true)`;
 }
 
+/**
+ * Appointments the worker genuinely cannot be in two places for. A visit booked
+ * into another service's "mjesto za međutermin" shares its range on purpose, so
+ * the range query only narrows the candidates and occupancy decides.
+ */
 export async function findAppointmentConflicts(
   transaction: Prisma.TransactionClient,
   input: {
@@ -22,10 +29,12 @@ export async function findAppointmentConflicts(
     workerId: number;
     startTime: Date;
     endTime: Date;
+    unattendedStartsAt?: Date | null;
+    unattendedEndsAt?: Date | null;
     excludeAppointmentId?: string;
   },
 ) {
-  return transaction.appointment.findMany({
+  const candidates = await transaction.appointment.findMany({
     where: {
       businessId: input.businessId,
       workerId: input.workerId,
@@ -36,9 +45,19 @@ export async function findAppointmentConflicts(
         ? { id: { not: input.excludeAppointmentId } }
         : {}),
     },
-    select: { id: true },
+    select: {
+      id: true,
+      startTime: true,
+      endTime: true,
+      unattendedStartsAt: true,
+      unattendedEndsAt: true,
+    },
     orderBy: [{ startTime: "asc" }, { id: "asc" }],
   });
+
+  return candidates
+    .filter((candidate) => occupancyOverlaps(candidate, input))
+    .map((candidate) => ({ id: candidate.id }));
 }
 
 export async function recordAppointmentOverlapOverride(

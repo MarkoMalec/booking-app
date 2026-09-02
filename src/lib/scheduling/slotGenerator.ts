@@ -8,6 +8,10 @@ import {
   subtractIntervals,
 } from "./intervals.ts";
 import {
+  occupiedIntervals,
+  resolveUnattendedWindow,
+} from "./unattendedWindow.ts";
+import {
   measureSlotQuality,
   shouldExposeOnlineSlot,
   type OnlineBookingSlotMode,
@@ -158,6 +162,13 @@ export interface PublicGeneratedSegment extends GeneratedSlot {
   workerId: number;
   duration: number;
   price: number;
+  /**
+   * The service's "mjesto za međutermin" resolved against this exact start, or
+   * null when the service has none. Write paths snapshot it onto the
+   * appointment so the catalog can never rewrite it afterwards.
+   */
+  unattendedStartsAt: string | null;
+  unattendedEndsAt: string | null;
 }
 
 export interface PublicSlotOptions
@@ -170,12 +181,16 @@ type SlotCandidate = GeneratedSlot & {
   workerId: number;
   duration: number;
   price: number;
+  unattendedStartsAt: string | null;
+  unattendedEndsAt: string | null;
   quality: SlotQuality;
 };
 
 export type SlotResolution = GeneratedSlot & {
   duration: number;
   price: number;
+  unattendedStartsAt: string | null;
+  unattendedEndsAt: string | null;
 };
 
 export class SchedulingError extends Error {
@@ -333,6 +348,8 @@ async function generateSlotCandidates(
           select: {
             duration: true,
             price: true,
+            unattendedOffsetMinutes: true,
+            unattendedDurationMinutes: true,
             locations: {
               where: {
                 businessId: opts.businessId,
@@ -456,7 +473,13 @@ async function generateSlotCandidates(
           ? { id: { not: opts.excludeAppointmentId } }
           : {}),
       },
-      select: { startTime: true, endTime: true, serviceId: true },
+      select: {
+        startTime: true,
+        endTime: true,
+        serviceId: true,
+        unattendedStartsAt: true,
+        unattendedEndsAt: true,
+      },
       orderBy: { startTime: "asc" },
     }),
     opts.respectWaitlistHolds
@@ -501,6 +524,19 @@ async function generateSlotCandidates(
     service.service.locations[0]?.slotIntervalMinutes ??
     settings.slotIntervalMinutes;
   const slotIntervalMinutes = effectiveSlotInterval(workerService);
+  // Resolved per candidate start so the same rule always lands on the concrete
+  // instants that get snapshotted onto the appointment. A duration override
+  // that leaves the worker no time to come back drops the window entirely.
+  const unattendedWindowAt = (start: Date) =>
+    resolveUnattendedWindow({
+      startTime: start,
+      durationMinutes: duration,
+      rule: {
+        unattendedOffsetMinutes: workerService.service.unattendedOffsetMinutes,
+        unattendedDurationMinutes:
+          workerService.service.unattendedDurationMinutes,
+      },
+    });
   if (!Number.isInteger(duration) || duration <= 0 || duration > 24 * 60) {
     throw new SchedulingError(
       "INVALID_DURATION",
@@ -566,7 +602,7 @@ async function generateSlotCandidates(
     ...closures.map((entry) => ({ start: entry.startsAt, end: entry.endsAt })),
     ...(opts.allowAppointmentOverlap
       ? []
-      : appointments.map((entry) => {
+      : appointments.flatMap((entry) => {
           const appointmentService = workerServices.find(
             (service) => service.serviceId === entry.serviceId,
           );
@@ -577,10 +613,16 @@ async function generateSlotCandidates(
             slotIntervalMinutes,
             appointmentInterval,
           );
-          return {
-            start: addMinutes(entry.startTime, -separationMinutes),
-            end: addMinutes(entry.endTime, separationMinutes),
-          };
+          // A "mjesto za međutermin" is left free by blocking only the work on
+          // either side of it. Availability is still built by subtracting, so
+          // breaks, absences, closures and shift edges keep applying to the
+          // freed stretch exactly as they do everywhere else -- and both of its
+          // edges are a real handover between two clients, so each one earns
+          // the same separation as any other appointment boundary.
+          return occupiedIntervals(entry).map((interval) => ({
+            start: addMinutes(interval.start, -separationMinutes),
+            end: addMinutes(interval.end, separationMinutes),
+          }));
         })),
   ];
 
@@ -666,6 +708,7 @@ async function generateSlotCandidates(
       ) {
         continue;
       }
+      const unattended = unattendedWindowAt(start);
       slots.push({
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -676,6 +719,8 @@ async function generateSlotCandidates(
           workerService.customPrice ??
           locationService.priceOverride ??
           workerService.service.price,
+        unattendedStartsAt: unattended?.unattendedStartsAt.toISOString() ?? null,
+        unattendedEndsAt: unattended?.unattendedEndsAt.toISOString() ?? null,
         quality: measureSlotQuality({
           intervalStart: interval.start,
           intervalEnd: interval.end,
@@ -908,6 +953,8 @@ function buildBestItineraryAtStart(input: {
     timeZone: candidate.timeZone,
     duration: candidate.duration,
     price: candidate.price,
+    unattendedStartsAt: candidate.unattendedStartsAt,
+    unattendedEndsAt: candidate.unattendedEndsAt,
   }));
   const handoffs = segments.reduce(
     (total, segment, index) =>
@@ -1343,5 +1390,7 @@ export async function resolveRequestedSlot(input: {
     timeZone: selected.timeZone,
     duration: selected.duration,
     price: selected.price,
+    unattendedStartsAt: selected.unattendedStartsAt,
+    unattendedEndsAt: selected.unattendedEndsAt,
   };
 }

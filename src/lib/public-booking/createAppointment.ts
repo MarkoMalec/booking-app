@@ -159,6 +159,8 @@ export async function createPublicAppointment(input: {
             ): Prisma.AppointmentUncheckedCreateWithoutBookingInput => ({
               startTime: segment.startTime,
               endTime: segment.endTime,
+              unattendedStartsAt: segment.unattendedStartsAt,
+              unattendedEndsAt: segment.unattendedEndsAt,
               name: client?.name ?? input.data.name,
               description: input.data.description.length
                 ? input.data.description

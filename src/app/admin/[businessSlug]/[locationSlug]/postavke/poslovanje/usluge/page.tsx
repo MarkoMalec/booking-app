@@ -4,6 +4,7 @@ import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
+import { BLOCKING_APPOINTMENT_STATUSES } from "~/lib/scheduling/appointmentOverlapOverride";
 
 export default async function ServicesSettingsPage() {
   const context = await getDashboardPageContext();
@@ -33,7 +34,13 @@ export default async function ServicesSettingsPage() {
       </div>
     );
   }
-  const [services, categories, settings, locationSettings] = await Promise.all([
+  const [
+    services,
+    categories,
+    settings,
+    locationSettings,
+    futureAppointmentCounts,
+  ] = await Promise.all([
     prisma.service.findMany({
       relationLoadStrategy: "join",
       where: { businessId },
@@ -60,12 +67,28 @@ export default async function ServicesSettingsPage() {
           select: { slotIntervalMinutes: true },
         })
       : Promise.resolve(null),
+    // Business-wide on purpose: the service is a business record and applying a
+    // window to what is already booked reaches every location that offers it.
+    prisma.appointment.groupBy({
+      by: ["serviceId"],
+      where: {
+        businessId,
+        startTime: { gt: new Date() },
+        status: { in: BLOCKING_APPOINTMENT_STATUSES },
+      },
+      _count: { _all: true },
+    }),
   ]);
+  const futureAppointmentsByService = new Map(
+    futureAppointmentCounts.map((row) => [row.serviceId, row._count._all]),
+  );
   return (
     <div className="mx-auto w-full max-w-6xl space-y-12 pb-12">
       {isOwner && (
         <ServiceManager
           currency={settings.currency}
+          slotIntervalMinutes={locationSettings?.slotIntervalMinutes ?? null}
+          locationName={context.activeLocation?.name ?? null}
           initialCategories={categories}
           initialServices={services.map((service) => ({
             id: service.id,
@@ -76,6 +99,10 @@ export default async function ServicesSettingsPage() {
             categoryId: service.categoryId,
             category: service.category,
             workerCount: service._count.workers,
+            unattendedOffsetMinutes: service.unattendedOffsetMinutes,
+            unattendedDurationMinutes: service.unattendedDurationMinutes,
+            futureAppointmentCount:
+              futureAppointmentsByService.get(service.id) ?? 0,
           }))}
         />
       )}
@@ -107,6 +134,7 @@ export default async function ServicesSettingsPage() {
               defaultSlotIntervalMinutes:
                 locationSettings?.slotIntervalMinutes ?? 15,
               slotIntervalMinutes: locationService?.slotIntervalMinutes ?? null,
+              unattendedDurationMinutes: service.unattendedDurationMinutes,
             };
           })}
         />

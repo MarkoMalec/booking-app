@@ -4,6 +4,11 @@ import { CLIENT_NOTES_LIMIT } from "../clients/contracts.ts";
 import { publicBusinessSlugSchema } from "../public-booking/contracts.ts";
 import { waitlistSettingsSchema } from "../waitlist/settings.ts";
 import { ONLINE_BOOKING_SLOT_MODES } from "./slotRanking.ts";
+import {
+  MINIMUM_ATTENDED_PHASE_MINUTES,
+  MINIMUM_UNATTENDED_MINUTES,
+  unattendedWindowApplies,
+} from "./unattendedWindow.ts";
 import { isValidBusinessDate } from "./intervals.ts";
 
 const idSchema = z.coerce.number().int().positive();
@@ -58,8 +63,62 @@ export const serviceSchema = z
     duration: z.number().int().min(5).max(1440),
     price: z.number().min(0).max(1_000_000),
     categoryId: z.string().uuid().nullable().optional(),
+    /// Minutes of work before the client is left to wait, and how long that
+    /// wait lasts. Both null means the service needs the worker throughout.
+    unattendedOffsetMinutes: z
+      .number()
+      .int()
+      .min(MINIMUM_ATTENDED_PHASE_MINUTES)
+      .max(1440)
+      .nullable()
+      .optional()
+      .default(null),
+    unattendedDurationMinutes: z
+      .number()
+      .int()
+      .min(MINIMUM_UNATTENDED_MINUTES)
+      .max(1440)
+      .nullable()
+      .optional()
+      .default(null),
+    /// Opt-in rewrite of appointments already in the book. Never implied by a
+    /// save: freeing part of sixty confirmed visits is the owner's decision.
+    applyToFutureAppointments: z.boolean().optional().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    const configured =
+      value.unattendedOffsetMinutes !== null ||
+      value.unattendedDurationMinutes !== null;
+    if (!configured) return;
+    if (
+      value.unattendedOffsetMinutes === null ||
+      value.unattendedDurationMinutes === null
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Both parts of the free window must be set together.",
+        path: ["unattendedDurationMinutes"],
+      });
+      return;
+    }
+    if (
+      !unattendedWindowApplies(
+        {
+          unattendedOffsetMinutes: value.unattendedOffsetMinutes,
+          unattendedDurationMinutes: value.unattendedDurationMinutes,
+        },
+        value.duration,
+      )
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "The service must keep at least five minutes of work on each side of the free window.",
+        path: ["unattendedDurationMinutes"],
+      });
+    }
+  });
 
 export const serviceCategorySchema = z
   .object({ name: z.string().trim().min(2).max(80) })

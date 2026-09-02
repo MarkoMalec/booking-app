@@ -29,6 +29,13 @@ export default async function SalonSchedulingPage() {
       </div>
     );
   }
+  const unattendedServiceCount = await prisma.service.count({
+    where: {
+      businessId: context.business.id,
+      unattendedDurationMinutes: { not: null },
+      locations: { some: { locationId: location.id, enabled: true } },
+    },
+  });
   const data = await prisma.location.findUniqueOrThrow({
     relationLoadStrategy: "join",
     where: { id: location.id },
@@ -69,6 +76,7 @@ export default async function SalonSchedulingPage() {
   return (
     <BusinessScheduleEditor
       waitlistEntitled={context.entitlements.features.waitlist}
+      unattendedServiceCount={unattendedServiceCount}
       canManageBookingIntervals={hasPermission(
         context.actor,
         PERMISSIONS.BOOKING_INTERVALS_MANAGE,

@@ -40,9 +40,15 @@ export async function POST(request: NextRequest) {
   const service = await prisma.$transaction(async (transaction) => {
     const created = await transaction.service.create({
       data: {
-        ...parsed.data,
-        businessId: access.context.business.id,
+        name: parsed.data.name,
         description: parsed.data.description || null,
+        duration: parsed.data.duration,
+        price: parsed.data.price,
+        // A brand-new service has nothing in the book yet, so
+        // `applyToFutureAppointments` has nothing to apply to.
+        unattendedOffsetMinutes: parsed.data.unattendedOffsetMinutes,
+        unattendedDurationMinutes: parsed.data.unattendedDurationMinutes,
+        businessId: access.context.business.id,
         categoryId: parsed.data.categoryId ?? null,
       },
     });

@@ -21,6 +21,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
+import { unattendedWindowApplies } from "~/lib/scheduling/unattendedWindow";
 
 type ServiceOption = {
   id: number;
@@ -33,6 +34,9 @@ type ServiceOption = {
   customPrice: number | null;
   defaultSlotIntervalMinutes: number;
   slotIntervalMinutes: number | null;
+  /** From the business catalog; a custom duration can render it impossible. */
+  unattendedOffsetMinutes: number | null;
+  unattendedDurationMinutes: number | null;
 };
 
 export function WorkerServicesEditor({
@@ -242,6 +246,22 @@ export function WorkerServicesEditor({
                     Individualno trajanje: {service.customDuration} min
                   </p>
                 )}
+                {service.enabled &&
+                  service.customDuration !== null &&
+                  !unattendedWindowApplies(
+                    {
+                      unattendedOffsetMinutes: service.unattendedOffsetMinutes,
+                      unattendedDurationMinutes:
+                        service.unattendedDurationMinutes,
+                    },
+                    service.customDuration,
+                  ) &&
+                  service.unattendedDurationMinutes !== null && (
+                    <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+                      Uz ovo trajanje usluga nema mjesta za međutermin —
+                      djelatnik ostaje zauzet cijeli termin.
+                    </p>
+                  )}
               </CardContent>
             </Card>
           ))}

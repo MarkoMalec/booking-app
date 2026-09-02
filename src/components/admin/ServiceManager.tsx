@@ -34,6 +34,12 @@ import {
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
 import { plural } from "~/lib/dashboard/labels";
+import {
+  fitUnattendedPhases,
+  ServiceUnattendedWindowField,
+  suggestUnattendedPhases,
+  type UnattendedPhaseDraft,
+} from "./ServiceUnattendedWindowField";
 
 type Category = { id: string; name: string };
 type ServiceItem = {
@@ -45,6 +51,9 @@ type ServiceItem = {
   categoryId: string | null;
   category: Category | null;
   workerCount: number;
+  unattendedOffsetMinutes: number | null;
+  unattendedDurationMinutes: number | null;
+  futureAppointmentCount: number;
 };
 type Draft = {
   name: string;
@@ -52,6 +61,9 @@ type Draft = {
   duration: string;
   price: string;
   categoryId: string;
+  unattendedEnabled: boolean;
+  phases: UnattendedPhaseDraft;
+  applyToFutureAppointments: boolean;
 };
 
 const emptyDraft: Draft = {
@@ -60,16 +72,24 @@ const emptyDraft: Draft = {
   duration: "60",
   price: "0",
   categoryId: "none",
+  unattendedEnabled: false,
+  phases: suggestUnattendedPhases(60),
+  applyToFutureAppointments: false,
 };
 
 export function ServiceManager({
   initialServices,
   initialCategories,
   currency,
+  slotIntervalMinutes,
+  locationName,
 }: {
   initialServices: ServiceItem[];
   initialCategories: Category[];
   currency: string;
+  /** Null when an owner is looking at every location at once. */
+  slotIntervalMinutes: number | null;
+  locationName: string | null;
 }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -119,6 +139,9 @@ export function ServiceManager({
     setCategoryOpen(true);
   };
   const openEdit = (service: ServiceItem) => {
+    const configured =
+      service.unattendedOffsetMinutes !== null &&
+      service.unattendedDurationMinutes !== null;
     setEditingId(service.id);
     setDraft({
       name: service.name,
@@ -126,9 +149,48 @@ export function ServiceManager({
       duration: String(service.duration),
       price: String(service.price),
       categoryId: service.categoryId ?? "none",
+      unattendedEnabled: configured,
+      phases: configured
+        ? {
+            attendedBefore: service.unattendedOffsetMinutes!,
+            unattended: service.unattendedDurationMinutes!,
+            attendedAfter:
+              service.duration -
+              service.unattendedOffsetMinutes! -
+              service.unattendedDurationMinutes!,
+          }
+        : suggestUnattendedPhases(service.duration),
+      applyToFutureAppointments: false,
     });
     setEditorOpen(true);
   };
+
+  /** The phases own the total whenever the window is on, so they stay in step. */
+  const setPhases = (phases: UnattendedPhaseDraft) =>
+    setDraft((current) => ({
+      ...current,
+      phases,
+      duration: String(
+        phases.attendedBefore + phases.unattended + phases.attendedAfter,
+      ),
+    }));
+
+  const setDuration = (duration: string) =>
+    setDraft((current) => {
+      const minutes = Number(duration);
+      return {
+        ...current,
+        duration,
+        phases:
+          current.unattendedEnabled && Number.isFinite(minutes) && minutes >= 15
+            ? fitUnattendedPhases(current.phases, minutes)
+            : current.phases,
+      };
+    });
+
+  const editingService = initialServices.find(
+    (service) => service.id === editingId,
+  );
 
   const saveService = async () => {
     setSaving(true);
@@ -144,13 +206,30 @@ export function ServiceManager({
             duration: Number(draft.duration),
             price: Number(draft.price),
             categoryId: draft.categoryId === "none" ? null : draft.categoryId,
+            unattendedOffsetMinutes: draft.unattendedEnabled
+              ? draft.phases.attendedBefore
+              : null,
+            unattendedDurationMinutes: draft.unattendedEnabled
+              ? draft.phases.unattended
+              : null,
+            applyToFutureAppointments:
+              draft.unattendedEnabled && draft.applyToFutureAppointments,
           }),
         },
       );
-      const body = (await response.json()) as { error?: string };
+      const body = (await response.json()) as {
+        error?: string;
+        updatedAppointments?: number;
+      };
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje nije uspjelo.");
-      toast.success(editingId ? "Usluga je ažurirana." : "Usluga je kreirana.");
+      toast.success(
+        body.updatedAppointments
+          ? `Usluga je ažurirana i primijenjena na ${body.updatedAppointments} ${plural(body.updatedAppointments, "termin", "termina", "termina")}.`
+          : editingId
+            ? "Usluga je ažurirana."
+            : "Usluga je kreirana.",
+      );
       setEditorOpen(false);
       router.refresh();
     } catch (error) {
@@ -328,9 +407,15 @@ export function ServiceManager({
                             : "Nema opisa."}
                         </p>
                         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-                          <span className="flex items-center gap-1.5 text-sm">
+                          <span className="flex flex-wrap items-center gap-1.5 text-sm">
                             <Clock3 className="size-4 text-muted-foreground" />
                             {service.duration} min
+                            {service.unattendedDurationMinutes !== null && (
+                              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-medium text-violet-900 dark:bg-violet-950 dark:text-violet-100">
+                                međutermin {service.unattendedDurationMinutes}{" "}
+                                min
+                              </span>
+                            )}
                           </span>
                           <span className="font-semibold">
                             {new Intl.NumberFormat("hr-HR", {
@@ -392,9 +477,7 @@ export function ServiceManager({
                   min={5}
                   step={5}
                   value={draft.duration}
-                  onChange={(event) =>
-                    setDraft({ ...draft, duration: event.target.value })
-                  }
+                  onChange={(event) => setDuration(event.target.value)}
                 />
               </Field>
               <Field label={`Cijena (${currency})`}>
@@ -429,6 +512,37 @@ export function ServiceManager({
                 </SelectContent>
               </Select>
             </Field>
+            <ServiceUnattendedWindowField
+              enabled={draft.unattendedEnabled}
+              onEnabledChange={(unattendedEnabled) =>
+                setDraft((current) => ({
+                  ...current,
+                  unattendedEnabled,
+                  phases: unattendedEnabled
+                    ? fitUnattendedPhases(
+                        suggestUnattendedPhases(Number(current.duration)),
+                        Number(current.duration),
+                      )
+                    : current.phases,
+                  applyToFutureAppointments: false,
+                }))
+              }
+              phases={draft.phases}
+              onPhasesChange={setPhases}
+              durationMinutes={Number(draft.duration)}
+              slotIntervalMinutes={slotIntervalMinutes}
+              locationName={locationName}
+              futureAppointmentCount={
+                editingService?.futureAppointmentCount ?? 0
+              }
+              applyToFutureAppointments={draft.applyToFutureAppointments}
+              onApplyToFutureAppointmentsChange={(applyToFutureAppointments) =>
+                setDraft((current) => ({
+                  ...current,
+                  applyToFutureAppointments,
+                }))
+              }
+            />
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEditorOpen(false)}>

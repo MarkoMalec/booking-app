@@ -122,6 +122,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             workerId: parsed.data.workerId,
             startTime: new Date(resolved.startTime),
             endTime: new Date(resolved.endTime),
+            unattendedStartsAt: resolved.unattendedStartsAt
+              ? new Date(resolved.unattendedStartsAt)
+              : null,
+            unattendedEndsAt: resolved.unattendedEndsAt
+              ? new Date(resolved.unattendedEndsAt)
+              : null,
           })
         : [];
       const requestedClientId =
@@ -149,6 +155,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         data: {
           startTime: resolved.startTime,
           endTime: resolved.endTime,
+          unattendedStartsAt: resolved.unattendedStartsAt,
+          unattendedEndsAt: resolved.unattendedEndsAt,
           name: selectedClient?.name ?? parsed.data.name,
           description:
             parsed.data.description.length > 0 ? parsed.data.description : null,
@@ -171,6 +179,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           id: true,
           startTime: true,
           endTime: true,
+          unattendedStartsAt: true,
+          unattendedEndsAt: true,
           name: true,
           description: true,
           workerId: true,

@@ -71,7 +71,20 @@ export async function GET(request: NextRequest, context: RouteContext) {
       businessSlug: business.slug,
       locationSlug: location.slug,
       timezone: location.timezone,
-      slots,
+      // The customer books the whole visit. When the worker steps away inside
+      // it is salon operations and stays off the public contract.
+      slots: slots.map((slot) => ({
+        ...slot,
+        segments: slot.segments.map((segment) => ({
+          serviceId: segment.serviceId,
+          workerId: segment.workerId,
+          startTime: segment.startTime,
+          endTime: segment.endTime,
+          timeZone: segment.timeZone,
+          duration: segment.duration,
+          price: segment.price,
+        })),
+      })),
     });
   } catch (error) {
     return publicJson(

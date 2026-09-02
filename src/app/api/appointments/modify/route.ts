@@ -64,6 +64,8 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
           serviceId: true,
           startTime: true,
           endTime: true,
+          unattendedStartsAt: true,
+          unattendedEndsAt: true,
           price: true,
           status: true,
           locationId: true,
@@ -163,6 +165,9 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
             startTime: existing.startTime.toISOString(),
             endTime: existing.endTime.toISOString(),
             price: existing.price,
+            unattendedStartsAt:
+              existing.unattendedStartsAt?.toISOString() ?? null,
+            unattendedEndsAt: existing.unattendedEndsAt?.toISOString() ?? null,
           };
       const conflictRelevantChange = scheduleChanged || statusChanged;
       const conflicts =
@@ -174,6 +179,12 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
               workerId: parsed.data.workerId,
               startTime: new Date(resolved.startTime),
               endTime: new Date(resolved.endTime),
+              unattendedStartsAt: resolved.unattendedStartsAt
+                ? new Date(resolved.unattendedStartsAt)
+                : null,
+              unattendedEndsAt: resolved.unattendedEndsAt
+                ? new Date(resolved.unattendedEndsAt)
+                : null,
               excludeAppointmentId: parsed.data.id,
             })
           : [];
@@ -250,6 +261,11 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
                 startTime: resolved.startTime,
                 endTime: resolved.endTime,
                 price: resolved.price,
+                // Re-resolved against the new start, service and duration, so a
+                // resize that leaves the worker no time to come back simply
+                // drops the window and the appointment blocks in full again.
+                unattendedStartsAt: resolved.unattendedStartsAt,
+                unattendedEndsAt: resolved.unattendedEndsAt,
               }
             : {}),
           ...sharedData,
@@ -349,8 +365,10 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       (error instanceof SchedulingError && error.code === "NOT_AVAILABLE")
     ) {
       return NextResponse.json(
-        // { error: "The selected time conflicts with the employee schedule." },
-        { error: "Odabrano vrijeme nije dostupno. Provjerite dozvoljeni razmak početaka termina u postavkama Usluga." },
+        {
+          error:
+            "Odabrano vrijeme nije dostupno. Ako ste skratili termin koji ima mjesto za međutermin, najprije premjestite međutermin iz njega; inače provjerite razmak početaka u postavkama usluge.",
+        },
         { status: 409 },
       );
     }
