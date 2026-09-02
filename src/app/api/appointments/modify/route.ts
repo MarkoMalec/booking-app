@@ -349,7 +349,8 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       (error instanceof SchedulingError && error.code === "NOT_AVAILABLE")
     ) {
       return NextResponse.json(
-        { error: "The selected time conflicts with the employee schedule." },
+        // { error: "The selected time conflicts with the employee schedule." },
+        { error: "Odabrano vrijeme nije dostupno. Provjerite dozvoljeni razmak početaka termina u postavkama Usluga." },
         { status: 409 },
       );
     }
@@ -357,7 +358,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json(
-      { error: "Failed to update appointment." },
+      { error: "Promjena termina nije uspjela." },
       { status: 500 },
     );
   }

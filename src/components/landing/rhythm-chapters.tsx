@@ -1,217 +1,522 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-import { Eyebrow } from "~/components/landing/eyebrow";
 import {
-  BookingMockup,
-  ClientsMockup,
-  FrameChrome,
-  TeamMockup,
-} from "~/components/landing/mockups";
+  AppScreenshot,
+  appScreenshots,
+} from "~/components/landing/app-screenshot";
+import { Eyebrow } from "~/components/landing/eyebrow";
+import { cn } from "~/lib/utils";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const MOTION_OK = "(prefers-reduced-motion: no-preference)";
 
+/**
+ * The pinned spread has to hold a running head, a two-column spread and the
+ * chapter index at once, so it only runs where there is room for all three.
+ * Everywhere else — narrow, short, or reduced motion — the exact same markup
+ * reads as a plain vertical stack.
+ */
+const PINNABLE = `(min-width: 1024px) and (min-height: 640px) and ${MOTION_OK}`;
+
+/**
+ * Scroll budget per chapter, in timeline units. DWELL is the still moment you
+ * read in, SWAP is the turn into the next chapter; the section's scroll length
+ * is mapped onto (chapters - 1) * STEP + DWELL of them, so the page spends most
+ * of its scroll standing still and only a short burst turning over.
+ */
+const DWELL = 1;
+const SWAP = 0.62;
+const STEP = DWELL + SWAP;
+
+/**
+ * How far a line travels to clear its mask, in percent of its own height. The
+ * masks are padded so diacritics and descenders are not clipped at rest, so a
+ * line has to travel past 100% to leave that padding empty too.
+ */
+const ROLL = 130;
+
 /* ------------------------------------------------------------------ */
-/*  3. RhythmChapters — horizontal chapters in the dark shell          */
+/*  3. RhythmChapters — pinned vertical chapters in the dark shell     */
 /* ------------------------------------------------------------------ */
 
 const chapters = [
   {
     number: "01",
-    eyebrow: "Online rezervacije",
+    label: "Online rezervacije",
     title: "Klijenti rezerviraju",
     accent: "sami.",
     description:
       "Usluga, osoba, termin — tri dodira, i prije nego što ste stigli pogledati mobitel. Vi za to vrijeme radite svoj posao.",
-    chips: ["Booking widget", "24/7", "Bez poziva"],
-    Mockup: BookingMockup,
-    frameLabel: "Snimka aplikacije / widget",
-    tilt: "lg:-rotate-2",
+    specs: ["Booking widget", "Radi 24/7", "Bez poziva"],
+    screenshot: appScreenshots.bookingForm,
+    caption: "Izgled booking forme — s pregledom uživo",
   },
   {
     number: "02",
-    eyebrow: "Raspored tima",
+    label: "Raspored tima",
     title: "Tim ostaje",
     accent: "usklađen.",
     description:
       "Svatko vidi svoje termine, nitko ne pita tko je u dva. Preklapanja se jednostavno ne mogu dogoditi.",
-    chips: ["Radna vremena", "Pauze", "Godišnji"],
-    Mockup: TeamMockup,
-    frameLabel: "Snimka aplikacije / tim",
-    tilt: "lg:rotate-2",
+    specs: ["Radna vremena", "Pauze i smjene", "Godišnji"],
+    screenshot: appScreenshots.shiftPlanner,
+    caption: "Planer smjena — tjedni raspored",
   },
   {
     number: "03",
-    eyebrow: "Baza klijenata",
+    label: "Baza klijenata",
     title: "Svaki gost,",
     accent: "zapamćen.",
     description:
       "Povijest posjeta, omiljene usluge i bilješke spremne su prije nego što klijent uđe kroz vrata.",
-    chips: ["Povijest posjeta", "Bilješke", "Podsjetnici"],
-    Mockup: ClientsMockup,
-    frameLabel: "Snimka aplikacije / klijenti",
-    tilt: "lg:-rotate-2",
+    specs: ["Povijest posjeta", "Bilješke", "Podsjetnici"],
+    screenshot: appScreenshots.clients,
+    caption: "Imenik klijenata — kontakti i termini",
   },
 ];
 
+const TIMELINE_LENGTH = (chapters.length - 1) * STEP + DWELL;
+
 export function RhythmChapters() {
   const rootRef = useRef<HTMLElement>(null);
-  const shellRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<ScrollTrigger | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const [active, setActive] = useState(0);
+
+  /* The layout switch lives in state, not in a media query, so that the
+     stacked fallback is what renders on the server and for anyone who cannot
+     use a pinned section. */
+  useEffect(() => {
+    const query = window.matchMedia(PINNABLE);
+    const sync = () => {
+      setPinned(query.matches);
+      if (!query.matches) setActive(0);
+    };
+
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   useGSAP(
     () => {
-      const mm = gsap.matchMedia();
+      const root = rootRef.current;
+      if (!root) return;
 
-      mm.add(`(min-width: 1024px) and ${MOTION_OK}`, () => {
-        const track = trackRef.current!;
-        const shell = shellRef.current!;
-
-        gsap.to(track, {
-          x: () => -(track.scrollWidth - shell.clientWidth),
-          ease: "none",
-          scrollTrigger: {
-            trigger: rootRef.current,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 1,
-            invalidateOnRefresh: true,
-          },
+      if (!pinned) {
+        const mm = gsap.matchMedia();
+        mm.add(MOTION_OK, () => {
+          gsap.utils
+            .toArray<HTMLElement>("[data-chapter]")
+            .forEach((chapter) => {
+              gsap.from(chapter, {
+                autoAlpha: 0,
+                y: 48,
+                duration: 0.9,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: chapter,
+                  start: "top 82%",
+                  toggleActions: "play none none reverse",
+                },
+              });
+            });
         });
 
-        gsap.fromTo(
-          "[data-chapter-progress]",
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: rootRef.current,
-              start: "top top",
-              end: "bottom bottom",
-              scrub: 1,
-            },
-          },
-        );
-      });
+        return () => mm.revert();
+      }
 
-      mm.add(`(max-width: 1023px) and ${MOTION_OK}`, () => {
-        gsap.utils
-          .toArray<HTMLElement>("[data-chapter-panel]")
-          .forEach((panel) => {
-            gsap.from(panel, {
-              autoAlpha: 0,
-              y: 48,
-              duration: 0.9,
-              ease: "power3.out",
-              scrollTrigger: {
-                trigger: panel,
-                start: "top 80%",
-                toggleActions: "play none none reverse",
-              },
-            });
+      const panels = gsap.utils.toArray<HTMLElement>("[data-chapter]");
+      const rolls = (panel: HTMLElement) =>
+        gsap.utils.toArray<HTMLElement>(panel.querySelectorAll("[data-roll]"));
+      const softs = (panel: HTMLElement) =>
+        gsap.utils.toArray<HTMLElement>(panel.querySelectorAll("[data-soft]"));
+
+      /* Chapter one standing, the rest waiting below their own masks. Every
+         tween below states both ends explicitly and renders nothing up front,
+         so this one function is the single source of the resting state. */
+      const setBaseState = () => {
+        panels.forEach((panel, index) => {
+          const standing = index === 0;
+
+          gsap.set(rolls(panel), { yPercent: standing ? 0 : ROLL });
+          gsap.set(softs(panel), {
+            autoAlpha: standing ? 1 : 0,
+            y: standing ? 0 : 20,
           });
+          gsap.set(panel.querySelector("[data-media]"), {
+            clipPath: standing ? "inset(0% 0% 0% 0%)" : "inset(100% 0% 0% 0%)",
+          });
+          gsap.set(panel.querySelector("[data-media-inner]"), {
+            yPercent: standing ? 0 : 8,
+          });
+        });
+
+        gsap.set("[data-playhead]", { top: "0%", yPercent: 0 });
+      };
+
+      setBaseState();
+
+      const timeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: root,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.6,
+          onRefresh: (self) => {
+            /* A refresh reverts every inline style the timeline had written,
+               and a scrubbed timeline only repaints the tweens its playhead
+               crosses — so the chapters waiting off-stage would come back
+               visible, stacked on the standing one. Re-lay the resting state
+               and replay the timeline up to where the reader actually is. */
+            setBaseState();
+            timeline.progress(0).progress(self.progress);
+          },
+          onUpdate: (self) => {
+            /* The index flips at the midpoint of each turn, so the label
+               changes while the chapter is still on its way in. */
+            const time = self.progress * TIMELINE_LENGTH;
+            const next = Math.min(
+              panels.length - 1,
+              Math.max(0, Math.floor((time + SWAP / 2) / STEP)),
+            );
+            setActive((current) => (current === next ? current : next));
+          },
+        },
       });
 
-      return () => mm.revert();
+      triggerRef.current = timeline.scrollTrigger ?? null;
+
+      /* The playhead rides the column rule for the whole pin — one continuous
+         read of how far through the three chapters you are. Travelling on
+         percentages of the rule and of itself keeps it correct at any height
+         without a single measured pixel. */
+      timeline.fromTo(
+        "[data-playhead]",
+        { top: "0%", yPercent: 0 },
+        {
+          top: "100%",
+          yPercent: -100,
+          duration: TIMELINE_LENGTH,
+          ease: "none",
+          immediateRender: false,
+        },
+        0,
+      );
+
+      panels.forEach((panel, index) => {
+        if (index === 0) return;
+
+        const previous = panels[index - 1]!;
+        const at = index * STEP - SWAP;
+
+        /* Out: the standing chapter rolls up behind its own masks. */
+        timeline
+          .fromTo(
+            rolls(previous),
+            { yPercent: 0 },
+            {
+              yPercent: -ROLL,
+              duration: SWAP * 0.46,
+              ease: "power2.in",
+              stagger: 0.035,
+              immediateRender: false,
+            },
+            at,
+          )
+          .fromTo(
+            softs(previous),
+            { autoAlpha: 1, y: 0 },
+            {
+              autoAlpha: 0,
+              y: -16,
+              duration: SWAP * 0.42,
+              ease: "power1.in",
+              stagger: 0.03,
+              immediateRender: false,
+            },
+            at,
+          );
+
+        /* In: the new screenshot wipes up over the old one while the image
+           inside rises to meet it, so the frame never shows a seam. */
+        timeline
+          .fromTo(
+            panel.querySelector("[data-media]"),
+            { clipPath: "inset(100% 0% 0% 0%)" },
+            {
+              clipPath: "inset(0% 0% 0% 0%)",
+              duration: SWAP,
+              ease: "power2.inOut",
+              immediateRender: false,
+            },
+            at,
+          )
+          .fromTo(
+            panel.querySelector("[data-media-inner]"),
+            { yPercent: 8 },
+            {
+              yPercent: 0,
+              duration: SWAP,
+              ease: "power2.inOut",
+              immediateRender: false,
+            },
+            at,
+          )
+          .fromTo(
+            rolls(panel),
+            { yPercent: ROLL },
+            {
+              yPercent: 0,
+              duration: SWAP * 0.58,
+              ease: "power3.out",
+              stagger: 0.045,
+              immediateRender: false,
+            },
+            at + SWAP * 0.44,
+          )
+          .fromTo(
+            softs(panel),
+            { autoAlpha: 0, y: 20 },
+            {
+              autoAlpha: 1,
+              y: 0,
+              duration: SWAP * 0.55,
+              ease: "power2.out",
+              stagger: 0.05,
+              immediateRender: false,
+            },
+            at + SWAP * 0.5,
+          );
+      });
+
+      return () => {
+        triggerRef.current = null;
+      };
     },
-    { scope: rootRef },
+    { scope: rootRef, dependencies: [pinned], revertOnUpdate: true },
   );
+
+  /* The index doubles as navigation: jump just far enough into a chapter's
+     dwell that it has finished arriving. */
+  const goToChapter = useCallback((index: number) => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const progress = (index * STEP + DWELL * 0.3) / TIMELINE_LENGTH;
+    window.scrollTo({
+      top: trigger.start + (trigger.end - trigger.start) * progress,
+      behavior: "smooth",
+    });
+  }, []);
+
+  const gutter = pinned ? "px-8 lg:px-12 xl:px-16" : "px-6 sm:px-10";
 
   return (
     <section
       ref={rootRef}
-      aria-label="Tri poglavlja o Sloth sustavu"
-      className="relative lg:h-[400vh]"
+      aria-labelledby="chapters-title"
+      className={cn("relative", pinned && "h-[340vh]")}
     >
-      <div className="lg:sticky lg:top-0 lg:h-screen">
+      <div className={cn(pinned && "sticky top-0 h-svh")}>
         <div
-          ref={shellRef}
-          className="relative m-2 overflow-hidden rounded-[2.5rem] bg-[#183126] text-[#f3ecdd] sm:m-4 sm:rounded-[4rem] lg:h-[calc(100vh-2rem)]"
+          className={cn(
+            "relative m-2 overflow-hidden rounded-[2.5rem] bg-[#183126] text-[#f3ecdd] sm:m-4 sm:rounded-[3.5rem]",
+            pinned &&
+              "flex h-[calc(100svh-1rem)] flex-col sm:h-[calc(100svh-2rem)]",
+          )}
         >
           <div
-            className="pointer-events-none absolute -right-40 -top-40 h-[42rem] w-[42rem] rounded-full border border-[#f3ecdd]/10"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(to right, rgba(243,236,221,0.035) 0 1px, transparent 1px 12.5%)",
+            }}
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute -right-24 -top-24 h-[28rem] w-[28rem] rounded-full border border-[#f3ecdd]/10"
+            className="pointer-events-none absolute -bottom-48 -right-24 h-[46rem] w-[46rem] bg-[radial-gradient(circle,rgba(216,111,61,0.22),transparent_66%)]"
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute bottom-0 left-0 h-[42rem] w-[42rem] bg-[radial-gradient(circle,rgba(216,111,61,0.18),transparent_67%)]"
+            className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] bg-[radial-gradient(circle,rgba(154,185,174,0.13),transparent_68%)]"
             aria-hidden="true"
           />
 
-          <div
-            ref={trackRef}
-            className="flex flex-col will-change-transform lg:h-full lg:w-max lg:flex-row"
+          {/* Running head */}
+          <header
+            className={cn(
+              "relative flex flex-col items-start gap-3 border-b border-[#f3ecdd]/10 sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+              /* The site header is fixed over the top of the panel, so the
+                 running head starts below where it floats — by less of a
+                 margin on a short screen, where the spread needs the room. */
+              pinned
+                ? "pb-5 pt-20 lg:pb-6 [@media(min-height:880px)]:pt-24"
+                : "py-6",
+              gutter,
+            )}
           >
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
+              <Eyebrow tone="dark">Tri poglavlja</Eyebrow>
+              <h2
+                id="chapters-title"
+                className="text-sm font-medium tracking-[-0.01em] text-[#f3ecdd]/45"
+              >
+                Jedan sustav, tri navike koje nestanu iz vašeg dana.
+              </h2>
+            </div>
+
+            {pinned ? (
+              <p
+                className="font-mono text-xs tracking-[0.22em] text-[#f3ecdd]/40"
+                aria-hidden="true"
+              >
+                <span className="text-[#d86f3d]">
+                  {chapters[active]?.number}
+                </span>
+                <span> / 0{chapters.length}</span>
+              </p>
+            ) : null}
+          </header>
+
+          {/* Spread */}
+          <div className={cn("relative", pinned && "min-h-0 flex-1")}>
+            {pinned ? (
+              <div
+                className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#f3ecdd]/10"
+                aria-hidden="true"
+              >
+                <span
+                  data-playhead
+                  className="absolute inset-x-0 top-0 block h-24 bg-gradient-to-b from-transparent via-[#d86f3d] to-transparent"
+                />
+              </div>
+            ) : null}
+
             {chapters.map(
-              ({
-                number,
-                eyebrow,
-                title,
-                accent,
-                description,
-                chips,
-                Mockup,
-                frameLabel,
-                tilt,
-              }) => (
+              (
+                {
+                  number,
+                  label,
+                  title,
+                  accent,
+                  description,
+                  specs,
+                  screenshot,
+                  caption,
+                },
+                index,
+              ) => (
                 <article
                   key={number}
-                  data-chapter-panel
-                  className="relative flex w-full shrink-0 items-center px-6 py-16 sm:px-12 lg:h-full lg:w-[calc(100vw-2rem)] lg:px-24 lg:py-0"
+                  data-chapter
+                  style={pinned ? { zIndex: index + 1 } : undefined}
+                  className={cn(
+                    "relative grid",
+                    pinned
+                      ? "absolute inset-0 grid-cols-2 items-center"
+                      : "gap-10 border-t border-[#f3ecdd]/10 px-6 py-14 first:border-t-0 sm:px-10 sm:py-16 md:grid-cols-2 md:items-center md:gap-12",
+                    pinned && active !== index && "pointer-events-none",
+                  )}
                 >
-                  <span
-                    className="pointer-events-none absolute -bottom-14 right-2 select-none text-[16rem] font-semibold leading-none tracking-[-0.08em] text-[#f3ecdd]/[0.05] lg:bottom-auto lg:right-10 lg:top-1/2 lg:-translate-y-1/2 lg:text-[34rem]"
-                    aria-hidden="true"
+                  <div
+                    className={cn(
+                      pinned && "pl-8 pr-8 lg:pl-12 lg:pr-10 xl:pl-16 xl:pr-14",
+                    )}
                   >
-                    {number}
-                  </span>
-
-                  <div className="relative grid w-full items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
-                    <div>
-                      <div className="flex items-center gap-4">
-                        <span className="font-mono text-sm text-[#d86f3d]">
+                    <div className="-my-[0.25em] overflow-hidden py-[0.25em]">
+                      <div data-roll className="flex items-center gap-4">
+                        <span className="font-mono text-xs tracking-[0.2em] text-[#d86f3d]">
                           {number}
                         </span>
-                        <Eyebrow tone="dark">{eyebrow}</Eyebrow>
-                      </div>
-                      <h3 className="mt-7 max-w-[11ch] text-balance text-[clamp(2.8rem,5.2vw,5.6rem)] font-semibold leading-[0.92] tracking-[-0.06em]">
-                        {title}
-                        <span className="block font-normal italic text-[#d86f3d]">
-                          {accent}
+                        <span
+                          className="h-px w-8 bg-[#f3ecdd]/25"
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#f3ecdd]/50">
+                          {label}
                         </span>
-                      </h3>
-                      <p className="mt-6 max-w-md text-lg leading-8 text-[#f3ecdd]/60">
-                        {description}
-                      </p>
-                      <div className="mt-7 flex flex-wrap gap-2">
-                        {chips.map((chip) => (
-                          <span
-                            key={chip}
-                            className="rounded-full border border-[#f3ecdd]/15 bg-[#f3ecdd]/5 px-3.5 py-2 text-xs text-[#f3ecdd]/65 backdrop-blur-sm"
-                          >
-                            {chip}
-                          </span>
-                        ))}
                       </div>
                     </div>
 
-                    <div
-                      role="img"
-                      aria-label={frameLabel}
-                      className={`overflow-hidden rounded-[2rem] border border-[#f3ecdd]/15 bg-[#f3ecdd] shadow-[0_55px_130px_rgba(8,22,16,0.42)] sm:rounded-[3rem] ${tilt}`}
+                    <h3 className="mt-7 text-[clamp(2.3rem,min(3.6vw,6.4svh),4.1rem)] font-semibold leading-[0.98] tracking-[-0.055em]">
+                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                        <span data-roll className="block">
+                          {title}
+                        </span>
+                      </span>
+                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                        <span
+                          data-roll
+                          className="block font-normal italic text-[#d86f3d]"
+                        >
+                          {accent}
+                        </span>
+                      </span>
+                    </h3>
+
+                    <p
+                      data-soft
+                      className="mt-6 max-w-[38ch] text-[15px] leading-[1.75] text-[#f3ecdd]/55 lg:text-base"
                     >
-                      <FrameChrome label={frameLabel} />
-                      <Mockup />
+                      {description}
+                    </p>
+
+                    <ul
+                      data-soft
+                      className="mt-9 grid max-w-md gap-y-3 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-0"
+                    >
+                      {specs.map((spec) => (
+                        <li
+                          key={spec}
+                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-[1.5] tracking-[0.14em] text-[#f3ecdd]/45"
+                        >
+                          {spec}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* The screenshots carry the app's own #183126 shell, so
+                      they need a light bezel to read on the dark panel. */}
+                  <div
+                    className={cn(
+                      pinned && "pl-8 pr-8 lg:pl-10 lg:pr-12 xl:pl-14 xl:pr-16",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        pinned &&
+                          "ml-auto w-full max-w-[calc((100svh-20rem)*1.74)]",
+                      )}
+                    >
+                      <div
+                        data-media
+                        className="overflow-hidden rounded-[1.25rem] border border-[#f3ecdd]/15 bg-[#f3ecdd] p-1.5 sm:rounded-[1.75rem] sm:p-2"
+                      >
+                        <div
+                          data-media-inner
+                          className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.35rem]"
+                        >
+                          <AppScreenshot
+                            src={screenshot.src}
+                            alt={screenshot.alt}
+                            sizes="(max-width: 767px) 88vw, 46vw"
+                          />
+                        </div>
+                      </div>
+                      <p
+                        data-soft
+                        className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f3ecdd]/35"
+                      >
+                        {caption}
+                      </p>
                     </div>
                   </div>
                 </article>
@@ -219,15 +524,60 @@ export function RhythmChapters() {
             )}
           </div>
 
-          <div
-            className="absolute bottom-8 left-1/2 hidden h-[3px] w-44 -translate-x-1/2 overflow-hidden rounded-full bg-[#f3ecdd]/15 lg:block"
-            aria-hidden="true"
-          >
-            <div
-              data-chapter-progress
-              className="h-full w-full origin-left rounded-full bg-[#d86f3d]"
-            />
-          </div>
+          {/* Chapter index — progress and navigation in one row */}
+          {pinned ? (
+            <nav
+              aria-label="Poglavlja"
+              className={cn(
+                "relative border-t border-[#f3ecdd]/10 py-6",
+                gutter,
+              )}
+            >
+              <ol className="grid grid-cols-3 gap-6 lg:gap-10">
+                {chapters.map(({ number, label }, index) => (
+                  <li key={number}>
+                    <button
+                      type="button"
+                      onClick={() => goToChapter(index)}
+                      aria-current={active === index ? "true" : undefined}
+                      className="group block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d86f3d]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#183126]"
+                    >
+                      <span
+                        className={cn(
+                          "block h-[2px] w-full rounded-full transition-colors duration-500",
+                          active === index
+                            ? "bg-[#d86f3d]"
+                            : "bg-[#f3ecdd]/15 group-hover:bg-[#f3ecdd]/35",
+                        )}
+                      />
+                      <span className="mt-4 flex items-baseline gap-3">
+                        <span
+                          className={cn(
+                            "font-mono text-[11px] transition-colors duration-500",
+                            active === index
+                              ? "text-[#d86f3d]"
+                              : "text-[#f3ecdd]/35",
+                          )}
+                        >
+                          {number}
+                        </span>
+                        <span
+                          className={cn(
+                            "text-sm tracking-[-0.01em] transition-colors duration-500",
+                            active === index
+                              ? "text-[#f3ecdd]"
+                              : "text-[#f3ecdd]/35 group-hover:text-[#f3ecdd]/65",
+                          )}
+                        >
+                          {label}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
         </div>
       </div>
     </section>

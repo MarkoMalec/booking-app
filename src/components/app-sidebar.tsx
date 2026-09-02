@@ -313,7 +313,7 @@ export function AppSidebar({
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
         <strong className="text-2xl">
-          Sloth<span className="text-sidebar-accent">.</span>
+          sloth<span className="text-sidebar-accent">.</span>
         </strong>
         <LocationSwitcher
           businessSlug={businessSlug}

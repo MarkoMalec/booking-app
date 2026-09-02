@@ -384,13 +384,13 @@ export function SlothHero({
       ref={heroRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative isolate min-h-[820px] overflow-hidden pt-16 text-[#183126] [--cursor-x:75%] [--cursor-y:35%] sm:overflow-visible lg:min-h-svh"
+      className="relative isolate min-h-[820px] overflow-hidden pt-16 text-[#183126] [--cursor-x:75%] [--cursor-y:35%] sm:overflow-visible lg:max-h-[1100px] lg:min-h-[1080px]"
     >
       <div
         role="img"
         aria-label="Sloth character that smoothly follows the cursor"
         data-direction={direction}
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
         <video
           ref={videoRef}
@@ -401,6 +401,7 @@ export function SlothHero({
           disablePictureInPicture
           tabIndex={-1}
           aria-hidden="true"
+          className="w-full max-w-[1500px] rounded-2xl border"
           // className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-250px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
         >
           {videoSources.map((source) => (
@@ -432,7 +433,7 @@ export function SlothHero({
         className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 [background:radial-gradient(360px_circle_at_var(--cursor-x)_var(--cursor-y),rgba(255,255,255,0.36),transparent_72%)] motion-reduce:hidden ${isTracking ? "lg:opacity-100" : ""}`}
       /> */}
 
-      <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[85svh] sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
+      <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[920px] sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
         <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-center">
           {/* <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
             <span className="relative flex h-2 w-2">
@@ -457,7 +458,7 @@ export function SlothHero({
           </Title>
         </div>
 
-        <div className="mt-7 max-w-xl sm:max-w-[34rem] xl:col-start-3 xl:mt-0 xl:max-w-[23rem] xl:self-end xl:justify-self-end">
+        <div className="mb-24 max-w-xl sm:max-w-[34rem] lg:max-w-[24rem] xl:col-start-3 xl:mt-0 xl:self-end xl:justify-self-end">
           <p className="max-w-[170px] text-pretty text-base leading-7 sm:max-w-md sm:text-lg sm:leading-8 sm:text-[#183126]/65 xl:text-xl xl:text-[#183126]/70">
             Klijenti rezerviraju online, a vaš tim vodi usluge, raspored i
             termine na jednom mirnom mjestu.

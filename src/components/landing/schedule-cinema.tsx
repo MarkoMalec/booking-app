@@ -6,8 +6,11 @@ import { Check } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import {
+  AppScreenshot,
+  appScreenshots,
+} from "~/components/landing/app-screenshot";
 import { Eyebrow } from "~/components/landing/eyebrow";
-import { FrameChrome, ScheduleMockup } from "~/components/landing/mockups";
 import { TitleH2 } from "~/components/ui/title-h2";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -113,14 +116,13 @@ export function ScheduleCinema() {
             className="bg-[#183126]/18 pointer-events-none absolute inset-x-[8%] bottom-[-6%] h-1/3 rounded-full blur-[70px]"
             aria-hidden="true"
           />
-          <div
-            role="img"
-            aria-label="Snimka zaslona tjednog rasporeda u aplikaciji"
-            className="border-[#183126]/12 relative overflow-hidden rounded-[1.75rem] border bg-[#183126] p-2 shadow-[0_50px_120px_rgba(24,49,38,0.2)] sm:rounded-[3rem] sm:p-3"
-          >
+          <div className="border-[#183126]/12 relative overflow-hidden rounded-[1.75rem] border bg-[#183126] p-2 shadow-[0_50px_120px_rgba(24,49,38,0.2)] sm:rounded-[3rem] sm:p-3">
             <div className="overflow-hidden rounded-[1.25rem] bg-[#f3ecdd] sm:rounded-[2.25rem]">
-              <FrameChrome label="Snimka aplikacije / raspored" />
-              <ScheduleMockup />
+              <AppScreenshot
+                src={appScreenshots.calendarWeek.src}
+                alt={appScreenshots.calendarWeek.alt}
+                sizes="(max-width: 1160px) 94vw, 1100px"
+              />
             </div>
           </div>
 

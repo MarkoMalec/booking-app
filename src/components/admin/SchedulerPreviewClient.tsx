@@ -14,6 +14,7 @@ import {
   type SchedulerEventEditRequest,
   type SchedulerEventEditorFieldRenderArgs,
   type SchedulerId,
+  type SchedulerNotification,
   type SchedulerResource,
   type SchedulerSlotSelection,
   type SchedulerVisibleRange,
@@ -139,7 +140,8 @@ export function SchedulerPreviewClient({
   const [schedulerAvailability, setSchedulerAvailability] =
     useState<SchedulerAvailability[]>(availability);
   const [activeDate, setActiveDate] = useState(date);
-  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
+  const [schedulerNotification, setSchedulerNotification] =
+    useState<SchedulerNotification | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [selectedSlot, setSelectedSlot] =
     useState<SchedulerSlotSelection | null>(null);
@@ -155,6 +157,31 @@ export function SchedulerPreviewClient({
   const pendingEventsRef = useRef(pendingEvents);
   const eventMutationSequenceRef = useRef(new Map<string, number>());
   const eventMutationQueueRef = useRef(new PerKeyMutationQueue());
+  const notificationSequenceRef = useRef(0);
+
+  const showSchedulerNotification = useCallback(
+    (
+      message: string,
+      type: NonNullable<SchedulerNotification["type"]> = "error",
+    ) => {
+      notificationSequenceRef.current += 1;
+      setSchedulerNotification({
+        id: `scheduler-notification-${notificationSequenceRef.current}`,
+        message,
+        type,
+      });
+    },
+    [],
+  );
+
+  const handleSchedulerNotificationDismiss = useCallback(
+    (notification: SchedulerNotification) => {
+      setSchedulerNotification((current) =>
+        current?.id === notification.id ? null : current,
+      );
+    },
+    [],
+  );
 
   const appointmentToEvent = useCallback(
     (appointment: AppointmentRecord): SchedulerEvent<AppointmentRecord> => {
@@ -313,17 +340,20 @@ export function SchedulerPreviewClient({
       if (requestVersion !== appointmentFetchVersionRef.current) return;
       applyAppointmentSnapshot(response.appointments);
       setLastSyncedAt(new Date());
-      setBlockedMessage(null);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (requestVersion !== appointmentFetchVersionRef.current) return;
-      setBlockedMessage(
+      showSchedulerNotification(
         error instanceof Error
           ? error.message
           : "Termini se trenutačno ne mogu osvježiti.",
       );
     }
-  }, [applyAppointmentSnapshot, startAppointmentFetch]);
+  }, [
+    applyAppointmentSnapshot,
+    showSchedulerNotification,
+    startAppointmentFetch,
+  ]);
 
   const refreshAvailability = useCallback(async () => {
     const { controller, requestVersion } = startAvailabilityFetch();
@@ -338,17 +368,16 @@ export function SchedulerPreviewClient({
       if (requestVersion !== availabilityFetchVersionRef.current) return;
       setSchedulerAvailability(availabilityResponse.availability);
       setLastSyncedAt(new Date());
-      setBlockedMessage(null);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (requestVersion !== availabilityFetchVersionRef.current) return;
-      setBlockedMessage(
+      showSchedulerNotification(
         error instanceof Error
           ? error.message
           : "Dostupnost se trenutačno ne može osvježiti.",
       );
     }
-  }, [startAvailabilityFetch]);
+  }, [showSchedulerNotification, startAvailabilityFetch]);
 
   const refreshVisibleRange = useCallback(() => {
     // These request lanes are deliberately independent. Appointment realtime
@@ -504,7 +533,7 @@ export function SchedulerPreviewClient({
         String(selection.resourceValues?.serviceId ?? ""),
     );
     if (!service) {
-      setBlockedMessage("Prvo odaberite uslugu.");
+      showSchedulerNotification("Prvo odaberite uslugu.", "warning");
       return;
     }
     if (
@@ -513,7 +542,10 @@ export function SchedulerPreviewClient({
         (resourceId) => String(resourceId) === String(selection.resourceId),
       )
     ) {
-      setBlockedMessage("Odabrani djelatnik ne pruža ovu uslugu.");
+      showSchedulerNotification(
+        "Odabrani djelatnik ne pruža ovu uslugu.",
+        "warning",
+      );
       return;
     }
 
@@ -555,7 +587,6 @@ export function SchedulerPreviewClient({
       event: appointmentToEvent(optimisticAppointment),
     });
     setSelectedSlot(null);
-    setBlockedMessage(null);
 
     try {
       const appointment = await apiRequest<AppointmentRecord>(
@@ -586,7 +617,7 @@ export function SchedulerPreviewClient({
       setLastSyncedAt(new Date());
     } catch (error) {
       setPendingEvent(temporaryId, null, 1);
-      setBlockedMessage(
+      showSchedulerNotification(
         error instanceof Error ? error.message : "Termin nije moguće stvoriti.",
       );
     }
@@ -623,7 +654,6 @@ export function SchedulerPreviewClient({
           serviceId: Number(targetServiceId),
         }
       : change.event.data;
-    setBlockedMessage(null);
     const overlapRequested =
       allowEventOverlap &&
       hasAppointmentCollision(
@@ -652,7 +682,7 @@ export function SchedulerPreviewClient({
         }),
       );
     } catch (error) {
-      setBlockedMessage(
+      showSchedulerNotification(
         error instanceof Error
           ? error.message
           : "Promjenu termina nije moguće spremiti.",
@@ -756,7 +786,7 @@ export function SchedulerPreviewClient({
         error instanceof Error
           ? error.message
           : "Promjenu termina nije moguće spremiti.";
-      setBlockedMessage(message);
+      showSchedulerNotification(message);
       throw new Error(message);
     }
   };
@@ -807,7 +837,7 @@ export function SchedulerPreviewClient({
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Termin nije moguće obrisati.";
-      setBlockedMessage(message);
+      showSchedulerNotification(message);
       setPendingEvent(eventId, null, sequence);
       throw new Error(message);
     }
@@ -865,9 +895,6 @@ export function SchedulerPreviewClient({
             Zadnje osvježavanje {lastSyncedAt.toLocaleTimeString("hr-HR")}
           </span>
         ) : null}
-        {blockedMessage ? (
-          <span className="font-medium text-destructive">{blockedMessage}</span>
-        ) : null}
       </div>
 
       <Scheduler
@@ -919,6 +946,12 @@ export function SchedulerPreviewClient({
             close: "Zatvori",
           },
         }}
+        notifications={{
+          notification: schedulerNotification,
+          maxVisible: 4,
+          closeLabel: "Zatvori obavijest",
+          onDismiss: handleSchedulerNotificationDismiss,
+        }}
         todayLabel="Danas"
         previousLabel="Prethodno razdoblje"
         nextLabel="Sljedeće razdoblje"
@@ -931,7 +964,11 @@ export function SchedulerPreviewClient({
         resourceMinWidth={100}
         minContentWidth={375}
         height="min(88vh, 1020px)"
-        initialScrollTime={7}
+        initialScrollTime={formatTime(new Date().getHours(), {
+          hour12: false,
+          timeZone: timeZone,
+          locale: "hr-HR",
+        })}
         locale="hr-HR"
         timeZone={timeZone}
         hour12={false}
@@ -1060,10 +1097,11 @@ export function SchedulerPreviewClient({
         onEventEdit={applyEventEdit}
         onEventDelete={requestAppointmentCancellation}
         onAvailabilityViolation={({ blockingSegments }) =>
-          setBlockedMessage(
+          showSchedulerNotification(
             blockingSegments[0]?.source?.reason ??
               blockingSegments[0]?.source?.label ??
               "Odabrano vrijeme nije dostupno.",
+            "warning",
           )
         }
         validateEventChange={(change) => {
@@ -1097,18 +1135,30 @@ export function SchedulerPreviewClient({
             {change.startTime} - {change.endTime}
           </div>
         )}
-        renderEvent={({ event, resourcePath, isSelected }) => {
+        renderEvent={({
+          event,
+          resourcePath,
+          isSelected,
+          isDragging,
+          drag,
+        }) => {
           const assignedService = resourcePath.find(
             (entry) => entry.field === "serviceId",
           )?.resource;
           return (
             <div className="grid min-w-0 gap-1">
               <span className="text-[11px] font-semibold opacity-80">
-                {formatTime(event.start, {
-                  locale: "hr-HR",
-                  timeZone,
-                  hour12: false,
-                })}
+                {isDragging && drag ? (
+                  <span className="text-sm font-bold">
+                    {drag.change.startTime}
+                  </span>
+                ) : (
+                  formatTime(event.start, {
+                    locale: "hr-HR",
+                    timeZone,
+                    hour12: false,
+                  })
+                )}
                 {isSelected ? " · odabrano" : ""}
               </span>
               <strong className="truncate text-[13px]">{event.title}</strong>

@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  UploadCloud,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
@@ -32,16 +33,13 @@ import {
   type BrandIdentity,
 } from "~/lib/branding/identity";
 import { emailFontStack, readableForeground } from "~/lib/email/design";
+import { ImageUploadDialog } from "../ui/image-upload-dialog";
 
 /**
  * The first three colours have a defined job in the e-mail templates, so their
  * order is meaningful and editable.
  */
-const COLOR_ROLES = [
-  "Zaglavlje i gumbi",
-  "Naglasak",
-  "Podloga",
-] as const;
+const COLOR_ROLES = ["Zaglavlje i gumbi", "Naglasak", "Podloga"] as const;
 
 export function BrandIdentityForm({
   businessName,
@@ -54,7 +52,10 @@ export function BrandIdentityForm({
   const [savedValue, setSavedValue] = useState(initialValue);
   const [saving, setSaving] = useState(false);
   const hasChanges = JSON.stringify(value) !== JSON.stringify(savedValue);
-  const validation = useMemo(() => brandIdentitySchema.safeParse(value), [value]);
+  const validation = useMemo(
+    () => brandIdentitySchema.safeParse(value),
+    [value],
+  );
 
   const setColors = (colors: BrandColor[]) => setValue({ ...value, colors });
 
@@ -86,7 +87,9 @@ export function BrandIdentityForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(validation.data),
       });
-      const body = (await response.json()) as BrandIdentity & { error?: string };
+      const body = (await response.json()) as BrandIdentity & {
+        error?: string;
+      };
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje identiteta nije uspjelo.");
       setValue(body);
@@ -105,7 +108,9 @@ export function BrandIdentityForm({
     <div className="mx-auto w-full max-w-6xl space-y-7 pb-24">
       <div>
         <p className="text-sm font-medium text-primary">Postavke poslovanja</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Identitet</h1>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          Identitet
+        </h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
           Boje, tipografija i logotip vašeg brenda. Zasad se koriste u e-mail
           predlošcima — nove poruke automatski preuzimaju ove vrijednosti dok ih
@@ -227,7 +232,9 @@ export function BrandIdentityForm({
                       disabled={value.colors.length <= 1}
                       onClick={() =>
                         setColors(
-                          value.colors.filter((_, position) => position !== index),
+                          value.colors.filter(
+                            (_, position) => position !== index,
+                          ),
                         )
                       }
                     >
@@ -268,8 +275,8 @@ export function BrandIdentityForm({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="brand-logo">Poveznica do logotipa</Label>
-                <Input
+                <Label htmlFor="brand-logo">Logotip</Label>
+                {/* <Input
                   id="brand-logo"
                   value={value.logoUrl}
                   placeholder="https://…/logo.png"
@@ -277,11 +284,25 @@ export function BrandIdentityForm({
                   onChange={(event) =>
                     setValue({ ...value, logoUrl: event.target.value.trim() })
                   }
-                />
-                <p className="text-xs text-muted-foreground">
-                  Javno dostupna PNG ili SVG datoteka. Ostavite prazno za tekstualni
-                  naziv.
-                </p>
+                /> */}
+                <ImageUploadDialog
+                  kind="businessLogo"
+                  targetId={businessName}
+                  currentUrl={value.logoUrl}
+                  title="Logotip brenda"
+                >
+                  <div className="flex size-32 items-center justify-center overflow-hidden rounded-md bg-muted cursor-pointer">
+                    {value.logoUrl ? (
+                      <img
+                        src={value.logoUrl ?? undefined}
+                        alt="Logotip brenda"
+                        className="border object-contain"
+                      />
+                    ) : (
+                      <UploadCloud size={34} className="text-primary" />
+                    )}
+                  </div>
+                </ImageUploadDialog>
               </div>
             </CardContent>
           </Card>

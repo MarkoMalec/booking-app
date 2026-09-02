@@ -44,8 +44,7 @@ export default async function BusinessDashboardLayout({
 
   const canViewWaitlist = hasAtAnyLocation(PERMISSIONS.WAITLIST_VIEW);
   const notificationLocations = activeNotificationLocationIds(context);
-  // Null whenever the guide has no business being in this menu: finished,
-  // switched off, or the reader is not the person who sets the business up.
+
   const wizard = await getSetupWizardSummary(context);
   const waitlistOpenCount = canViewWaitlist
     ? await prisma.waitlistEntry.count({
@@ -120,13 +119,6 @@ export default async function BusinessDashboardLayout({
                   : null
               }
             />
-            {/*
-            The shell is exactly one viewport tall and never scrolls: the page
-            scrolls inside the inset instead, so the rounded frame and the
-            sidebar stay put no matter how long a page gets. `overflow-hidden`
-            here is what makes `rounded-xl` actually clip that scrolling
-            content; the scroll container itself is the div below.
-          */}
             <SidebarInset className="min-w-0 max-w-full overflow-hidden">
               <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background lg:h-16 lg:border-b-0 lg:bg-transparent">
                 <div className="flex min-w-0 flex-1 items-center gap-2 px-3 sm:px-4">
@@ -135,13 +127,6 @@ export default async function BusinessDashboardLayout({
                   <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
                 </div>
               </header>
-              {/*
-              `min-w-0` is what stops wide children (tables, planner grids, code
-              blocks) from stretching this flex item; `overflow-x-clip` — not
-              `hidden` — keeps them from scrolling the shell sideways while
-              leaving `overflow-y: auto` as the one scrollport on the page, so
-              sticky panels inside dashboard pages still stick.
-            */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 sm:px-4">
                 <PlanStatusBanner
                   businessId={context.business.id}

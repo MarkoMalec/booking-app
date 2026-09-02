@@ -35,7 +35,10 @@ import { adminPath } from "~/lib/admin/routes";
 import { prisma } from "~/lib/prisma";
 import { calendarDateString } from "~/lib/waitlist/entries";
 import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
-import { resolveAppointmentStatus } from "~/lib/scheduling/appointmentStatus";
+import {
+  completedAppointmentWhere,
+  resolveAppointmentStatus,
+} from "~/lib/scheduling/appointmentStatus";
 import { WAITLIST_ENTRY_STATUS_LABELS } from "~/lib/waitlist/settings";
 import type { Prisma } from "@prisma/client";
 
@@ -107,63 +110,74 @@ export default async function ClientProfilePage({
     PERMISSIONS.WAITLIST_VIEW,
     permissionResource,
   );
-  const [client, future, history, historyCount, services, waitlistEntries] =
-    await Promise.all([
-      prisma.client.findFirst({
-        where: { id: clientId, businessId, deletedAt: null },
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          email: true,
-          notes: true,
-          createdAt: true,
-        },
-      }),
-      prisma.appointment.findMany({
-        relationLoadStrategy: "join",
-        where: { ...appointmentWhere, startTime: { gte: now } },
-        orderBy: { startTime: "asc" },
-        take: 100,
-        select: appointmentItemSelect,
-      }),
-      prisma.appointment.findMany({
-        relationLoadStrategy: "join",
-        where: { ...appointmentWhere, startTime: { lt: now } },
-        orderBy: { startTime: "desc" },
-        skip: (historyPage - 1) * HISTORY_PAGE_SIZE,
-        take: HISTORY_PAGE_SIZE,
-        select: appointmentItemSelect,
-      }),
-      prisma.appointment.count({
-        where: { ...appointmentWhere, startTime: { lt: now } },
-      }),
-      locationId
-        ? getAllServices(businessId, locationId, undefined, workerWhere)
-        : Promise.resolve([]),
-      // Staff look a client up when that client rings, so "am I on the list?"
-      // has to be answerable from here and not only from the waiting-list page.
-      canViewWaitlist
-        ? prisma.waitlistEntry.findMany({
-            where: {
-              clientId,
-              businessId,
-              status: { in: ["ACTIVE", "OFFERED"] },
-              ...(locationId ? { locationId } : {}),
-            },
-            orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-            take: 10,
-            select: {
-              id: true,
-              status: true,
-              serviceIds: true,
-              earliestDate: true,
-              latestDate: true,
-              worker: { select: { user: { select: { name: true } } } },
-            },
-          })
-        : Promise.resolve([]),
-    ]);
+  const [
+    client,
+    future,
+    history,
+    historyCount,
+    services,
+    waitlistEntries,
+    totalSpent,
+  ] = await Promise.all([
+    prisma.client.findFirst({
+      where: { id: clientId, businessId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        notes: true,
+        createdAt: true,
+      },
+    }),
+    prisma.appointment.findMany({
+      relationLoadStrategy: "join",
+      where: { ...appointmentWhere, startTime: { gte: now } },
+      orderBy: { startTime: "asc" },
+      take: 100,
+      select: appointmentItemSelect,
+    }),
+    prisma.appointment.findMany({
+      relationLoadStrategy: "join",
+      where: { ...appointmentWhere, startTime: { lt: now } },
+      orderBy: { startTime: "desc" },
+      skip: (historyPage - 1) * HISTORY_PAGE_SIZE,
+      take: HISTORY_PAGE_SIZE,
+      select: appointmentItemSelect,
+    }),
+    prisma.appointment.count({
+      where: { ...appointmentWhere, startTime: { lt: now } },
+    }),
+    locationId
+      ? getAllServices(businessId, locationId, undefined, workerWhere)
+      : Promise.resolve([]),
+    // Staff look a client up when that client rings, so "am I on the list?"
+    // has to be answerable from here and not only from the waiting-list page.
+    canViewWaitlist
+      ? prisma.waitlistEntry.findMany({
+          where: {
+            clientId,
+            businessId,
+            status: { in: ["ACTIVE", "OFFERED"] },
+            ...(locationId ? { locationId } : {}),
+          },
+          orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+          take: 10,
+          select: {
+            id: true,
+            status: true,
+            serviceIds: true,
+            earliestDate: true,
+            latestDate: true,
+            worker: { select: { user: { select: { name: true } } } },
+          },
+        })
+      : Promise.resolve([]),
+    prisma.appointment.aggregate({
+      where: { ...appointmentWhere, ...completedAppointmentWhere(now) },
+      _sum: { price: true },
+    }),
+  ]);
   if (!client) {
     // A merged-away duplicate is still reachable from an old link, a bookmark
     // or an exported report. Its history lives on the surviving profile now, so
@@ -228,7 +242,7 @@ export default async function ClientProfilePage({
           Svi klijenti
         </Link>
       </Button>
-      <div className="flex flex-col gap-5 rounded-2xl border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <UserRound className="size-7" />
@@ -353,6 +367,24 @@ export default async function ClientProfilePage({
                 {client.notes?.length
                   ? client.notes
                   : "Nema bilješki za ovog klijenta."}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex flex-col gap-1 text-lg">
+                <div className="flex items-center gap-2">
+                  <StickyNote className="size-4" />
+                  Ukupna potrošnja
+                </div>
+                <p className="text-xs font-light text-muted-foreground">
+                  Na temelju <strong className="font-bold">{historyCount}</strong> prethodnih termina
+                </p>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                €{totalSpent._sum.price ?? 0}
               </p>
             </CardContent>
           </Card>

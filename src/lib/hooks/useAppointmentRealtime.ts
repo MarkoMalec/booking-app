@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
-import { env } from "~/env";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabaseBrowserClient } from "~/lib/supabase/browser";
 import { APPOINTMENT_REALTIME_EVENT } from "~/lib/realtime/constants";
 import {
   isAppointmentRealtimeSelfEcho,
@@ -25,20 +25,6 @@ interface UseAppointmentRealtimeOptions<TAppointment> {
   ) => void | Promise<void>;
 }
 
-let browserClient: ReturnType<typeof createClient> | null = null;
-
-function getBrowserClient() {
-  if (browserClient) return browserClient;
-  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return null;
-  }
-  browserClient = createClient(
-    env.NEXT_PUBLIC_SUPABASE_URL,
-    env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  );
-  return browserClient;
-}
-
 function createClientId() {
   return typeof globalThis.crypto?.randomUUID === "function"
     ? globalThis.crypto.randomUUID()
@@ -59,7 +45,7 @@ export function useAppointmentRealtime<TAppointment = unknown>({
   changeRef.current = onChange;
 
   useEffect(() => {
-    const supabase = getBrowserClient();
+    const supabase = supabaseBrowserClient();
     const activeTopics = topicsKey ? topicsKey.split("|") : [];
     if (!supabase || activeTopics.length === 0) {
       setStatus("disabled");

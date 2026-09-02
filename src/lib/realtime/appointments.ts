@@ -32,7 +32,7 @@ export async function broadcastAppointmentChange<TAppointment>(
   change: AppointmentRealtimeChangeInput<TAppointment>,
 ) {
   const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const topics = appointmentRealtimeTopics(locationIds);
   if (!supabaseUrl || !supabaseKey || topics.length === 0) return false;
 

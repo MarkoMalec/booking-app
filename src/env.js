@@ -25,6 +25,13 @@ export const env = createEnv({
     APP_URL: z.string().url().optional(),
     CRON_SECRET: z.string().min(16).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
+    /**
+     * Secret key (`sb_secret_…`, the replacement for the legacy `service_role`
+     * key) used for Supabase Storage writes. Never exposed to the browser: the
+     * server signs upload URLs and the client uploads to them. Supabase itself
+     * rejects a secret key sent from a browser User-Agent with a 401.
+     */
+    SUPABASE_SECRET_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(1).optional(),
     EMAIL_REPLY_TO: z.string().email().optional(),
     NODE_ENV: z
@@ -39,7 +46,19 @@ export const env = createEnv({
    */
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
+    /**
+     * Publishable key (`sb_publishable_…`), the browser's only credential. The
+     * refine is a footgun guard: a secret key pasted here would be shipped to
+     * every browser.
+     */
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
+      .string()
+      .min(1)
+      .refine(
+        (value) => !value.startsWith("sb_secret_"),
+        "Refusing to expose a Supabase secret key to the browser.",
+      )
+      .optional(),
   },
 
   /**
@@ -56,10 +75,12 @@ export const env = createEnv({
     APP_URL: process.env.APP_URL,
     CRON_SECRET: process.env.CRON_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NODE_ENV: process.env.NODE_ENV,
   },
   /**
