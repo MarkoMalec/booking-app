@@ -1,5 +1,3 @@
-import "server-only";
-
 import { type Prisma } from "@prisma/client";
 
 import { MINIMUM_ATTENDED_PHASE_MINUTES } from "./unattendedWindow.ts";
@@ -7,6 +5,11 @@ import { MINIMUM_ATTENDED_PHASE_MINUTES } from "./unattendedWindow.ts";
 /**
  * Re-snapshot the service's "mjesto za međutermin" onto appointments that are
  * already in the book.
+ *
+ * Deliberately not marked `server-only`: `server-only` is a Next alias that bare
+ * Node cannot resolve, and this function is the subject of the database suite.
+ * It reaches no client bundle -- only the service route imports it, and Prisma
+ * would fail loudly if it ever did.
  *
  * Deliberately opt-in and forward-only. Freeing part of sixty confirmed visits
  * changes a live schedule, so it never happens as a side effect of saving a

@@ -203,10 +203,33 @@ export function ServiceUnattendedWindowField({
                 {phases.attendedBefore}
               </div>
               <div
-                className="flex min-w-0 items-center justify-center border-x bg-violet-100 px-1 text-[11px] font-medium tabular-nums text-violet-900 dark:bg-violet-950 dark:text-violet-100"
+                className="relative flex min-w-0 items-center justify-center border-x bg-violet-100 px-1 text-[18px] font-bold font-medium tabular-nums text-primary dark:bg-violet-950 dark:text-violet-100"
                 style={{ flexGrow: phases.unattended, flexBasis: 0 }}
               >
-                {phases.unattended}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="absolute inset-0 -z-0 h-full w-full"
+                >
+                  <defs>
+                    <pattern
+                      id="a"
+                      width="5"
+                      height="5"
+                      patternTransform="rotate(140)scale(2)"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect width="100%" height="100%" fill="#fff" />
+                      <path
+                        fill="none"
+                        stroke="#ffa02b61"
+                        strokeWidth="15"
+                        d="M0 10h20z"
+                      />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#a)" />
+                </svg>
+                <strong className="z-1 relative">{phases.unattended}</strong>
               </div>
               <div
                 className="flex min-w-0 items-center justify-center bg-primary px-1 text-[11px] font-medium tabular-nums text-primary-foreground"
@@ -274,8 +297,9 @@ export function ServiceUnattendedWindowField({
               role="status"
             >
               <b>
-                Razmak početaka{locationName ? ` na lokaciji ${locationName}` : ""}{" "}
-                je {slotIntervalMinutes} min.
+                Razmak početaka
+                {locationName ? ` na lokaciji ${locationName}` : ""} je{" "}
+                {slotIntervalMinutes} min.
               </b>{" "}
               {bookable > 0 ? (
                 <>
@@ -292,10 +316,10 @@ export function ServiceUnattendedWindowField({
                 </>
               ) : (
                 <>
-                  Razmak se primjenjuje na oba ruba, pa od{" "}
-                  {phases.unattended} min ne ostaje ništa iskoristivo. Produljite
-                  međutermin na najmanje {2 * slotIntervalMinutes + 5} min ili
-                  smanjite razmak početaka u postavkama lokacije.
+                  Razmak se primjenjuje na oba ruba, pa od {phases.unattended}{" "}
+                  min ne ostaje ništa iskoristivo. Produljite međutermin na
+                  najmanje {2 * slotIntervalMinutes + 5} min ili smanjite razmak
+                  početaka u postavkama lokacije.
                 </>
               )}
             </div>
