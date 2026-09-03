@@ -74,6 +74,17 @@ export function shortWeekdayLabel(date: Date, timeZone: string) {
     .replace(".", "");
 }
 
+/** "Petak, 4. rujna" -- a chart tooltip's heading, so it opens like a sentence. */
+export function dayTitleLabel(date: Date, timeZone: string) {
+  const label = new Intl.DateTimeFormat("hr-HR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone,
+  }).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export function moneyLabel(value: number, currency: string) {
   return new Intl.NumberFormat("hr-HR", {
     style: "currency",

@@ -118,7 +118,7 @@ async function loadFacts(
       prisma.locationOpeningHour.count({
         where: { locationId: location.id, isClosed: false },
       }),
-      prisma.service.count({ where: { businessId } }),
+      prisma.service.count({ where: { businessId, archivedAt: null } }),
       prisma.worker.findMany({
         where: activeWorkerWhere(businessId, location.id),
         select: {

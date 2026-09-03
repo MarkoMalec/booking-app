@@ -490,6 +490,10 @@ model Service {
   unattendedOffsetMinutes   Int?
   /// How long the worker stays free while the client keeps the chair.
   unattendedDurationMinutes Int?
+  /// Set when the service is retired. The row stays for the appointments that
+  /// already point at it -- they keep the name, price and duration they were
+  /// actually sold at -- while every forward-looking read filters it out.
+  archivedAt                DateTime?
   workers                   WorkerService[] // Many-to-many relationship with workers
   appointments              Appointment[]
   categoryId                String?

@@ -1,0 +1,12 @@
+-- Retiring a service is an archive, never a delete.
+--
+-- `Appointment.serviceId` is NOT NULL behind a RESTRICT foreign key, so a visit
+-- can never be left without a service. Rather than rewrite what a past visit
+-- was -- its name, its price, how long it took -- the row stays and is simply
+-- withdrawn from everything forward-looking: the catalog, the booking form,
+-- worker assignment and waiting-list matching.
+--
+-- Nullable rather than a boolean: "when was it retired" answers questions a
+-- flag cannot, and NULL is the overwhelmingly common case, so every read filters
+-- on `archivedAt IS NULL`.
+ALTER TABLE "Service" ADD COLUMN "archivedAt" TIMESTAMP(3);

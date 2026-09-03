@@ -221,7 +221,7 @@ export function ServiceUnattendedWindowField({
                       <rect width="100%" height="100%" fill="#fff" />
                       <path
                         fill="none"
-                        stroke="#ffa02b61"
+                        stroke="#ffa02b35"
                         strokeWidth="15"
                         d="M0 10h20z"
                       />

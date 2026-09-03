@@ -114,6 +114,7 @@ async function assertBookable(
       locationId: input.locationId,
       serviceId: { in: input.serviceIds },
       enabled: true,
+      service: { archivedAt: null },
     },
     select: { serviceId: true },
   });
@@ -252,7 +253,8 @@ export async function createWaitlistEntry(input: {
         name: client?.name ?? input.entry.name,
         phone: client?.phone ?? input.entry.phone ?? "",
         email:
-          client?.email ?? (input.entry.email?.length ? input.entry.email : null),
+          client?.email ??
+          (input.entry.email?.length ? input.entry.email : null),
         note: input.entry.note?.length ? input.entry.note : null,
         serviceIds,
         workerId: input.entry.workerId ?? null,

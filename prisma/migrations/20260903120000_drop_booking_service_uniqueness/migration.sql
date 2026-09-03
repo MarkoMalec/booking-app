@@ -1,0 +1,11 @@
+-- Superseded by 20260903140000_restore_booking_service_uniqueness.
+--
+-- Written for an approach that deleted a service by merging its appointments
+-- into another one, which could legitimately leave a booking holding the
+-- destination service twice. That approach was abandoned in favour of
+-- archiving, which never rewrites an appointment's service, so nothing creates
+-- such a duplicate any more and the index is restored immediately after.
+--
+-- Kept because it has already been applied: migration history is append-only,
+-- and deleting an applied migration only makes every environment drift.
+DROP INDEX IF EXISTS "Appointment_bookingId_serviceId_key";

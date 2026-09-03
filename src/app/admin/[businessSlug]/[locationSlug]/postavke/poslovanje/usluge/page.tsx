@@ -40,6 +40,7 @@ export default async function ServicesSettingsPage() {
     settings,
     locationSettings,
     futureAppointmentCounts,
+    appointmentCounts,
   ] = await Promise.all([
     prisma.service.findMany({
       relationLoadStrategy: "join",
@@ -78,10 +79,24 @@ export default async function ServicesSettingsPage() {
       },
       _count: { _all: true },
     }),
+    // Everything ever booked, cancellations included: deleting a service moves
+    // the whole record onto another one, so the dialog has to say how much.
+    prisma.appointment.groupBy({
+      by: ["serviceId"],
+      where: { businessId },
+      _count: { _all: true },
+    }),
   ]);
   const futureAppointmentsByService = new Map(
     futureAppointmentCounts.map((row) => [row.serviceId, row._count._all]),
   );
+  const appointmentsByService = new Map(
+    appointmentCounts.map((row) => [row.serviceId, row._count._all]),
+  );
+  // Retired services are listed apart rather than dropped: the owner needs to
+  // see what was taken off the board, and to be able to put it back.
+  const activeServices = services.filter((service) => !service.archivedAt);
+  const archivedServices = services.filter((service) => service.archivedAt);
   return (
     <div className="mx-auto w-full max-w-6xl space-y-12 pb-12">
       {isOwner && (
@@ -90,7 +105,7 @@ export default async function ServicesSettingsPage() {
           slotIntervalMinutes={locationSettings?.slotIntervalMinutes ?? null}
           locationName={context.activeLocation?.name ?? null}
           initialCategories={categories}
-          initialServices={services.map((service) => ({
+          initialServices={activeServices.map((service) => ({
             id: service.id,
             name: service.name,
             description: service.description,
@@ -103,6 +118,13 @@ export default async function ServicesSettingsPage() {
             unattendedDurationMinutes: service.unattendedDurationMinutes,
             futureAppointmentCount:
               futureAppointmentsByService.get(service.id) ?? 0,
+            appointmentCount: appointmentsByService.get(service.id) ?? 0,
+          }))}
+          archivedServices={archivedServices.map((service) => ({
+            id: service.id,
+            name: service.name,
+            categoryName: service.category?.name ?? null,
+            appointmentCount: appointmentsByService.get(service.id) ?? 0,
           }))}
         />
       )}
@@ -118,7 +140,7 @@ export default async function ServicesSettingsPage() {
               locationId: context.activeLocation.id,
             },
           )}
-          initialServices={services.map((service) => {
+          initialServices={activeServices.map((service) => {
             const locationService = service.locations
               ? service.locations[0]
               : undefined;

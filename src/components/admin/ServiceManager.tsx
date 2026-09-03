@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import {
+  Archive,
+  ArchiveRestore,
   Clock3,
   FolderOpen,
   LoaderCircle,
@@ -15,6 +17,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -54,6 +57,15 @@ type ServiceItem = {
   unattendedOffsetMinutes: number | null;
   unattendedDurationMinutes: number | null;
   futureAppointmentCount: number;
+  /** Every visit ever booked on it, past included. */
+  appointmentCount: number;
+};
+/** A retired service: kept only so its history stays readable and restorable. */
+type ArchivedServiceItem = {
+  id: number;
+  name: string;
+  categoryName: string | null;
+  appointmentCount: number;
 };
 type Draft = {
   name: string;
@@ -79,12 +91,14 @@ const emptyDraft: Draft = {
 
 export function ServiceManager({
   initialServices,
+  archivedServices,
   initialCategories,
   currency,
   slotIntervalMinutes,
   locationName,
 }: {
   initialServices: ServiceItem[];
+  archivedServices: ArchivedServiceItem[];
   initialCategories: Category[];
   currency: string;
   /** Null when an owner is looking at every location at once. */
@@ -98,6 +112,10 @@ export function ServiceManager({
   const [draft, setDraft] = useState(emptyDraft);
   const [categoryName, setCategoryName] = useState("");
   const [confirmCategoryDelete, setConfirmCategoryDelete] = useState(false);
+  const [archivingService, setArchivingService] = useState<ServiceItem | null>(
+    null,
+  );
+  const [archiveAgreed, setArchiveAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
 
@@ -275,6 +293,57 @@ export function ServiceManager({
     }
   };
 
+  /**
+   * A service is never retired on a single click: the dialog stays inert until
+   * the owner has ticked the acknowledgement, which is reset at open so it can
+   * never be carried over from a previous attempt.
+   */
+  const openServiceArchive = () => {
+    if (!editingService) return;
+    setArchivingService(editingService);
+    setArchiveAgreed(false);
+    setEditorOpen(false);
+  };
+
+  const setArchived = async (
+    service: { id: number; name: string },
+    archived: boolean,
+  ) => {
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/admin/services/${service.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived, confirm: archived }),
+      });
+      const body = (await response.json()) as {
+        error?: string;
+        futureAppointments?: number;
+      };
+      if (!response.ok)
+        throw new Error(
+          body.error ??
+            (archived ? "Arhiviranje nije uspjelo." : "Vraćanje nije uspjelo."),
+        );
+      const ahead = body.futureAppointments ?? 0;
+      toast.success(
+        !archived
+          ? `„${service.name}” je ponovno u katalogu.`
+          : ahead
+            ? `„${service.name}” je arhivirana. ${ahead} ${plural(ahead, "budući termin i dalje stoji u rasporedu", "buduća termina i dalje stoje u rasporedu", "budućih termina i dalje stoji u rasporedu")}.`
+            : `„${service.name}” je arhivirana.`,
+      );
+      setArchivingService(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Spremanje nije uspjelo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const deleteCategory = async () => {
     if (!editingCategory) return;
     setSaving(true);
@@ -442,6 +511,57 @@ export function ServiceManager({
         </div>
       )}
 
+      {archivedServices.length > 0 && (
+        <section>
+          <div className="mb-3 flex flex-wrap items-center gap-2 border-b pb-2">
+            <Archive className="size-4 shrink-0 text-muted-foreground" />
+            <h2 className="min-w-0 text-lg font-semibold tracking-tight text-muted-foreground">
+              Arhivirane usluge
+            </h2>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              {archivedServices.length}
+            </span>
+          </div>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Povučene iz kataloga, ali zadržane radi povijesti termina. Vratite
+            ih kad god zatrebaju.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {archivedServices.map((service) => (
+              <div
+                key={service.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{service.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {service.categoryName ?? "Bez kategorije"} ·{" "}
+                    {service.appointmentCount}{" "}
+                    {plural(
+                      service.appointmentCount,
+                      "termin",
+                      "termina",
+                      "termina",
+                    )}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  disabled={saving}
+                  onClick={() => void setArchived(service, false)}
+                  aria-label={`Vrati uslugu ${service.name}`}
+                >
+                  <ArchiveRestore className="size-4" />
+                  Vrati
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl">
           <DialogHeader>
@@ -544,14 +664,29 @@ export function ServiceManager({
               }
             />
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setEditorOpen(false)}>
-              Odustani
-            </Button>
-            <Button onClick={saveService} disabled={saving}>
-              {saving && <LoaderCircle className="animate-spin" />}
-              {editingId ? "Spremi promjene" : "Kreiraj uslugu"}
-            </Button>
+          <DialogFooter className="gap-2 sm:justify-between sm:gap-0">
+            {editingService ? (
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                disabled={saving}
+                onClick={openServiceArchive}
+              >
+                <Archive className="size-4" />
+                Arhiviraj uslugu
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
+              <Button variant="outline" onClick={() => setEditorOpen(false)}>
+                Odustani
+              </Button>
+              <Button onClick={saveService} disabled={saving}>
+                {saving && <LoaderCircle className="animate-spin" />}
+                {editingId ? "Spremi promjene" : "Kreiraj uslugu"}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -627,6 +762,75 @@ export function ServiceManager({
                 {editingCategory ? "Spremi promjene" : "Kreiraj"}
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={archivingService !== null}
+        onOpenChange={(open) => !open && setArchivingService(null)}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
+          <DialogHeader>
+            <DialogTitle>Arhiviraj „{archivingService?.name}”</DialogTitle>
+            <DialogDescription>
+              Usluga se povlači iz kataloga, obrasca za rezervacije, dodjele
+              djelatnicima i liste čekanja. Termini koji je već koriste ostaju
+              netaknuti.
+            </DialogDescription>
+          </DialogHeader>
+          {archivingService && (
+            <div className="grid gap-5 py-1">
+              <div className="rounded-lg bg-muted/60 p-3 text-sm">
+                <p className="font-medium">
+                  {archivingService.appointmentCount === 0
+                    ? "Ova usluga nema nijedan termin."
+                    : `${archivingService.appointmentCount} ${plural(archivingService.appointmentCount, "termin zadržava", "termina zadržavaju", "termina zadržava")} naziv, cijenu i trajanje ove usluge`}
+                </p>
+                {archivingService.futureAppointmentCount > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {`${archivingService.futureAppointmentCount} ${plural(archivingService.futureAppointmentCount, "budući termin ostaje", "buduća termina ostaju", "budućih termina ostaje")} u rasporedu i nastavlja se normalno. Novi termini za ovu uslugu više se ne mogu zakazati.`}
+                  </p>
+                )}
+              </div>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 font-normal">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={archiveAgreed}
+                  onCheckedChange={(checked) =>
+                    setArchiveAgreed(checked === true)
+                  }
+                />
+                <span className="text-sm">
+                  Razumijem da se „{archivingService.name}” više neće moći
+                  rezervirati. Uslugu mogu vratiti u katalog u bilo kojem
+                  trenutku.
+                </span>
+              </Label>
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setArchivingService(null)}
+              disabled={saving}
+            >
+              Odustani
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() =>
+                archivingService && void setArchived(archivingService, true)
+              }
+              disabled={saving || !archiveAgreed}
+            >
+              {saving ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Archive className="size-4" />
+              )}
+              Arhiviraj uslugu
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

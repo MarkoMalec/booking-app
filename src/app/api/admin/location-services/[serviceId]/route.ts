@@ -38,7 +38,11 @@ export async function PUT(request: NextRequest, route: RouteContext) {
     return permissionDeniedResponse();
   }
   const serviceExists = await prisma.service.count({
-    where: { id: serviceId, businessId: access.context.business.id },
+    where: {
+      id: serviceId,
+      businessId: access.context.business.id,
+      archivedAt: null,
+    },
   });
   if (!serviceExists) {
     return NextResponse.json(

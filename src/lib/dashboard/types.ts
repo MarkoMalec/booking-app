@@ -59,13 +59,38 @@ export type OverviewTeamMember = {
   href: string;
 };
 
+/**
+ * One column of the fourteen-day chart. Booked and bookable minutes travel
+ * next to the percentage so a tooltip can show the hours the number came from,
+ * and so a reader can tell "nothing booked" from "nobody working".
+ */
 export type OverviewLoadDay = {
   date: string;
+  /** "pet" */
   weekday: string;
+  /** "4." -- the second line of an axis tick, where "04.09." would not fit. */
+  dayNumber: string;
+  /** "04.09." */
   dayLabel: string;
+  /** "Petak, 4. rujna" */
+  titleLabel: string;
   visits: number;
+  bookedMinutes: number;
+  availableMinutes: number;
+  /** Null when nobody is rostered, or when the roster is not knowable at all. */
+  occupancy: number | null;
+  /** The location is shut or unstaffed -- distinct from an open, empty day. */
+  isClosed: boolean;
   isToday: boolean;
-  isWeekend: boolean;
+};
+
+/** One day of the seven behind the KPI tiles, captions included. */
+export type OverviewTrendPoint = {
+  date: string;
+  visits: number;
+  revenue: number;
+  visitsCaption: string;
+  revenueCaption: string;
 };
 
 export type OverviewLocationRow = {
@@ -124,6 +149,9 @@ export type DashboardOverview = {
     rosteredMinutes: number | null;
     occupancy: number | null;
     lastWeekVisits: number;
+    lastWeekRevenue: number;
+    /** Booked against rostered over the seven days before today, or null. */
+    occupancyLastWeek: number | null;
     tomorrowVisits: number;
     isClosed: boolean;
     openingLabel: string | null;
@@ -135,5 +163,9 @@ export type DashboardOverview = {
   automation: OverviewAutomation;
   team: OverviewTeamMember[];
   load: OverviewLoadDay[];
+  /** False when occupancy cannot be computed, and the chart counts visits instead. */
+  loadHasCapacity: boolean;
+  /** Seven days ending today; the last point is the number on the tile. */
+  trend: OverviewTrendPoint[];
   locations: OverviewLocationRow[];
 };

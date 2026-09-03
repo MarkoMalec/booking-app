@@ -10,6 +10,7 @@ src/lib/clients/
   merge.ts           what a merge will look like, and the writes that do it
   mergePreview.ts    how much history each duplicate is carrying
   archive.ts         soft-delete + release the identifiers + close the queue
+  reliability.ts     where a client's cancellations and no-shows land
 ```
 
 ## How duplicates happen

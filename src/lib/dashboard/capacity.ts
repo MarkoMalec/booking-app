@@ -46,6 +46,12 @@ export type RosterAbsence = {
   endsAt: Date;
 };
 
+/** A day the whole location is shut -- a holiday, a renovation. */
+export type RosterClosure = {
+  startsAt: Date;
+  endsAt: Date;
+};
+
 export type RosterOpeningHour = {
   opensAt: string;
   closesAt: string;
@@ -88,6 +94,7 @@ export function rosterForDate({
   shifts,
   breaks,
   absences,
+  closures,
   openingHour,
 }: {
   date: string;
@@ -96,6 +103,7 @@ export function rosterForDate({
   shifts: RosterShift[];
   breaks: RosterBreak[];
   absences: RosterAbsence[];
+  closures: RosterClosure[];
   openingHour: RosterOpeningHour | null;
 }): Map<number, Interval[]> {
   const roster = new Map<number, Interval[]>();
@@ -145,6 +153,10 @@ export function rosterForDate({
       ...absences
         .filter((absence) => absence.workerId === workerId)
         .map((absence) => ({ start: absence.startsAt, end: absence.endsAt })),
+      ...closures.map((closure) => ({
+        start: closure.startsAt,
+        end: closure.endsAt,
+      })),
     ];
 
     const available = subtractIntervals(working, excluded);
@@ -152,4 +164,55 @@ export function rosterForDate({
   }
 
   return roster;
+}
+
+/**
+ * Bookable minutes per date, the denominator every occupancy figure divides by.
+ *
+ * A weekday with no opening-hour row is closed rather than open all day, which
+ * is why the map is looked up instead of defaulted -- the same reading the
+ * scheduler applies when it refuses to offer slots there.
+ */
+export function rosterMinutesForDates({
+  dates,
+  timezone,
+  workerIds,
+  shifts,
+  breaks,
+  absences,
+  closures,
+  openingHours,
+}: {
+  dates: string[];
+  timezone: string;
+  workerIds: number[];
+  shifts: RosterShift[];
+  breaks: RosterBreak[];
+  absences: RosterAbsence[];
+  closures: RosterClosure[];
+  openingHours: Map<number, RosterOpeningHour>;
+}): Map<string, number> {
+  const minutes = new Map<string, number>();
+
+  for (const date of dates) {
+    const roster = rosterForDate({
+      date,
+      timezone,
+      workerIds,
+      shifts,
+      breaks,
+      absences,
+      closures,
+      openingHour: openingHours.get(weekdayForScheduleDate(date)) ?? null,
+    });
+    minutes.set(
+      date,
+      [...roster.values()].reduce(
+        (total, intervals) => total + minutesIn(intervals),
+        0,
+      ),
+    );
+  }
+
+  return minutes;
 }

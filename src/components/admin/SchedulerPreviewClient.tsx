@@ -86,6 +86,17 @@ interface SchedulerPreviewClientProps {
     resourceIds?: SchedulerId[];
     data?: unknown;
   }>;
+  /**
+   * Services that have been retired. They are not bookable, so they never join
+   * the catalog the editor offers -- they exist only so the visits booked
+   * before the service was retired still have a column to render in.
+   */
+  archivedServices: Array<{
+    id: SchedulerId;
+    name: string;
+    duration?: number;
+    color?: string | null;
+  }>;
   availability: SchedulerAvailability[];
   date: string;
   locationId: string | null;
@@ -194,6 +205,7 @@ export function SchedulerPreviewClient({
   resourceWorkers,
   initialEvents,
   services,
+  archivedServices,
   availability,
   date,
   locationId,
@@ -256,11 +268,28 @@ export function SchedulerPreviewClient({
     [],
   );
 
+  /**
+   * Both lists, because a visit on a retired service still has to be painted
+   * the colour the server first rendered it in. Keyed rather than searched: the
+   * server builds the same map, and the two must not be able to disagree --
+   * when they did, an event flipped to its worker's colour the moment the first
+   * range refresh replaced the server's events.
+   *
+   * Deliberately independent of which workers are booked, so it stays out of
+   * the cycle `serviceResources` sits in.
+   */
+  const serviceColorById = useMemo(
+    () =>
+      new Map(
+        [...services, ...archivedServices].map(
+          (service) => [String(service.id), service.color] as const,
+        ),
+      ),
+    [archivedServices, services],
+  );
+
   const appointmentToEvent = useCallback(
     (appointment: AppointmentRecord): SchedulerEvent<AppointmentRecord> => {
-      const service = services.find(
-        (candidate) => String(candidate.id) === String(appointment.serviceId),
-      );
       const worker = resourceWorkers.find(
         (candidate) => String(candidate.id) === String(appointment.workerId),
       );
@@ -276,11 +305,14 @@ export function SchedulerPreviewClient({
           APPOINTMENT_STATUS_LABELS[resolveAppointmentStatus(appointment)],
         start: new Date(appointment.startTime),
         end: new Date(appointment.endTime),
-        color: service?.color ?? appointment.color ?? worker?.color,
+        color:
+          serviceColorById.get(String(appointment.serviceId)) ??
+          appointment.color ??
+          worker?.color,
         data: appointment,
       };
     },
-    [resourceWorkers, services],
+    [resourceWorkers, serviceColorById],
   );
 
   const eventVersion = useCallback(
@@ -451,6 +483,56 @@ export function SchedulerPreviewClient({
       );
     }
   }, [showSchedulerNotification, startAvailabilityFetch]);
+
+  /**
+   * The board places an event only where a worker x service column exists, so a
+   * visit whose pair is missing has nowhere to render: it silently disappears,
+   * and its editor offers no service at all. A pair goes missing whenever the
+   * catalog moves on without the diary -- a service retired, or a worker taken
+   * off one she still has visits for.
+   *
+   * So the columns are widened by what is actually booked in the range now
+   * loaded: every visit gets the pair it needs, and nothing more. Columns
+   * appear on exactly the days that need them, which is what stops a
+   * long-retired service from cluttering the board forever.
+   *
+   * Only the board is widened. Creating a visit still reads the plain catalog,
+   * so this never makes a worker bookable for something she does not offer --
+   * it only lets the diary show what is already in it.
+   */
+  const serviceResources = useMemo(() => {
+    const bookedWorkers = new Map<string, Set<SchedulerId>>();
+    for (const event of events) {
+      const serviceId = event.data?.serviceId;
+      const workerId = event.data?.workerId;
+      if (serviceId === undefined || workerId === undefined) continue;
+      const workers = bookedWorkers.get(String(serviceId));
+      if (workers) workers.add(workerId);
+      else bookedWorkers.set(String(serviceId), new Set([workerId]));
+    }
+    if (bookedWorkers.size === 0) return services;
+
+    const catalog = services.map((service) => {
+      const booked = bookedWorkers.get(String(service.id));
+      if (!booked || !service.resourceIds) return service;
+      const resourceIds = service.resourceIds;
+      const missing = [...booked].filter(
+        (workerId) =>
+          !resourceIds.some((id) => String(id) === String(workerId)),
+      );
+      return missing.length
+        ? { ...service, resourceIds: [...resourceIds, ...missing] }
+        : service;
+    });
+    const inCatalog = new Set(services.map((service) => String(service.id)));
+    const retired = archivedServices.flatMap((service) => {
+      const booked = bookedWorkers.get(String(service.id));
+      return booked && !inCatalog.has(String(service.id))
+        ? [{ ...service, resourceIds: [...booked] }]
+        : [];
+    });
+    return retired.length ? [...catalog, ...retired] : catalog;
+  }, [archivedServices, events, services]);
 
   const refreshVisibleRange = useCallback(() => {
     // These request lanes are deliberately independent. Appointment realtime
@@ -1194,7 +1276,7 @@ export function SchedulerPreviewClient({
           )
         }
         validateEventChange={(change, { events: currentEvents }) => {
-          const service = services.find(
+          const service = serviceResources.find(
             (candidate) =>
               String(candidate.id) ===
               String(
@@ -1329,7 +1411,7 @@ export function SchedulerPreviewClient({
             name="offerings"
             field="serviceId"
             title="Usluga"
-            dataSource={services}
+            dataSource={serviceResources}
             idField="id"
             textField="name"
             colorField="color"

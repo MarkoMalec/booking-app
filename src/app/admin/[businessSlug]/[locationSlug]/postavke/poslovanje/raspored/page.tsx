@@ -32,6 +32,7 @@ export default async function SalonSchedulingPage() {
   const unattendedServiceCount = await prisma.service.count({
     where: {
       businessId: context.business.id,
+      archivedAt: null,
       unattendedDurationMinutes: { not: null },
       locations: { some: { locationId: location.id, enabled: true } },
     },

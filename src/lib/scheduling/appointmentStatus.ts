@@ -23,6 +23,21 @@
 import { AppointmentStatus } from "@prisma/client";
 
 /**
+ * Statuses that still hold a place in the diary. Anything else -- cancelled
+ * either way, or a no-show -- has released its slot and stops being a reason to
+ * keep a worker qualified or a slot blocked.
+ *
+ * Lives here rather than beside the overlap trigger so that plain Node can
+ * import it: the trigger's module is `server-only`, and this is just a list.
+ */
+export const BLOCKING_APPOINTMENT_STATUSES: AppointmentStatus[] = [
+  AppointmentStatus.PENDING,
+  AppointmentStatus.CONFIRMED,
+  AppointmentStatus.CHECKED_IN,
+  AppointmentStatus.IN_PROGRESS,
+];
+
+/**
  * Statuses that outrank the clock. A cancelled visit stays cancelled after its
  * end time passes, and a no-show never becomes "Završeno" — that is precisely
  * the record the salon wants to keep about the client.

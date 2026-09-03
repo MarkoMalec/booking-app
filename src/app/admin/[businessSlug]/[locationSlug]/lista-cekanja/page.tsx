@@ -136,13 +136,19 @@ export default async function WaitlistPage({
           where: { status: "PENDING" },
           orderBy: { createdAt: "desc" },
           take: 1,
-          select: { id: true, startTime: true, expiresAt: true, holdsSlot: true },
+          select: {
+            id: true,
+            startTime: true,
+            expiresAt: true,
+            holdsSlot: true,
+          },
         },
       },
     }),
     prisma.service.findMany({
       where: {
         businessId: context.business.id,
+        archivedAt: null,
         locations: { some: { locationId: location.id, enabled: true } },
       },
       orderBy: { name: "asc" },
@@ -164,7 +170,11 @@ export default async function WaitlistPage({
       where: { ...baseWhere, status: "OFFERED" },
     }),
     prisma.waitlistEntry.count({
-      where: { ...baseWhere, status: "BOOKED", closedAt: { gte: thirtyDaysAgo } },
+      where: {
+        ...baseWhere,
+        status: "BOOKED",
+        closedAt: { gte: thirtyDaysAgo },
+      },
     }),
     prisma.waitlistEntry.count({
       where: {
@@ -175,10 +185,12 @@ export default async function WaitlistPage({
     }),
   ]);
 
-  const serviceName = new Map(services.map((service) => [service.id, service.name]));
+  const serviceName = new Map(
+    services.map((service) => [service.id, service.name]),
+  );
 
   return (
-    <div className="w-full mx-auto max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl">
       <WaitlistManager
         locationName={location.name}
         timezone={location.timezone}

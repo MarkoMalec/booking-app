@@ -4,7 +4,11 @@ import type { NextRequest } from "next/server";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { requireBusinessPermission } from "~/lib/api/authorization";
 import { prisma } from "~/lib/prisma";
-import { serviceSchema } from "~/lib/scheduling/contracts";
+import { BLOCKING_APPOINTMENT_STATUSES } from "~/lib/scheduling/appointmentStatus";
+import {
+  serviceArchiveSchema,
+  serviceSchema,
+} from "~/lib/scheduling/contracts";
 import { applyUnattendedWindowToFutureAppointments } from "~/lib/scheduling/unattendedBackfill";
 
 /** The overlap trigger's error, raised when a backfill would strand a visit. */
@@ -42,7 +46,11 @@ export async function PUT(request: NextRequest, context: Context) {
   }
 
   const exists = await prisma.service.count({
-    where: { id: serviceId, businessId: access.context.business.id },
+    where: {
+      id: serviceId,
+      businessId: access.context.business.id,
+      archivedAt: null,
+    },
   });
   if (!exists)
     return NextResponse.json(
@@ -111,4 +119,72 @@ export async function PUT(request: NextRequest, context: Context) {
     }
     throw error;
   }
+}
+
+/**
+ * Retire a service, or bring one back.
+ *
+ * A service is never deleted. `Appointment.serviceId` is required and its
+ * foreign key is RESTRICT, so a visit can never be left without one -- and
+ * rewriting what a past visit was (its name, its price, how long it took) to
+ * make a row disappear would be a worse answer than keeping it. So the row
+ * stays and is withdrawn from everything forward-looking instead: the catalog,
+ * the booking form, worker assignment, waiting-list matching and the plan's
+ * service allowance all filter on `archivedAt`.
+ *
+ * Restoring is the same switch the other way, which is why one handler owns
+ * both directions.
+ */
+export async function PATCH(request: NextRequest, context: Context) {
+  const access = await requireBusinessPermission(
+    PERMISSIONS.BUSINESS_SETTINGS_MANAGE,
+  );
+  if (!access.ok) return access.response;
+  const businessId = access.context.business.id;
+  const serviceId = Number((await context.params).serviceId);
+  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+    return NextResponse.json(
+      { error: "Neispravan ID usluge." },
+      { status: 400 },
+    );
+  }
+
+  const parsed = serviceArchiveSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Potvrdite arhiviranje usluge." },
+      { status: 400 },
+    );
+  }
+
+  const { count } = await prisma.service.updateMany({
+    where: { id: serviceId, businessId },
+    data: { archivedAt: parsed.data.archived ? new Date() : null },
+  });
+  if (!count)
+    return NextResponse.json(
+      { error: "Usluga nije pronađena." },
+      { status: 404 },
+    );
+
+  // Only what is still ahead is worth reporting: those are the visits whose
+  // service the owner has just taken off the board, and staff may want to move
+  // them. Everything in the past keeps rendering exactly as it always did.
+  const futureAppointments = parsed.data.archived
+    ? await prisma.appointment.count({
+        where: {
+          businessId,
+          serviceId,
+          startTime: { gt: new Date() },
+          status: { in: BLOCKING_APPOINTMENT_STATUSES },
+        },
+      })
+    : 0;
+
+  return NextResponse.json({
+    archived: parsed.data.archived,
+    futureAppointments,
+  });
 }

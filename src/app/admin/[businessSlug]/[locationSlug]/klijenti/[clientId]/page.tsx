@@ -13,6 +13,7 @@ import {
 import { ClientBookingDialog } from "~/components/admin/clients/ClientBookingDialog";
 import { ClientAppointmentActions } from "~/components/admin/clients/ClientAppointmentActions";
 import { ClientFormDialog } from "~/components/admin/clients/ClientFormDialog";
+import { ClientReliabilityCard } from "~/components/admin/clients/ClientReliabilityCard";
 import { DeleteClientButton } from "~/components/admin/clients/DeleteClientButton";
 import { Button } from "~/components/ui/button";
 import {
@@ -30,13 +31,14 @@ import {
   visibleWorkerWhere,
 } from "~/lib/authorization/scopes";
 import { getAllServices } from "~/lib/getAllServices";
+import { summarizeClientReliability } from "~/lib/clients/reliability";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
 import { prisma } from "~/lib/prisma";
 import { calendarDateString } from "~/lib/waitlist/entries";
 import { APPOINTMENT_STATUS_LABELS } from "~/lib/dashboard/labels";
 import {
-  completedAppointmentWhere,
+  isStickyAppointmentStatus,
   resolveAppointmentStatus,
 } from "~/lib/scheduling/appointmentStatus";
 import { WAITLIST_ENTRY_STATUS_LABELS } from "~/lib/waitlist/settings";
@@ -117,7 +119,7 @@ export default async function ClientProfilePage({
     historyCount,
     services,
     waitlistEntries,
-    totalSpent,
+    outcomes,
   ] = await Promise.all([
     prisma.client.findFirst({
       where: { id: clientId, businessId, deletedAt: null },
@@ -173,9 +175,23 @@ export default async function ClientProfilePage({
           },
         })
       : Promise.resolve([]),
-    prisma.appointment.aggregate({
-      where: { ...appointmentWhere, ...completedAppointmentWhere(now) },
-      _sum: { price: true },
+    // The whole record in one pass. The cancellation card needs every visit
+    // this client ever had, and once those rows are here the spend total falls
+    // out of them -- a second round trip for a sum would be for nothing.
+    prisma.appointment.findMany({
+      relationLoadStrategy: "join",
+      where: appointmentWhere,
+      select: {
+        status: true,
+        startTime: true,
+        endTime: true,
+        price: true,
+        serviceId: true,
+        workerId: true,
+        locationId: true,
+        service: { select: { name: true } },
+        worker: { select: { user: { select: { name: true } } } },
+      },
     }),
   ]);
   if (!client) {
@@ -195,6 +211,33 @@ export default async function ClientProfilePage({
   const historyPageCount = Math.max(
     1,
     Math.ceil(historyCount / HISTORY_PAGE_SIZE),
+  );
+  const locationNames = new Map(
+    context.locations.map((location) => [location.id, location.name] as const),
+  );
+  const reliability = summarizeClientReliability(
+    outcomes.map((appointment) => ({
+      status: appointment.status,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      workerId: appointment.workerId,
+      workerName: appointment.worker.user.name,
+      serviceId: appointment.serviceId,
+      serviceName: appointment.service.name,
+      locationId: appointment.locationId,
+      locationName: locationNames.get(appointment.locationId) ?? "Lokacija",
+    })),
+    now,
+  );
+  // The same basis `completedAppointmentWhere` expresses as a query: the visit
+  // is over and no cancellation or no-show overrode it.
+  const totalSpent = outcomes.reduce(
+    (total, appointment) =>
+      appointment.endTime <= now &&
+      !isStickyAppointmentStatus(appointment.status)
+        ? total + (appointment.price ?? 0)
+        : total,
+    0,
   );
   const serviceOptions = services.map((service) => ({
     id: service.id,
@@ -384,12 +427,13 @@ export default async function ClientProfilePage({
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                €{totalSpent._sum.price ?? 0}
+                €{Math.round(totalSpent * 100) / 100}
               </p>
             </CardContent>
           </Card>
         </div>
         <div className="space-y-6">
+          <ClientReliabilityCard reliability={reliability} />
           <AppointmentSection
             title="Budući termini"
             description="Nadolazeće rezervacije klijenta."

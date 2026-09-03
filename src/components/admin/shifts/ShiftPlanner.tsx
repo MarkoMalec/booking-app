@@ -677,7 +677,7 @@ export function ShiftPlanner({
             On phones the navigation and the view switch each take their own
             row so nothing has to shrink below a comfortable tap target.
           */}
-          <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-muted/60 p-1.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-muted p-1.5 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex min-w-0 items-center gap-1">
               <Button
                 variant="ghost"
@@ -708,7 +708,7 @@ export function ShiftPlanner({
                 {dateLabel(focusDate, { month: "long", year: "numeric" })}
               </span>
             </div>
-            <div className="flex rounded-lg bg-background/80 p-0.5 shadow-sm sm:ml-1">
+            <div className="flex rounded-lg bg-background p-0.5 sm:ml-1">
               <Button
                 size="sm"
                 className="flex-1 sm:flex-none"
@@ -729,7 +729,7 @@ export function ShiftPlanner({
           </div>
         </div>
 
-        <section className="rounded-2xl bg-card p-3 shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+        <section className="rounded-2xl bg-card p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
               <span className="shrink-0 px-1 text-xs font-medium text-muted-foreground">
@@ -796,7 +796,7 @@ export function ShiftPlanner({
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+        <section className="overflow-hidden rounded-2xl bg-card">
           <div className="flex flex-col gap-3 bg-muted/30 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1223,17 +1223,17 @@ function PlannerGrid({
       </div>
 
       <div className="hidden overflow-x-auto rounded-xl bg-muted/40 p-px md:block">
-        <div className="grid min-w-[820px] grid-cols-7 bg-background">
+        <div className="grid min-w-[820px] grid-cols-7 bg-primary dark:bg-secondary">
           {WEEKDAYS.map((day) => (
             <div
               key={day.id}
-              className="px-3 py-2 text-center text-xs font-semibold"
+              className="px-3 py-2 text-center text-xs font-semibold text-secondary dark:text-secondary-foreground"
             >
               {day.short}
             </div>
           ))}
         </div>
-        <div className="grid min-w-[820px] grid-cols-7 gap-px bg-muted/60">
+        <div className="grid min-w-[820px] grid-cols-7 gap-px bg-muted/60 py-2">
           {dates.map((date) => {
             const dayShifts = shiftsForDate(shifts, date);
             const outsideMonth = isOutsideMonth(date);
@@ -1246,7 +1246,7 @@ function PlannerGrid({
                 className={cn(
                   "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
                   outsideMonth && "bg-muted/30 text-muted-foreground",
-                  date === today && "bg-primary/[0.045]",
+                  date === today && "bg-primary/[0.145] rounded-xl",
                   view === "WEEK" && "min-h-80",
                 )}
               >

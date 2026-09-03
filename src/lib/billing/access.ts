@@ -47,7 +47,9 @@ async function currentCount(
     case "workers":
       return prisma.worker.count({ where: { businessId, status: "ACTIVE" } });
     case "services":
-      return prisma.service.count({ where: { businessId } });
+      return prisma.service.count({
+        where: { businessId, archivedAt: null },
+      });
     case "appointments":
       return prisma.appointment.count({ where: { businessId } });
   }

@@ -1,15 +1,11 @@
 import "server-only";
 
-import { AppointmentStatus, type Prisma } from "@prisma/client";
+import { type Prisma } from "@prisma/client";
 
+import { BLOCKING_APPOINTMENT_STATUSES } from "./appointmentStatus.ts";
 import { occupancyOverlaps } from "./unattendedWindow.ts";
 
-export const BLOCKING_APPOINTMENT_STATUSES: AppointmentStatus[] = [
-  AppointmentStatus.PENDING,
-  AppointmentStatus.CONFIRMED,
-  AppointmentStatus.CHECKED_IN,
-  AppointmentStatus.IN_PROGRESS,
-];
+export { BLOCKING_APPOINTMENT_STATUSES };
 
 export async function enableAppointmentOverlapOverride(
   transaction: Prisma.TransactionClient,

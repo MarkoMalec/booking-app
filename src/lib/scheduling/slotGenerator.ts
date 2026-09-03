@@ -133,6 +133,14 @@ export interface SlotOptions {
   /** Internal-only policy for an authorized manual scheduler override. */
   allowAppointmentOverlap?: boolean;
   /**
+   * Let a visit that already sits on a retired service keep it while being
+   * moved. Archiving means "nothing new books this", not "what is booked is
+   * frozen" -- staff still have to be able to reschedule the visits that were
+   * on the books when the service came off them. Never set on a path that
+   * chooses a service: it only ever preserves one an appointment already has.
+   */
+  allowArchivedService?: boolean;
+  /**
    * Hide windows a pending waiting-list offer is holding. Set only on the
    * public path: staff must keep seeing -- and be able to use -- the whole
    * schedule, and a hold is a promise made to a client, not a real booking.
@@ -171,8 +179,10 @@ export interface PublicGeneratedSegment extends GeneratedSlot {
   unattendedEndsAt: string | null;
 }
 
-export interface PublicSlotOptions
-  extends Omit<SlotOptions, "workerId" | "serviceId"> {
+export interface PublicSlotOptions extends Omit<
+  SlotOptions,
+  "workerId" | "serviceId"
+> {
   workerId?: number;
   serviceIds: number[];
 }
@@ -330,7 +340,10 @@ async function generateSlotCandidates(
       where: {
         workerId: opts.workerId,
         worker: { businessId: opts.businessId, status: "ACTIVE" },
-        service: { businessId: opts.businessId },
+        service: {
+          businessId: opts.businessId,
+          ...(opts.allowArchivedService ? {} : { archivedAt: null }),
+        },
       },
       select: {
         serviceId: true,
@@ -683,9 +696,9 @@ async function generateSlotCandidates(
     );
     const hasOptimizationAnchor = Boolean(
       containingWorkingInterval &&
-        unavailableIntervals.some((unavailableInterval) =>
-          intervalsOverlap(containingWorkingInterval, unavailableInterval),
-        ),
+      unavailableIntervals.some((unavailableInterval) =>
+        intervalsOverlap(containingWorkingInterval, unavailableInterval),
+      ),
     );
     const intervalStartsAfterBlock = unavailableIntervals.some(
       (unavailableInterval) =>
@@ -719,7 +732,8 @@ async function generateSlotCandidates(
           workerService.customPrice ??
           locationService.priceOverride ??
           workerService.service.price,
-        unattendedStartsAt: unattended?.unattendedStartsAt.toISOString() ?? null,
+        unattendedStartsAt:
+          unattended?.unattendedStartsAt.toISOString() ?? null,
         unattendedEndsAt: unattended?.unattendedEndsAt.toISOString() ?? null,
         quality: measureSlotQuality({
           intervalStart: interval.start,
@@ -1029,6 +1043,7 @@ async function generatePublicSlotCandidates(opts: PublicSlotOptions): Promise<{
       worker: { businessId: opts.businessId, status: "ACTIVE" },
       service: {
         businessId: opts.businessId,
+        archivedAt: null,
         locations: {
           some: {
             businessId: opts.businessId,
@@ -1291,6 +1306,8 @@ export async function resolveRequestedSlot(input: {
   excludeAppointmentId?: string;
   ignoreBookingWindow?: boolean;
   enforcePublicSlotPolicy?: boolean;
+  /** See `SlotOptions.allowArchivedService`. */
+  allowArchivedService?: boolean;
   database?: SchedulingDatabase;
 }): Promise<SlotResolution> {
   if (Number.isNaN(input.startTime.getTime())) {
@@ -1336,6 +1353,7 @@ export async function resolveRequestedSlot(input: {
     ignoreBookingWindow: input.ignoreBookingWindow,
     durationOverride: requestedDuration,
     allowAppointmentOverlap: input.allowAppointmentOverlap,
+    allowArchivedService: input.allowArchivedService,
     database,
   };
   const candidates = input.enforcePublicSlotPolicy
@@ -1361,6 +1379,7 @@ export async function resolveRequestedSlot(input: {
         worker: { businessId: input.businessId, status: "ACTIVE" },
         service: {
           businessId: input.businessId,
+          ...(input.allowArchivedService ? {} : { archivedAt: null }),
           locations: {
             some: {
               businessId: input.businessId,

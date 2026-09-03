@@ -159,6 +159,9 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
             excludeAppointmentId: parsed.data.id,
             ignoreBookingWindow: true,
             allowAppointmentOverlap: parsed.data.allowOverlap,
+            // Only when the visit is keeping the service it already had: a
+            // retired service can be moved around, never switched onto.
+            allowArchivedService: existing.serviceId === parsed.data.serviceId,
             database: transaction,
           })
         : {

@@ -16,7 +16,12 @@ import {
   plural,
   timeLabel,
 } from "~/lib/dashboard/labels";
-import type { DashboardOverview } from "~/lib/dashboard/types";
+import { percentChange } from "~/lib/dashboard/trends";
+import type {
+  DashboardOverview,
+  OverviewTrendPoint,
+} from "~/lib/dashboard/types";
+import { Sparkline, type SparklinePoint } from "./Sparkline";
 
 /**
  * The four numbers worth reading before the first client walks in.
@@ -24,11 +29,16 @@ import type { DashboardOverview } from "~/lib/dashboard/types";
  * Occupancy is only shown inside a single location: shifts and opening hours
  * are per location, so a business-wide percentage would compare booked time
  * against a roster that does not exist.
+ *
+ * Two of the tiles carry a week of history under the headline. It is drawn at
+ * the height of the badge beside it so the tiles stay the same size they were:
+ * the number is still the tile, the line only says which way it has been going.
  */
 export function DayStats({ overview }: { overview: DashboardOverview }) {
-  const { today, agenda } = overview;
+  const { today, agenda, trend } = overview;
   const next = agenda[0] ?? null;
-  const trend = today.visits - today.lastWeekVisits;
+  const visitTrend = today.visits - today.lastWeekVisits;
+  const revenueTrend = percentChange(today.revenue, today.lastWeekRevenue);
   const lost = today.cancelled + today.noShow;
 
   return (
@@ -43,15 +53,21 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
             : "U kalendaru danas nema rezervacija"
         }
         href={`${overview.base}/termini/kalendar`}
-        trend={
-          today.lastWeekVisits || today.visits
-            ? {
-                value: trend,
-                label: `${trend > 0 ? "+" : ""}${trend} vs. prošli tjedan`,
-              }
-            : undefined
-        }
-      />
+      >
+        {(today.lastWeekVisits > 0 || today.visits > 0) && (
+          <div className="flex items-center gap-2">
+            <Sparkline
+              className="flex-1"
+              points={pointsOf(trend, "visits")}
+              label={`Termini kroz sedam dana: ${captionsOf(trend, "visits")}`}
+            />
+            <TrendBadge
+              value={visitTrend}
+              label={`${visitTrend > 0 ? "+" : ""}${visitTrend} vs. prošli tjedan`}
+            />
+          </div>
+        )}
+      </StatTile>
 
       <StatTile
         icon={Wallet}
@@ -64,7 +80,23 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
               ? `Ne uključuje ${lost} ${plural(lost, "otkazan termin", "otkazana termina", "otkazanih termina")}`
               : "Zbroj cijena današnjih termina"
         }
-      />
+      >
+        {(today.lastWeekRevenue > 0 || today.revenue > 0) && (
+          <div className="flex items-center gap-2">
+            <Sparkline
+              className="flex-1"
+              points={pointsOf(trend, "revenue")}
+              label={`Promet kroz sedam dana: ${captionsOf(trend, "revenue")}`}
+            />
+            {revenueTrend !== null && (
+              <TrendBadge
+                value={revenueTrend}
+                label={`${revenueTrend > 0 ? "+" : ""}${revenueTrend}% vs. prošli tjedan`}
+              />
+            )}
+          </div>
+        )}
+      </StatTile>
 
       {today.occupancy === null ? (
         <StatTile
@@ -89,13 +121,28 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
           href={
             overview.can.viewSchedules ? `${overview.base}/smjene` : undefined
           }
-          progress={today.occupancy}
-        />
+        >
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{
+                width: `${Math.min(100, Math.max(2, today.occupancy))}%`,
+              }}
+            />
+          </div>
+          {today.occupancyLastWeek !== null && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Prosjek prošlih 7 dana: {today.occupancyLastWeek}%
+            </p>
+          )}
+        </StatTile>
       )}
 
       <StatTile
         icon={CalendarCheck2}
-        label={overview.agendaIsToday ? "Sljedeći termin" : "Sljedeći radni dan"}
+        label={
+          overview.agendaIsToday ? "Sljedeći termin" : "Sljedeći radni dan"
+        }
         value={next ? timeLabel(next.startTime, overview.timezone) : "—"}
         hint={
           next
@@ -108,22 +155,37 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
   );
 }
 
+function pointsOf(
+  trend: OverviewTrendPoint[],
+  metric: "visits" | "revenue",
+): SparklinePoint[] {
+  return trend.map((point) => ({
+    date: point.date,
+    value: point[metric],
+    caption: metric === "visits" ? point.visitsCaption : point.revenueCaption,
+  }));
+}
+
+function captionsOf(trend: OverviewTrendPoint[], metric: "visits" | "revenue") {
+  return pointsOf(trend, metric)
+    .map((point) => point.caption)
+    .join("; ");
+}
+
 function StatTile({
   icon: Icon,
   label,
   value,
   hint,
   href,
-  progress,
-  trend,
+  children,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
   hint: string;
   href?: string;
-  progress?: number;
-  trend?: { value: number; label: string };
+  children?: React.ReactNode;
 }) {
   const body = (
     <Card
@@ -145,31 +207,7 @@ function StatTile({
           {value}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-        {progress !== undefined && (
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
-            />
-          </div>
-        )}
-        {trend && (
-          <span
-            className={cn(
-              "mt-3 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-              trend.value > 0 && "bg-primary/10 text-primary",
-              trend.value < 0 && "bg-destructive/10 text-destructive",
-              trend.value === 0 && "bg-muted text-muted-foreground",
-            )}
-          >
-            {trend.value < 0 ? (
-              <TrendingDown className="size-3" />
-            ) : (
-              <TrendingUp className="size-3" />
-            )}
-            {trend.label}
-          </span>
-        )}
+        {children && <div className="mt-auto pt-3">{children}</div>}
       </CardContent>
     </Card>
   );
@@ -180,5 +218,25 @@ function StatTile({
     </Link>
   ) : (
     body
+  );
+}
+
+function TrendBadge({ value, label }: { value: number; label: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        value > 0 && "bg-primary/10 text-primary",
+        value < 0 && "bg-destructive/10 text-destructive",
+        value === 0 && "bg-muted text-muted-foreground",
+      )}
+    >
+      {value < 0 ? (
+        <TrendingDown className="size-3" />
+      ) : (
+        <TrendingUp className="size-3" />
+      )}
+      {label}
+    </span>
   );
 }

@@ -11,6 +11,7 @@ export async function getAllServices(
     relationLoadStrategy: "join",
     where: {
       businessId,
+      archivedAt: null,
       ...(locationId
         ? { locations: { some: { locationId, enabled: true } } }
         : {}),

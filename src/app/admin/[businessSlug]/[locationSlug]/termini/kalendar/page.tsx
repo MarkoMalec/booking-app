@@ -26,6 +26,9 @@ const FALLBACK_COLORS = [
   "#2d6b45",
 ];
 
+/** One flat colour for every retired service, so the board reads them as a set. */
+const ARCHIVED_SERVICE_COLOR = "#000";
+
 const SERVICE_COLORS = [
   "#2563eb",
   "#7c3aed",
@@ -51,33 +54,42 @@ export default async function SchedulerPreviewPage() {
   const dayEnd = fromZonedTime(`${nextDate}T00:00:00`, timeZone);
   const workerWhere = visibleWorkerWhere(context);
 
-  const [workers, appointments, settings, serviceRows] = await Promise.all([
-    getSchedulerWorkers(workerWhere),
-    getAllAppointments({
-      AND: [
-        appointmentReadWhere(context),
-        {
-          status: {
-            notIn: [
-              AppointmentStatus.CANCELLED_CLIENT,
-              AppointmentStatus.CANCELLED_SALON,
-            ],
+  const [workers, appointments, settings, serviceRows, archivedServiceRows] =
+    await Promise.all([
+      getSchedulerWorkers(workerWhere),
+      getAllAppointments({
+        AND: [
+          appointmentReadWhere(context),
+          {
+            status: {
+              notIn: [
+                AppointmentStatus.CANCELLED_CLIENT,
+                AppointmentStatus.CANCELLED_SALON,
+              ],
+            },
           },
-        },
-        { startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
-      ],
-    }),
-    locationId
-      ? prisma.locationSettings.findUnique({
-          where: { locationId },
-          select: { slotIntervalMinutes: true },
-        })
-      : prisma.businessSettings.findUnique({
-          where: { businessId },
-          select: { slotIntervalMinutes: true },
-        }),
-    getAllServices(businessId, locationId, undefined, workerWhere),
-  ]);
+          { startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
+        ],
+      }),
+      locationId
+        ? prisma.locationSettings.findUnique({
+            where: { locationId },
+            select: { slotIntervalMinutes: true },
+          })
+        : prisma.businessSettings.findUnique({
+            where: { businessId },
+            select: { slotIntervalMinutes: true },
+          }),
+      getAllServices(businessId, locationId, undefined, workerWhere),
+      // Retired services are not in the catalog any more, but the visits booked
+      // before they were retired still have to render. The client admits each of
+      // these only for the workers who actually have such a visit in view.
+      prisma.service.findMany({
+        where: { businessId, archivedAt: { not: null } },
+        select: { id: true, name: true, duration: true },
+        orderBy: { name: "asc" },
+      }),
+    ]);
 
   const services = serviceRows.map((service, index) => ({
     id: service.id,
@@ -89,9 +101,18 @@ export default async function SchedulerPreviewPage() {
     resourceIds: service.workers.map((worker) => worker.id),
     data: service,
   }));
-  const serviceColors = new Map(
-    services.map((service) => [String(service.id), service.color]),
-  );
+  const archivedServices = archivedServiceRows.map((service) => ({
+    id: service.id,
+    name: `${service.name} (arhivirano)`,
+    duration: service.duration,
+    color: ARCHIVED_SERVICE_COLOR,
+  }));
+  const serviceColors = new Map([
+    ...services.map((service) => [String(service.id), service.color] as const),
+    ...archivedServices.map(
+      (service) => [String(service.id), service.color] as const,
+    ),
+  ]);
   const availability = await getSchedulerAvailability({
     businessId,
     locationId: locationId ?? null,
@@ -193,6 +214,7 @@ export default async function SchedulerPreviewPage() {
         resourceWorkers={resourceWorkers}
         initialEvents={events}
         services={services}
+        archivedServices={archivedServices}
         availability={availability}
         date={date}
         locationId={locationId ?? null}

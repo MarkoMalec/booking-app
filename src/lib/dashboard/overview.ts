@@ -8,22 +8,35 @@ import {
   visibleWorkerWhere,
 } from "~/lib/authorization/scopes";
 import { buildAttentionItems } from "~/lib/dashboard/attention";
-import { minutesIn, rosterForDate } from "~/lib/dashboard/capacity";
+import {
+  minutesIn,
+  rosterForDate,
+  rosterMinutesForDates,
+} from "~/lib/dashboard/capacity";
 import { timeLabel } from "~/lib/dashboard/labels";
+import {
+  buildLoadDays,
+  buildTrendPoints,
+  occupancyOverDates,
+  occupancyPercentage,
+  visitKey,
+} from "~/lib/dashboard/trends";
 import {
   emailAutomationFromSettings,
   reminderLeadLabel,
 } from "~/lib/email/automation";
 import type {
   DashboardOverview,
-  OverviewLoadDay,
   OverviewLocationRow,
   OverviewTeamMember,
   OverviewVisit,
 } from "~/lib/dashboard/types";
 import type { DashboardContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
-import { addCalendarDays } from "~/lib/scheduling/calendarRange";
+import {
+  addCalendarDays,
+  calendarRangeDates,
+} from "~/lib/scheduling/calendarRange";
 import {
   isStickyAppointmentStatus,
   resolveAppointmentStatus,
@@ -59,6 +72,9 @@ const CANCELLED_STATUSES: AppointmentStatus[] = [
 ];
 
 const LOAD_HORIZON_DAYS = 14;
+
+/** The stretch behind today that the sparklines and the occupancy baseline read. */
+const HISTORY_DAYS = 7;
 
 const ABSENCE_LABELS: Record<string, string> = {
   VACATION: "Godišnji odmor",
@@ -98,11 +114,6 @@ const SEGMENT_SELECT = {
   worker: { select: { id: true, user: { select: { name: true } } } },
   location: { select: { name: true } },
 } satisfies Prisma.AppointmentSelect;
-
-/** A multi-service booking is several rows but still one arrival. */
-function visitKey(segment: { id: string; bookingId: string | null }) {
-  return segment.bookingId ?? `legacy:${segment.id}`;
-}
 
 function segmentMinutes(segment: { startTime: Date; endTime: Date }) {
   return (segment.endTime.getTime() - segment.startTime.getTime()) / 60_000;
@@ -182,8 +193,16 @@ export async function getDashboardOverview(
   const dayStart = zoned(todayDate);
   const dayEnd = zoned(addCalendarDays(todayDate, 1));
   const horizonEnd = zoned(addCalendarDays(todayDate, LOAD_HORIZON_DAYS));
-  const lastWeekStart = zoned(addCalendarDays(todayDate, -7));
-  const lastWeekEnd = zoned(addCalendarDays(todayDate, -6));
+  const historyFrom = addCalendarDays(todayDate, -HISTORY_DAYS);
+  const historyStart = zoned(historyFrom);
+  const historyDates = calendarRangeDates(
+    historyFrom,
+    addCalendarDays(todayDate, -1),
+  );
+  const loadDates = calendarRangeDates(
+    todayDate,
+    addCalendarDays(todayDate, LOAD_HORIZON_DAYS - 1),
+  );
   const weekday = new Date(`${todayDate}T00:00:00.000Z`).getUTCDay();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60_000);
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
@@ -232,9 +251,10 @@ export async function getDashboardOverview(
     todaySegments,
     upcomingSegments,
     loadSegments,
-    lastWeekSegments,
+    historySegments,
     workers,
     absences,
+    closures,
     waitlistOpenByLocation,
     pendingOffers,
     offersSentToday,
@@ -248,7 +268,7 @@ export async function getDashboardOverview(
     newClients7d,
     businessSettings,
     locationSettings,
-    openingHour,
+    openingHours,
     shiftRules,
     shiftBreaks,
   ] = await Promise.all([
@@ -277,16 +297,23 @@ export async function getDashboardOverview(
         status: { in: LIVE_STATUSES },
       },
       take: 3000,
-      select: { id: true, bookingId: true, startTime: true },
+      select: { id: true, bookingId: true, startTime: true, endTime: true },
     }),
+    // One read behind today feeds both sparklines and the occupancy baseline.
     prisma.appointment.findMany({
       where: {
         ...appointmentWhere,
-        startTime: { gte: lastWeekStart, lt: lastWeekEnd },
+        startTime: { gte: historyStart, lt: dayStart },
         status: { in: LIVE_STATUSES },
       },
-      take: 500,
-      select: { id: true, bookingId: true },
+      take: 3000,
+      select: {
+        id: true,
+        bookingId: true,
+        startTime: true,
+        endTime: true,
+        price: true,
+      },
     }),
     prisma.worker.findMany({
       relationLoadStrategy: "join",
@@ -304,12 +331,24 @@ export async function getDashboardOverview(
           where: {
             businessId,
             locationId: { in: scheduleLocationIds },
-            startsAt: { lt: dayEnd },
-            endsAt: { gt: dayStart },
+            startsAt: { lt: horizonEnd },
+            endsAt: { gt: historyStart },
             worker: workerWhere,
           },
-          take: 60,
+          take: 200,
           select: { workerId: true, type: true, startsAt: true, endsAt: true },
+        })
+      : Promise.resolve([]),
+    // A holiday the scheduler refuses to book into must not read as free capacity.
+    activeLocation && can.viewSchedules
+      ? prisma.locationClosure.findMany({
+          where: {
+            locationId: activeLocation.id,
+            startsAt: { lt: horizonEnd },
+            endsAt: { gt: historyStart },
+          },
+          take: 100,
+          select: { startsAt: true, endsAt: true },
         })
       : Promise.resolve([]),
     waitlistLocationIds.length
@@ -430,16 +469,16 @@ export async function getDashboardOverview(
         })
       : Promise.resolve(null),
     activeLocation
-      ? prisma.locationOpeningHour.findUnique({
-          where: {
-            locationId_dayOfWeek: {
-              locationId: activeLocation.id,
-              dayOfWeek: weekday,
-            },
+      ? prisma.locationOpeningHour.findMany({
+          where: { locationId: activeLocation.id },
+          select: {
+            dayOfWeek: true,
+            opensAt: true,
+            closesAt: true,
+            isClosed: true,
           },
-          select: { opensAt: true, closesAt: true, isClosed: true },
         })
-      : Promise.resolve(null),
+      : Promise.resolve([]),
     activeLocation && can.viewSchedules
       ? prisma.workerShift.findMany({
           where: {
@@ -483,6 +522,14 @@ export async function getDashboardOverview(
   ]);
 
   const nowIso = now.toISOString();
+  const openingHoursByWeekday = new Map(
+    openingHours.map((hour) => [hour.dayOfWeek, hour]),
+  );
+  const openingHour = openingHoursByWeekday.get(weekday) ?? null;
+  // The window is charted, but "who is off" on the right-hand column is today.
+  const todayAbsences = absences.filter(
+    (absence) => absence.startsAt < dayEnd && absence.endsAt > dayStart,
+  );
   const visitsToday = groupVisits(todaySegments, now);
   const liveVisits = visitsToday.filter((visit) =>
     LIVE_STATUSES.includes(visit.status),
@@ -498,27 +545,46 @@ export async function getDashboardOverview(
     0,
   );
 
-  const roster =
-    activeLocation && can.viewSchedules
-      ? rosterForDate({
-          date: todayDate,
-          timezone,
-          workerIds: workers.map((worker) => worker.id),
-          shifts: shiftRules,
-          breaks: shiftBreaks,
-          absences,
-          openingHour,
-        })
-      : null;
+  const workerIds = workers.map((worker) => worker.id);
+  const knowsRoster = Boolean(activeLocation) && can.viewSchedules;
+  const roster = knowsRoster
+    ? rosterForDate({
+        date: todayDate,
+        timezone,
+        workerIds,
+        shifts: shiftRules,
+        breaks: shiftBreaks,
+        absences,
+        closures,
+        openingHour,
+      })
+    : null;
   const rosteredMinutes = roster
     ? [...roster.values()].reduce(
         (total, intervals) => total + minutesIn(intervals),
         0,
       )
     : null;
+  /**
+   * Capacity for the whole charted window in one pass. Without it the fourteen
+   * days can only be counted, not compared: two appointments on a day with one
+   * worker is a full house, and on a day with four it is an empty salon.
+   */
+  const capacityByDate = knowsRoster
+    ? rosterMinutesForDates({
+        dates: [...historyDates, ...loadDates],
+        timezone,
+        workerIds,
+        shifts: shiftRules,
+        breaks: shiftBreaks,
+        absences,
+        closures,
+        openingHours: openingHoursByWeekday,
+      })
+    : null;
 
   const absenceByWorker = new Map(
-    absences.map((absence) => [
+    todayAbsences.map((absence) => [
       absence.workerId,
       ABSENCE_LABELS[absence.type] ?? "Odsutnost",
     ]),
@@ -564,34 +630,25 @@ export async function getDashboardOverview(
         right.visits - left.visits || left.name.localeCompare(right.name, "hr"),
     );
 
-  const visitsByDate = new Map<string, Set<string>>();
-  for (const segment of loadSegments) {
-    const date = formatInTimeZone(segment.startTime, timezone, "yyyy-MM-dd");
-    const bucket = visitsByDate.get(date) ?? new Set<string>();
-    bucket.add(visitKey(segment));
-    visitsByDate.set(date, bucket);
-  }
-  const load: OverviewLoadDay[] = Array.from(
-    { length: LOAD_HORIZON_DAYS },
-    (_, index) => {
-      const date = addCalendarDays(todayDate, index);
-      const midday = new Date(`${date}T12:00:00.000Z`);
-      const dayOfWeek = midday.getUTCDay();
-      return {
-        date,
-        weekday: new Intl.DateTimeFormat("hr-HR", {
-          weekday: "short",
-          timeZone: "UTC",
-        })
-          .format(midday)
-          .replace(".", ""),
-        dayLabel: formatInTimeZone(midday, "UTC", "dd.MM."),
-        visits: visitsByDate.get(date)?.size ?? 0,
-        isToday: index === 0,
-        isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
-      };
-    },
-  );
+  const currency = businessSettings?.currency ?? "EUR";
+  const load = buildLoadDays({
+    todayDate,
+    days: LOAD_HORIZON_DAYS,
+    timezone,
+    segments: loadSegments,
+    capacityByDate,
+  });
+  /**
+   * Eight points, not seven: the first is the same weekday a week ago, which is
+   * what the tiles compare against, and the rest is the sparkline ending today.
+   */
+  const [lastWeek, ...trend] = buildTrendPoints({
+    todayDate,
+    days: HISTORY_DAYS + 1,
+    timezone,
+    currency,
+    segments: [...historySegments, ...liveSegments],
+  });
 
   const waitlistByLocation = new Map(
     waitlistOpenByLocation.map((row) => [row.locationId, row._count._all]),
@@ -637,7 +694,7 @@ export async function getDashboardOverview(
     pendingTransfers,
     noShowVisits,
     unreachable,
-    absences: absences.map((absence) => ({
+    absences: todayAbsences.map((absence) => ({
       label: ABSENCE_LABELS[absence.type] ?? "Odsutnost",
     })),
     waitlistOpen,
@@ -653,7 +710,7 @@ export async function getDashboardOverview(
 
   return {
     timezone,
-    currency: businessSettings?.currency ?? "EUR",
+    currency,
     now: nowIso,
     todayDate,
     base,
@@ -673,11 +730,17 @@ export async function getDashboardOverview(
       revenue: liveVisits.reduce((total, visit) => total + visit.price, 0),
       bookedMinutes,
       rosteredMinutes,
-      occupancy:
-        rosteredMinutes && rosteredMinutes > 0
-          ? Math.min(100, Math.round((bookedMinutes / rosteredMinutes) * 100))
-          : null,
-      lastWeekVisits: distinctVisits(lastWeekSegments),
+      occupancy: occupancyPercentage(bookedMinutes, rosteredMinutes ?? 0),
+      lastWeekVisits: lastWeek?.visits ?? 0,
+      lastWeekRevenue: lastWeek?.revenue ?? 0,
+      occupancyLastWeek: capacityByDate
+        ? occupancyOverDates({
+            dates: historyDates,
+            timezone,
+            segments: historySegments,
+            capacityByDate,
+          })
+        : null,
       tomorrowVisits: load[1]?.visits ?? 0,
       isClosed:
         Boolean(activeLocation) && (!openingHour || openingHour.isClosed),
@@ -710,6 +773,8 @@ export async function getDashboardOverview(
     },
     team,
     load,
+    loadHasCapacity: capacityByDate !== null,
+    trend,
     locations,
   };
 }

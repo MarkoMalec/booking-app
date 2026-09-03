@@ -30,6 +30,7 @@ export default async function UslugeTab({
       relationLoadStrategy: "join",
       where: {
         businessId,
+        archivedAt: null,
         locations: { some: { locationId: location.id, enabled: true } },
       },
       include: {

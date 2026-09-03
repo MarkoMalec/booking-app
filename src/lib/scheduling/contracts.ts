@@ -120,6 +120,22 @@ export const serviceSchema = z
     }
   });
 
+/**
+ * Retiring a service is never inferred from a click: the owner has to say so.
+ * Restoring one needs no such ceremony, so only the archiving direction carries
+ * the acknowledgement.
+ */
+export const serviceArchiveSchema = z
+  .object({
+    archived: z.boolean(),
+    confirm: z.boolean().optional().default(false),
+  })
+  .strict()
+  .refine((value) => !value.archived || value.confirm, {
+    message: "Archiving must be acknowledged.",
+    path: ["confirm"],
+  });
+
 export const serviceCategorySchema = z
   .object({ name: z.string().trim().min(2).max(80) })
   .strict();

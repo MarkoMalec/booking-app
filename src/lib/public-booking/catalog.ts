@@ -141,6 +141,7 @@ export async function getPublicBookingCatalog(
       name: true,
       services: {
         where: {
+          archivedAt: null,
           locations: { some: { locationId: location.id, enabled: true } },
         },
         orderBy: { name: "asc" },
@@ -216,8 +217,7 @@ export async function getPublicBookingCatalog(
       minimumLeadMinutes: location.settings.minimumLeadMinutes,
       slotIntervalMinutes: location.settings.slotIntervalMinutes,
       multiServiceBookingMode: location.settings.multiServiceBookingMode,
-      maxInterServiceWaitMinutes:
-        location.settings.maxInterServiceWaitMinutes,
+      maxInterServiceWaitMinutes: location.settings.maxInterServiceWaitMinutes,
       waitlist: {
         // The location's own switch. Like `demoMode` for bookings, the plan
         // check lives server-side: an owner evaluating the product still sees
@@ -245,21 +245,23 @@ export async function getPublicBookingCatalog(
         duration: service.locations[0]?.durationOverride ?? service.duration,
         price: service.locations[0]?.priceOverride ?? service.price,
         categoryId: category.id,
-        workers: service.workers.map(({ worker, customDuration, customPrice }) => ({
-          id: worker.id,
-          name: worker.user.name ?? "Djelatnik",
-          image: worker.user.image,
-          bio: worker.user.bio,
-          color: worker.color,
-          customDuration:
-            customDuration ??
-            service.locations[0]?.durationOverride ??
-            service.duration,
-          customPrice:
-            customPrice ??
-            service.locations[0]?.priceOverride ??
-            service.price,
-        })),
+        workers: service.workers.map(
+          ({ worker, customDuration, customPrice }) => ({
+            id: worker.id,
+            name: worker.user.name ?? "Djelatnik",
+            image: worker.user.image,
+            bio: worker.user.bio,
+            color: worker.color,
+            customDuration:
+              customDuration ??
+              service.locations[0]?.durationOverride ??
+              service.duration,
+            customPrice:
+              customPrice ??
+              service.locations[0]?.priceOverride ??
+              service.price,
+          }),
+        ),
       })),
     })),
   };

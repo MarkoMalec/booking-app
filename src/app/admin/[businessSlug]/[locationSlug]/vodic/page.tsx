@@ -106,7 +106,7 @@ export default async function SetupWizardPage() {
       },
     }),
     prisma.service.findMany({
-      where: { businessId },
+      where: { businessId, archivedAt: null },
       orderBy: [{ name: "asc" }],
       select: { id: true, name: true, duration: true, price: true },
     }),

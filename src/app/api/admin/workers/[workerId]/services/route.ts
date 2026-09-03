@@ -69,6 +69,7 @@ export async function PUT(request: NextRequest, context: Context) {
       where: {
         id: { in: serviceIds },
         businessId: access.context.business.id,
+        archivedAt: null,
         locations: { some: { locationId: access.location.id, enabled: true } },
       },
       select: { id: true },

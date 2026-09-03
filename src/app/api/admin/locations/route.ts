@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
-import { requireBusinessPermission, planLimitBlock } from "~/lib/api/authorization";
+import {
+  requireBusinessPermission,
+  planLimitBlock,
+} from "~/lib/api/authorization";
 import { locationSchema } from "~/lib/organization/contracts";
 import { prisma } from "~/lib/prisma";
 import { slugify, uniqueSlug } from "~/lib/organization/slug";
@@ -76,7 +79,7 @@ export async function POST(request: NextRequest) {
       },
     });
     const services = await transaction.service.findMany({
-      where: { businessId: access.context.business.id },
+      where: { businessId: access.context.business.id, archivedAt: null },
       select: { id: true },
     });
     if (services.length) {
