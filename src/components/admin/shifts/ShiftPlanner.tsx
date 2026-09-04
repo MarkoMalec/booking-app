@@ -12,6 +12,7 @@ import { DragDropProvider, useDraggable, useDroppable } from "@dnd-kit/react";
 import {
   Archive,
   CalendarRange,
+  Check,
   ChevronLeft,
   ChevronRight,
   Coffee,
@@ -343,6 +344,7 @@ export function ShiftPlanner({
   const [presetDialogOpen, setPresetDialogOpen] = useState(false);
   const [rangeDialogOpen, setRangeDialogOpen] = useState(false);
   const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
   const [editingOccurrence, setEditingOccurrence] =
     useState<SelectedOccurrence | null>(null);
   const [deletingOccurrence, setDeletingOccurrence] =
@@ -489,9 +491,10 @@ export function ShiftPlanner({
   );
 
   const assignOneDay = useCallback(
-    async (workerId: number, date: string) => {
+    async (workerId: number, date: string, presetId?: number) => {
       const preset = presets.find(
-        (candidate) => candidate.id === activePresetId && candidate.isActive,
+        (candidate) =>
+          candidate.id === (presetId ?? activePresetId) && candidate.isActive,
       );
       const worker = workers.find((candidate) => candidate.id === workerId);
       if (!preset) {
@@ -670,7 +673,8 @@ export function ShiftPlanner({
               Smjene
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Odaberite smjenu i povucite djelatnika na željeni dan.
+              Odaberite smjenu i povucite djelatnika na željeni dan — ili ga
+              dodajte tipkom + u danu.
             </p>
           </div>
           {/*
@@ -834,6 +838,7 @@ export function ShiftPlanner({
               shifts={displayedShifts}
               openingHours={openingHours}
               canManage={canManage}
+              onAdd={setQuickAddDate}
               onEdit={(shift, date) => setEditingOccurrence({ shift, date })}
               onRemove={(shift, date) => setDeletingOccurrence({ shift, date })}
             />
@@ -887,6 +892,18 @@ export function ShiftPlanner({
               presets={presets}
               initialDate={focusDate}
               onCompleted={loadPlanner}
+            />
+            <QuickAddDialog
+              date={quickAddDate}
+              workers={workers}
+              presets={presets.filter((preset) => preset.isActive)}
+              activePresetId={activePresetId}
+              shifts={displayedShifts}
+              onOpenChange={(open) => !open && setQuickAddDate(null)}
+              onAdd={(workerId, date, presetId) => {
+                setQuickAddDate(null);
+                void assignOneDay(workerId, date, presetId);
+              }}
             />
             <ShiftEditDialog
               selection={editingOccurrence}
@@ -1130,6 +1147,39 @@ function ShiftChip({
   );
 }
 
+/**
+ * Fallback to drag and drop: every day cell carries a full-width "+" strip so a
+ * worker can be picked from a dialog instead of being dragged onto the day.
+ */
+function AddShiftButton({
+  date,
+  empty,
+  onClick,
+}: {
+  date: string;
+  empty: boolean;
+  onClick: (date: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(date)}
+      aria-label={`Dodaj djelatnika – ${dateLabel(date, {
+        day: "numeric",
+        month: "long",
+      })}`}
+      className={cn(
+        "flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/30 font-medium text-muted-foreground transition-colors",
+        "hover:border-primary/50 hover:bg-primary/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        empty ? "px-2 py-3.5 text-[11px]" : "py-1.5 text-[10px]",
+      )}
+    >
+      <Plus className={empty ? "size-4" : "size-3.5"} />
+      {empty ? "Dodaj djelatnika" : "Dodaj"}
+    </button>
+  );
+}
+
 function PlannerGrid({
   dates,
   focusDate,
@@ -1139,6 +1189,7 @@ function PlannerGrid({
   shifts,
   openingHours,
   canManage,
+  onAdd,
   onEdit,
   onRemove,
 }: {
@@ -1150,6 +1201,7 @@ function PlannerGrid({
   shifts: ShiftRule[];
   openingHours: OpeningHour[];
   canManage: boolean;
+  onAdd: (date: string) => void;
   onEdit: (rule: ShiftRule, date: string) => void;
   onRemove: (rule: ShiftRule, date: string) => void;
 }) {
@@ -1211,10 +1263,19 @@ function PlannerGrid({
                       onRemove={onRemove}
                     />
                   ))}
-                  {!loading && dayShifts.length === 0 && (
-                    <div className="rounded-lg border border-dashed px-2 py-3 text-center text-[11px] text-muted-foreground">
-                      {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
-                    </div>
+                  {canManage ? (
+                    <AddShiftButton
+                      date={date}
+                      empty={dayShifts.length === 0}
+                      onClick={onAdd}
+                    />
+                  ) : (
+                    !loading &&
+                    dayShifts.length === 0 && (
+                      <div className="rounded-lg border border-dashed px-2 py-3 text-center text-[11px] text-muted-foreground">
+                        Nema smjena
+                      </div>
+                    )
                   )}
                 </div>
               </PlannerDateCell>
@@ -1246,7 +1307,7 @@ function PlannerGrid({
                 className={cn(
                   "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
                   outsideMonth && "bg-muted/30 text-muted-foreground",
-                  date === today && "bg-primary/[0.145] rounded-xl",
+                  date === today && "rounded-xl bg-primary/[0.145]",
                   view === "WEEK" && "min-h-80",
                 )}
               >
@@ -1277,10 +1338,19 @@ function PlannerGrid({
                       onRemove={onRemove}
                     />
                   ))}
-                  {!loading && dayShifts.length === 0 && (
-                    <div className="rounded-lg border border-dashed px-2 py-4 text-center text-[11px] text-muted-foreground">
-                      {canManage ? "Ispustite djelatnika ovdje" : "Nema smjena"}
-                    </div>
+                  {canManage ? (
+                    <AddShiftButton
+                      date={date}
+                      empty={dayShifts.length === 0}
+                      onClick={onAdd}
+                    />
+                  ) : (
+                    !loading &&
+                    dayShifts.length === 0 && (
+                      <div className="rounded-lg border border-dashed px-2 py-4 text-center text-[11px] text-muted-foreground">
+                        Nema smjena
+                      </div>
+                    )
                   )}
                 </div>
               </PlannerDateCell>
@@ -1289,6 +1359,160 @@ function PlannerGrid({
         </div>
       </div>
     </>
+  );
+}
+
+/** Pick a preset and a worker for one day — the click-only path into the grid. */
+function QuickAddDialog({
+  date,
+  workers,
+  presets,
+  activePresetId,
+  shifts,
+  onOpenChange,
+  onAdd,
+}: {
+  date: string | null;
+  workers: Worker[];
+  presets: Preset[];
+  activePresetId: number | null;
+  shifts: ShiftRule[];
+  onOpenChange: (open: boolean) => void;
+  onAdd: (workerId: number, date: string, presetId: number) => void;
+}) {
+  const [pickedPresetId, setPickedPresetId] = useState<number | null>(null);
+  const [openedFor, setOpenedFor] = useState(date);
+
+  // Each opening starts from the preset selected in the planner toolbar.
+  if (date !== openedFor) {
+    setOpenedFor(date);
+    setPickedPresetId(null);
+  }
+
+  const presetId =
+    presets.find((preset) => preset.id === pickedPresetId)?.id ??
+    presets.find((preset) => preset.id === activePresetId)?.id ??
+    presets[0]?.id ??
+    null;
+  const dayShifts = date ? shiftsForDate(shifts, date) : [];
+
+  return (
+    <Dialog open={date !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto overflow-x-hidden">
+        <DialogHeader>
+          <DialogTitle>Dodaj djelatnika u smjenu</DialogTitle>
+          <DialogDescription className="first-letter:uppercase">
+            {date
+              ? dateLabel(date, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        {presets.length === 0 || workers.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">
+            {presets.length === 0
+              ? "Prvo dodajte predložak smjene."
+              : "Nema aktivnih djelatnika na ovoj lokaciji."}
+          </p>
+        ) : (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">
+                1. Odaberite smjenu
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {presets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setPickedPresetId(preset.id)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition",
+                      preset.id === presetId
+                        ? "bg-foreground text-background shadow-sm"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ background: preset.color }}
+                    />
+                    {preset.name}
+                    <span className="text-xs opacity-70">
+                      {preset.startsAt}–{preset.endsAt}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">
+                2. Odaberite djelatnika
+              </Label>
+              <div className="max-h-[45vh] space-y-1.5 overflow-y-auto">
+                {workers.map((worker) => {
+                  const workerShifts = dayShifts.filter(
+                    (shift) => shift.workerId === worker.id,
+                  );
+                  const assigned = workerShifts.some(
+                    (shift) => shift.shiftPresetId === presetId,
+                  );
+                  return (
+                    <button
+                      key={worker.id}
+                      type="button"
+                      disabled={assigned || presetId === null}
+                      onClick={() =>
+                        date &&
+                        presetId !== null &&
+                        onAdd(worker.id, date, presetId)
+                      }
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm transition",
+                        assigned
+                          ? "cursor-default bg-muted/40 text-muted-foreground"
+                          : "hover:border-primary/50 hover:bg-primary/[0.06]",
+                      )}
+                    >
+                      <span
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ background: worker.color ?? "#94A3B8" }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">
+                          {worker.user.name ?? `Djelatnik ${worker.id}`}
+                        </span>
+                        {workerShifts.length > 0 && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            već radi:{" "}
+                            {workerShifts
+                              .map(
+                                (shift) =>
+                                  shift.shiftPreset?.name ?? "prilagođena",
+                              )
+                              .join(", ")}
+                          </span>
+                        )}
+                      </span>
+                      {assigned ? (
+                        <Check className="size-4 shrink-0 text-primary" />
+                      ) : (
+                        <Plus className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

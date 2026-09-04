@@ -127,7 +127,7 @@ export default async function BusinessDashboardLayout({
                   <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
                 </div>
               </header>
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 sm:px-4">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 pt-4 sm:px-4 md:pt-2">
                 <PlanStatusBanner
                   businessId={context.business.id}
                   userId={session.user.id}

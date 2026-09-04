@@ -8,6 +8,8 @@ import {
   ViewDirective,
   ViewsDirective,
   formatTime,
+  formatWallClockMinute,
+  getZonedDateParts,
   type SchedulerAvailability,
   type SchedulerEvent,
   type SchedulerEventChange,
@@ -48,6 +50,10 @@ const BLOCKING_STATUSES = new Set([
   "CHECKED_IN",
   "IN_PROGRESS",
 ]);
+
+// Otvori raspored malo prije trenutnog vremena kako bi termini u tijeku
+// ostali vidljivi (60 = jedan sat, 120 = dva sata).
+const SCROLL_LEAD_MINUTES = 60;
 
 interface AppointmentRecord {
   id: string;
@@ -1027,26 +1033,34 @@ export function SchedulerPreviewClient({
 
   const realtimePresentation = {
     connected: {
-      label: "Supabase Realtime · uživo",
+      label: "Uživo",
       dot: "bg-emerald-500",
     },
     connecting: {
-      label: "Supabase Realtime · povezivanje…",
+      label: "Povezivanje…",
       dot: "bg-amber-500",
     },
     reconnecting: {
-      label: "Supabase Realtime · ponovno povezivanje…",
+      label: "Ponovno povezivanje…",
       dot: "bg-amber-500",
     },
     error: {
-      label: "Supabase Realtime · veza nije dostupna",
+      label: "Veza nije dostupna",
       dot: "bg-destructive",
     },
     disabled: {
-      label: "Supabase Realtime nije konfiguriran",
+      label: "Veza nije konfigurirana",
       dot: "bg-muted-foreground",
     },
   }[realtimeStatus];
+
+  const initialScrollTime = useMemo(() => {
+    const now = getZonedDateParts(new Date(), timeZone);
+    return formatWallClockMinute(
+      now.hour * 60 + now.minute - SCROLL_LEAD_MINUTES,
+    );
+  }, [timeZone]);
+
 
   return (
     <div className="min-w-0 space-y-3">
@@ -1135,11 +1149,7 @@ export function SchedulerPreviewClient({
         resourceMinWidth={100}
         minContentWidth={375}
         height="min(88vh, 1020px)"
-        initialScrollTime={formatTime(new Date().getHours(), {
-          hour12: false,
-          timeZone: timeZone,
-          locale: "hr-HR",
-        })}
+        initialScrollTime={initialScrollTime}
         locale="hr-HR"
         timeZone={timeZone}
         hour12={false}
