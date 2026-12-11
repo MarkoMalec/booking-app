@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { normalizeHexColor, pickServiceColor } from "~/lib/colors";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
-import { requireBusinessPermission, planLimitBlock } from "~/lib/api/authorization";
+import {
+  requireBusinessPermission,
+  planLimitBlock,
+} from "~/lib/api/authorization";
 import { prisma } from "~/lib/prisma";
 import { serviceSchema } from "~/lib/scheduling/contracts";
 
@@ -38,12 +42,26 @@ export async function POST(request: NextRequest) {
   }
 
   const service = await prisma.$transaction(async (transaction) => {
+    // Left unsaid, the colour is chosen rather than defaulted: a catalog where
+    // every service is the same blue tells the board nothing, so a new service
+    // takes whichever palette colour this business has used least.
+    const color =
+      parsed.data.color ??
+      pickServiceColor(
+        (
+          await transaction.service.findMany({
+            where: { businessId: access.context.business.id },
+            select: { color: true },
+          })
+        ).map((service) => service.color),
+      );
     const created = await transaction.service.create({
       data: {
         name: parsed.data.name,
         description: parsed.data.description || null,
         duration: parsed.data.duration,
         price: parsed.data.price,
+        color: normalizeHexColor(color),
         // A brand-new service has nothing in the book yet, so
         // `applyToFutureAppointments` has nothing to apply to.
         unattendedOffsetMinutes: parsed.data.unattendedOffsetMinutes,

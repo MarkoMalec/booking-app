@@ -68,8 +68,6 @@ export type WizardProfile = {
  * step edits. The step spreads this in so it can save through the same endpoint
  * the settings page uses without inventing a second, laxer contract.
  */
-export type WizardSchedulingBase = Record<string, unknown>;
-
 export type WizardData = {
   businessName: string;
   currency: string;
@@ -88,7 +86,6 @@ export type WizardData = {
   /** Public booking path; the origin is read from the browser. */
   bookingPath: string;
   openingHours: WizardOpeningHour[];
-  schedulingBase: WizardSchedulingBase;
   services: WizardService[];
   workers: WizardWorker[];
   /** False once the signed-in user already has a worker profile here. */

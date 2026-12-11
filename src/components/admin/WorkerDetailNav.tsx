@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   CalendarClock,
   LayoutDashboard,
   Scissors,
   UserRound,
 } from "lucide-react";
-import { cn } from "~/lib/utils";
+import { SectionTabs, type SectionTab } from "~/components/admin/SectionTabs";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
 
 export function WorkerDetailNav({
@@ -20,10 +18,9 @@ export function WorkerDetailNav({
   canManageProfile: boolean;
   canManageSchedule: boolean;
 }) {
-  const pathname = usePathname();
   const scopedAdminPath = useAdminPath();
   const base = scopedAdminPath(`djelatnici/${userId}`);
-  const items = [
+  const tabs: SectionTab[] = [
     { label: "Pregled", href: base, icon: LayoutDashboard },
     ...(canManageProfile
       ? [
@@ -46,23 +43,10 @@ export function WorkerDetailNav({
       : []),
   ];
   return (
-    <nav className="-mx-0.5 flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {items.map((item) => {
-        const active = pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex min-w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-background hover:text-foreground",
-              active && "bg-background text-foreground shadow-sm",
-            )}
-          >
-            <item.icon className="size-4 shrink-0" />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <SectionTabs
+      tabs={tabs}
+      ariaLabel="Odjeljci djelatnika"
+      className="-mx-0.5"
+    />
   );
 }

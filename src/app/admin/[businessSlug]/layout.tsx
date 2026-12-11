@@ -9,6 +9,7 @@ import {
 import { SessionProvider } from "next-auth/react";
 import { Toaster } from "react-hot-toast";
 import { TaskCenterProvider } from "~/components/task-center";
+import { CommandPaletteProvider } from "~/components/admin/command-palette";
 import { ThemeProvider } from "~/components/theme-provider";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { auth } from "~/server/auth";
@@ -16,12 +17,10 @@ import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { PlanStatusBanner } from "~/components/billing/PlanStatusBanner";
 import { getSetupWizardSummary } from "~/lib/setup-wizard/status";
-import {
-  activeNotificationLocationIds,
-  notificationLocationIds,
-} from "~/lib/notifications/access";
+import { activeNotificationLocationIds } from "~/lib/notifications/access";
 import { countUnseenNotificationFailures } from "~/lib/notifications/failures";
 import { prisma } from "~/lib/prisma";
+import { navCapabilities } from "~/lib/admin/capabilities";
 
 export default async function BusinessDashboardLayout({
   children,
@@ -63,6 +62,10 @@ export default async function BusinessDashboardLayout({
     notificationLocations,
   );
 
+  // Resolved once, then handed to every menu: the sidebar and the command
+  // palette must never disagree about what this person is allowed to open.
+  const capabilities = navCapabilities(context);
+
   return (
     <SessionProvider>
       <ThemeProvider
@@ -73,68 +76,51 @@ export default async function BusinessDashboardLayout({
       >
         <TaskCenterProvider>
           <SidebarProvider className="dashboard-theme h-svh overflow-hidden">
-            <AppSidebar
-              user={session.user}
+            <CommandPaletteProvider
               businessSlug={context.business.slug}
-              businessName={context.business.name}
               locations={context.locations}
               canUseAllLocations={canUseAllLocations}
-              canManageTeam={hasAtAnyLocation(PERMISSIONS.WORKERS_VIEW)}
-              canManageSchedules={hasAtAnyLocation(
-                PERMISSIONS.SCHEDULES_MANAGE,
-              )}
-              canViewClients={hasAtAnyLocation(PERMISSIONS.CLIENTS_VIEW)}
-              canViewWaitlist={canViewWaitlist}
-              waitlistOpenCount={waitlistOpenCount}
-              canViewNotifications={notificationLocationIds(context).length > 0}
-              notificationFailureCount={notificationFailureCount}
-              canManageSettings={hasAtAnyLocation(
-                PERMISSIONS.LOCATION_SETTINGS_MANAGE,
-              )}
-              canManageServices={hasAtAnyLocation(PERMISSIONS.SERVICES_MANAGE)}
-              canManageBusinessSettings={hasPermission(
-                context.actor,
-                PERMISSIONS.BUSINESS_SETTINGS_MANAGE,
-                { businessId: context.business.id },
-              )}
-              canManageLocations={
-                hasAtAnyLocation(PERMISSIONS.LOCATION_SETTINGS_MANAGE) ||
-                hasPermission(context.actor, PERMISSIONS.LOCATIONS_CREATE, {
-                  businessId: context.business.id,
-                })
-              }
-              canManagePermissions={hasAtAnyLocation(
-                PERMISSIONS.PERMISSIONS_MANAGE,
-              )}
-              canManageTransfers={hasAtAnyLocation(
-                PERMISSIONS.TRANSFERS_CREATE,
-              )}
-              setupWizard={
-                wizard?.active
-                  ? {
-                      requiredRemaining: wizard.requiredRemaining,
-                      resolvedTasks: wizard.resolvedTasks,
-                      totalTasks: wizard.totalTasks,
-                    }
-                  : null
-              }
-            />
-            <SidebarInset className="min-w-0 max-w-full overflow-hidden">
-              <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background lg:h-16 lg:border-b-0 lg:bg-transparent">
-                <div className="flex min-w-0 flex-1 items-center gap-2 px-3 sm:px-4">
-                  <SidebarTrigger className="-ml-1 size-9 shrink-0 lg:size-7" />
-                  <Separator orientation="vertical" className="h-4 shrink-0" />
-                  <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
+              capabilities={capabilities}
+            >
+              <AppSidebar
+                user={session.user}
+                businessSlug={context.business.slug}
+                businessName={context.business.name}
+                locations={context.locations}
+                canUseAllLocations={canUseAllLocations}
+                capabilities={capabilities}
+                waitlistOpenCount={waitlistOpenCount}
+                notificationFailureCount={notificationFailureCount}
+                setupWizard={
+                  wizard?.active
+                    ? {
+                        requiredRemaining: wizard.requiredRemaining,
+                        resolvedTasks: wizard.resolvedTasks,
+                        totalTasks: wizard.totalTasks,
+                      }
+                    : null
+                }
+              />
+              <SidebarInset className="min-w-0 max-w-full overflow-hidden">
+                <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background lg:h-16 lg:border-b-0 lg:bg-transparent">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 px-3 sm:px-4">
+                    <SidebarTrigger className="-ml-1 size-9 shrink-0 lg:size-7" />
+                    <Separator
+                      orientation="vertical"
+                      className="h-4 shrink-0"
+                    />
+                    <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
+                  </div>
+                </header>
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 pt-4 sm:px-4 md:pt-2">
+                  <PlanStatusBanner
+                    businessId={context.business.id}
+                    userId={session.user.id}
+                  />
+                  {children}
                 </div>
-              </header>
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 pt-4 sm:px-4 md:pt-2">
-                <PlanStatusBanner
-                  businessId={context.business.id}
-                  userId={session.user.id}
-                />
-                {children}
-              </div>
-            </SidebarInset>
+              </SidebarInset>
+            </CommandPaletteProvider>
           </SidebarProvider>
         </TaskCenterProvider>
         <Toaster />

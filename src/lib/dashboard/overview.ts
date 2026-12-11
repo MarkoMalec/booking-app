@@ -768,8 +768,8 @@ export async function getDashboardOverview(
       waitlistModeLabel: waitlistSettings
         ? WAITLIST_MODE_LABELS[waitlistSettings.waitlistMode].name
         : null,
-      emailSettingsHref: path("postavke/poslovanje/email-predlosci"),
-      waitlistSettingsHref: path("postavke/poslovanje/raspored"),
+      emailSettingsHref: path("postavke/poslovanje/poruke/automatizacija"),
+      waitlistSettingsHref: path("postavke/lokacija/lista-cekanja"),
     },
     team,
     load,

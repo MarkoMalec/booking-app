@@ -11,6 +11,7 @@ import {
   appScreenshots,
 } from "~/components/landing/app-screenshot";
 import { Eyebrow } from "~/components/landing/eyebrow";
+import { PINNABLE } from "~/components/landing/rhythm-chapters";
 import { TitleH2 } from "~/components/ui/title-h2";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -27,7 +28,9 @@ export function ScheduleCinema() {
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
+      mm.add({ motion: MOTION_OK, handoff: PINNABLE }, (context) => {
+        if (!context.conditions?.motion) return;
+
         const timeline = gsap.timeline({
           defaults: { ease: "none" },
           scrollTrigger: {
@@ -68,6 +71,83 @@ export function ScheduleCinema() {
             },
             0.74,
           );
+
+        if (!context.conditions.handoff) return;
+
+        /* Handoff: the screen dims to green, then the bezel grows into the
+           exact rect of the RhythmChapters panel, which takes over in place
+           as its own pin begins. Layout offsets ignore the zoom transform,
+           so this is the frame's resting rect. */
+        const frame = rootRef.current!.querySelector<HTMLElement>(
+          "[data-cinema-frame]",
+        )!;
+        const room =
+          rootRef.current!.querySelector<HTMLElement>("[data-cinema-room]")!;
+        /* One proxy drives the room, redrawn from its two progresses on every
+           update — so scrubbing either way, or a refresh mid-handoff, always
+           lands on exactly one state. */
+        const handoff = { dim: 0, grow: 0 };
+        const drawRoom = () => {
+          const { dim, grow } = handoff;
+          const top = frame.offsetTop - room.offsetTop;
+          const left = frame.offsetLeft - room.offsetLeft;
+          const bottom = room.offsetHeight - top - frame.offsetHeight;
+          const right = room.offsetWidth - left - frame.offsetWidth;
+          const px = (value: number) => `${Math.max(0, value) * (1 - grow)}px`;
+          room.style.clipPath = `inset(${px(top)} ${px(right)} ${px(bottom)} ${px(left)} round ${48 + 8 * grow}px)`;
+          room.style.opacity = String(dim);
+          room.style.visibility = dim > 0 ? "visible" : "hidden";
+        };
+        drawRoom();
+        /* Layout (and so the frame rect) changes on resize. */
+        ScrollTrigger.addEventListener("refresh", drawRoom);
+
+        timeline
+          .fromTo(
+            "[data-cinema-chip]",
+            { autoAlpha: 1, y: 0 },
+            {
+              autoAlpha: 0,
+              y: -16,
+              duration: 0.12,
+              stagger: 0.04,
+              immediateRender: false,
+            },
+            1.08,
+          )
+          .fromTo(
+            handoff,
+            { dim: 0 },
+            {
+              dim: 1,
+              duration: 0.18,
+              ease: "power1.inOut",
+              immediateRender: false,
+              onUpdate: drawRoom,
+            },
+            1.12,
+          )
+          .fromTo(
+            handoff,
+            { grow: 0 },
+            {
+              grow: 1,
+              duration: 0.5,
+              ease: "power3.inOut",
+              immediateRender: false,
+              onUpdate: drawRoom,
+            },
+            1.3,
+          )
+          /* Hold the handed-over room for a beat before the pin swaps. */
+          .to({}, { duration: 0.12 });
+
+        return () => {
+          ScrollTrigger.removeEventListener("refresh", drawRoom);
+          room.style.clipPath = "";
+          room.style.opacity = "";
+          room.style.visibility = "";
+        };
       });
 
       return () => mm.revert();
@@ -80,17 +160,18 @@ export function ScheduleCinema() {
       ref={rootRef}
       id="mogucnosti"
       aria-labelledby="cinema-title"
-      className="relative h-[260vh]"
+      className="relative h-[260vh] lg:h-[330vh]"
     >
       <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden">
-        <div
-          className="pointer-events-none absolute -left-40 top-1/3 h-[32rem] w-[32rem] rounded-full bg-[#d86f3d]/10 blur-[110px]"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-40 top-0 h-[38rem] w-[38rem] rounded-full bg-[#9ab9ae]/25 blur-[130px]"
-          aria-hidden="true"
-        />
+        {/* Masked so the blurred glows fade in, instead of being clipped into a hard band at the top. */}
+        <div className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12rem)]" aria-hidden="true">
+          <div
+            className="absolute -left-40 top-1/3 h-[32rem] w-[32rem] rounded-full bg-[#d86f3d]/10 blur-[110px]"
+          />
+          <div
+            className="absolute -right-40 top-0 h-[38rem] w-[38rem] rounded-full bg-[#9ab9ae]/25 blur-[130px]"
+          />
+        </div>
 
         <div
           data-cinema-headline
@@ -143,6 +224,13 @@ export function ScheduleCinema() {
             Jedan pogled. Cijeli dan.
           </div>
         </div>
+
+        {/* Same rect and colour as the RhythmChapters panel — the handoff. */}
+        <div
+          data-cinema-room
+          className="invisible absolute inset-x-4 inset-y-0 z-20 my-auto h-[min(calc(100svh-9rem),48rem)] bg-[#183126]"
+          aria-hidden="true"
+        />
       </div>
     </section>
   );

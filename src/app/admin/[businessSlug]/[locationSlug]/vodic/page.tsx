@@ -4,8 +4,6 @@ import { SetupWizard } from "~/components/setup-wizard/SetupWizard";
 import type { WizardData, WizardWorker } from "~/components/setup-wizard/types";
 import { Button } from "~/components/ui/button";
 import { adminPath } from "~/lib/admin/routes";
-import { hasPermission } from "~/lib/authorization/check";
-import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { brandIdentityFromSettings } from "~/lib/branding/identity";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
@@ -16,7 +14,6 @@ import {
   setupWizardLocation,
 } from "~/lib/setup-wizard/status";
 import { normalizeWeek } from "~/lib/setup-wizard/week";
-import { waitlistSettingsFrom } from "~/lib/waitlist/settings";
 
 /**
  * "Vodič za postavljanje".
@@ -143,12 +140,6 @@ export default async function SetupWizardPage() {
 
   const locationSettings = locationRow.settings;
   if (!locationSettings) notFound();
-  const waitlist = waitlistSettingsFrom(locationSettings);
-  const canManageBookingIntervals = hasPermission(
-    context.actor,
-    PERMISSIONS.BOOKING_INTERVALS_MANAGE,
-    { businessId, locationId: location.id },
-  );
 
   const data: WizardData = {
     businessName: settings.businessName,
@@ -173,25 +164,6 @@ export default async function SetupWizardPage() {
     },
     bookingPath: `/book/${encodeURIComponent(context.business.slug)}/${encodeURIComponent(locationRow.slug)}`,
     openingHours: normalizeWeek(locationRow.openingHours),
-    // Everything `businessSettingsSchema` requires except the opening hours the
-    // step itself edits, so saving from the guide leaves the rest as it was.
-    schedulingBase: {
-      timezone: locationRow.timezone,
-      bookingHorizonDays: locationSettings.bookingHorizonDays,
-      minimumLeadMinutes: locationSettings.minimumLeadMinutes,
-      onlineBookingSlotMode: locationSettings.onlineBookingSlotMode,
-      multiServiceBookingMode: locationSettings.multiServiceBookingMode,
-      maxInterServiceWaitMinutes: locationSettings.maxInterServiceWaitMinutes,
-      ...waitlist,
-      ...(canManageBookingIntervals
-        ? { slotIntervalMinutes: locationSettings.slotIntervalMinutes }
-        : {}),
-      closures: locationRow.closures.map((closure) => ({
-        startsAt: closure.startsAt.toISOString(),
-        endsAt: closure.endsAt.toISOString(),
-        ...(closure.reason ? { reason: closure.reason } : {}),
-      })),
-    },
     services: services.map((service) => ({
       id: service.id,
       name: service.name,

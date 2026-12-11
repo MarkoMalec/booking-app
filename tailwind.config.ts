@@ -55,6 +55,15 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       colors: {
+        // Sloth brand palette, shared by the landing page and the portal.
+        sloth: {
+          ink: "#183126",
+          moss: "#315744",
+          clay: "#d86f3d",
+          cream: "#F7EEE2",
+          sand: "#f3ecdd",
+          sage: "#9ab9ae",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {
@@ -105,6 +114,10 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+      },
+      boxShadow: {
+        // One soft lift for every portal card.
+        portal: "0 1px 2px rgba(24,49,38,0.04), 0 12px 32px -16px rgba(24,49,38,0.16)",
       },
       translate: {
         '101': '101%',

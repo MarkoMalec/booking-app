@@ -16,10 +16,9 @@ import type { WizardStepProps } from "../types";
  * Working hours for the location.
  *
  * Saved through `/api/admin/scheduling/settings`, the same endpoint the
- * Postavke page uses. Everything that page can set and this step deliberately
- * does not — booking horizon, lead time, waiting list — travels along
- * untouched in `schedulingBase`, so passing through the guide never silently
- * resets a setting the owner has already tuned.
+ * Postavke pages use. That endpoint writes only the keys it is given, so the
+ * step sends the week and nothing else: booking horizon, lead time and the
+ * waiting list are not mentioned here and therefore cannot be reset here.
  */
 export function HoursStep({ data, done, onSaved }: WizardStepProps) {
   const [week, setWeek] = useState<DayHours[]>(() =>
@@ -39,7 +38,6 @@ export function HoursStep({ data, done, onSaved }: WizardStepProps) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...data.schedulingBase,
           openingHours: week.map(
             ({ dayOfWeek, opensAt, closesAt, isClosed }) => ({
               dayOfWeek,

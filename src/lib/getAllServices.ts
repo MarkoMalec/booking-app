@@ -56,7 +56,7 @@ export async function getAllServices(
   return services.map((service) => ({
     id: service.id,
     name: service.name,
-    color: "#bbdc00",
+    color: service.color,
     duration:
       ("locations" in service && service.locations[0]?.durationOverride) ??
       service.duration,

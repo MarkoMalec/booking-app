@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "~/lib/prisma";
-import { businessSettingsSchema } from "~/lib/scheduling/contracts";
+import { businessSettingsPatchSchema } from "~/lib/scheduling/contracts";
 import { requireLocationPermission } from "~/lib/api/authorization";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { hasPermission } from "~/lib/authorization/check";
@@ -44,7 +44,7 @@ export async function PUT(request: NextRequest) {
   const businessId = access.context.business.id;
   const locationId = access.location.id;
 
-  const parsed = businessSettingsSchema.safeParse(await request.json());
+  const parsed = businessSettingsPatchSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid scheduling settings.", issues: parsed.error.flatten() },
@@ -75,16 +75,25 @@ export async function PUT(request: NextRequest) {
     );
   }
 
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: parsed.data.timezone }).format();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid IANA timezone." },
-      { status: 400 },
-    );
+  if (parsed.data.timezone !== undefined) {
+    try {
+      new Intl.DateTimeFormat("en", {
+        timeZone: parsed.data.timezone,
+      }).format();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid IANA timezone." },
+        { status: 400 },
+      );
+    }
   }
 
-  const { openingHours, closures, ...settings } = parsed.data;
+  const { openingHours, closures, timezone, ...settings } = parsed.data;
+  // Only the keys the caller actually sent are written, so a page that edits
+  // opening hours cannot silently reset the waiting list it never showed.
+  const bookingSettings = Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => value !== undefined),
+  );
   const saved = await prisma.$transaction(async (transaction) => {
     const workerIds = await transaction.worker.findMany({
       where: {
@@ -108,51 +117,42 @@ export async function PUT(request: NextRequest) {
     for (const worker of workerIds) {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(20260825, ${worker.id}::integer)`;
     }
-    await transaction.location.update({
-      where: { id: locationId },
-      data: { timezone: settings.timezone },
-    });
-    const bookingSettings = {
-      bookingHorizonDays: settings.bookingHorizonDays,
-      minimumLeadMinutes: settings.minimumLeadMinutes,
-      onlineBookingSlotMode: settings.onlineBookingSlotMode,
-      multiServiceBookingMode: settings.multiServiceBookingMode,
-      maxInterServiceWaitMinutes: settings.maxInterServiceWaitMinutes,
-      clientCancellationEnabled: settings.clientCancellationEnabled,
-      clientCancellationCutoffMinutes: settings.clientCancellationCutoffMinutes,
-      waitlistEnabled: settings.waitlistEnabled,
-      waitlistMode: settings.waitlistMode,
-      waitlistResponseMinutes: settings.waitlistResponseMinutes,
-      waitlistMaxOffersPerSlot: settings.waitlistMaxOffersPerSlot,
-      waitlistMaxPerClient: settings.waitlistMaxPerClient,
-      ...(settings.slotIntervalMinutes === undefined
-        ? {}
-        : { slotIntervalMinutes: settings.slotIntervalMinutes }),
-    };
-    await transaction.locationSettings.upsert({
-      where: { locationId },
-      create: { businessId, locationId, ...bookingSettings },
-      update: bookingSettings,
-    });
-    await transaction.locationOpeningHour.deleteMany({
-      where: { locationId },
-    });
-    await transaction.locationOpeningHour.createMany({
-      data: openingHours.map((entry) => ({
-        locationId,
-        ...entry,
-      })),
-    });
-    await transaction.locationClosure.deleteMany({
-      where: { locationId },
-    });
-    if (closures.length) {
-      await transaction.locationClosure.createMany({
-        data: closures.map((entry) => ({
+    if (timezone !== undefined) {
+      await transaction.location.update({
+        where: { id: locationId },
+        data: { timezone },
+      });
+    }
+    if (Object.keys(bookingSettings).length > 0) {
+      await transaction.locationSettings.upsert({
+        where: { locationId },
+        create: { businessId, locationId, ...bookingSettings },
+        update: bookingSettings,
+      });
+    }
+    if (openingHours !== undefined) {
+      await transaction.locationOpeningHour.deleteMany({
+        where: { locationId },
+      });
+      await transaction.locationOpeningHour.createMany({
+        data: openingHours.map((entry) => ({
           locationId,
           ...entry,
         })),
       });
+    }
+    if (closures !== undefined) {
+      await transaction.locationClosure.deleteMany({
+        where: { locationId },
+      });
+      if (closures.length) {
+        await transaction.locationClosure.createMany({
+          data: closures.map((entry) => ({
+            locationId,
+            ...entry,
+          })),
+        });
+      }
     }
     return transaction.location.findUniqueOrThrow({
       where: { id: locationId },

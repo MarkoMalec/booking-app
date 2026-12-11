@@ -72,7 +72,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
       "Označite dane u kojima radite i upišite od kada do kada. Kasnije to mijenjate kad god želite.",
     where: {
       label: "Postavke → Radno vrijeme i dostupnost",
-      path: "postavke/poslovanje/raspored",
+      path: "postavke/lokacija/radno-vrijeme",
     },
   },
   {

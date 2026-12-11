@@ -26,7 +26,7 @@ function MarqueeRow({ outlined }: { outlined: boolean }) {
           {marqueeWords.map((word) => (
             <span key={word} className="flex items-center">
               <span
-                className={`px-5 text-[clamp(2.6rem,6vw,5.5rem)] font-semibold leading-none tracking-[-0.05em] sm:px-8 ${
+                className={`px-5 text-[clamp(3.4rem,8vw,7.5rem)] font-semibold leading-none tracking-[-0.05em] sm:px-8 ${
                   outlined ? "text-transparent" : "text-[#183126]"
                 }`}
                 style={
@@ -57,48 +57,58 @@ export function TempoMarquee() {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const rows = gsap.utils.toArray<HTMLElement>("[data-marquee-row]");
-        rows.forEach((row, index) => {
-          if (index % 2 === 0) {
-            gsap.to(row, {
-              xPercent: -25,
-              ease: "none",
-              duration: 42,
-              repeat: -1,
-            });
-          } else {
-            gsap.fromTo(
-              row,
-              { xPercent: -25 },
-              { xPercent: 0, ease: "none", duration: 42, repeat: -1 },
-            );
-          }
-        });
+        const loops = rows.map((row, index) =>
+          index % 2 === 0
+            ? gsap.to(row, {
+                xPercent: -25,
+                ease: "none",
+                duration: 42,
+                repeat: -1,
+              })
+            : gsap.fromTo(
+                row,
+                { xPercent: -25 },
+                { xPercent: 0, ease: "none", duration: 42, repeat: -1 },
+              ),
+        );
 
-        // Scroll velocity leans the whole ribbon, then it settles back.
+        // Scroll velocity leans the ribbon and speeds it up; quickTo keeps one
+        // live tween chasing the target so it follows the scroll without jumps.
         const skewed = rootRef.current!.querySelector("[data-marquee-skew]");
-        const proxy = { skew: 0 };
-        const clampSkew = gsap.utils.clamp(-6, 6);
-        const setSkew = gsap.quickSetter(skewed, "skewX", "deg") as (
-          value: number,
-        ) => void;
+        const state = { speed: 1 };
+        const clampSkew = gsap.utils.clamp(-12, 12);
+        const skewTo = gsap.quickTo(skewed, "skewX", {
+          duration: 0.5,
+          ease: "power3",
+        });
+        const speedTo = gsap.quickTo(state, "speed", {
+          duration: 0.6,
+          ease: "power3",
+          onUpdate: () => {
+            for (const loop of loops) loop.timeScale(state.speed);
+          },
+        });
+        // onUpdate stops firing when scrolling stops, so settle explicitly.
+        const settle = gsap
+          .delayedCall(0.12, () => {
+            skewTo(0);
+            speedTo(1);
+          })
+          .pause();
 
         const trigger = ScrollTrigger.create({
           onUpdate: (self) => {
-            const skew = clampSkew(self.getVelocity() / -350);
-            if (Math.abs(skew) > Math.abs(proxy.skew)) {
-              proxy.skew = skew;
-              gsap.to(proxy, {
-                skew: 0,
-                duration: 0.9,
-                ease: "power3",
-                overwrite: true,
-                onUpdate: () => setSkew(proxy.skew),
-              });
-            }
+            const velocity = self.getVelocity();
+            skewTo(clampSkew(velocity / -120));
+            speedTo(1 + Math.min(Math.abs(velocity) / 400, 6));
+            settle.restart(true);
           },
         });
 
-        return () => trigger.kill();
+        return () => {
+          trigger.kill();
+          settle.kill();
+        };
       });
 
       return () => mm.revert();
@@ -110,7 +120,7 @@ export function TempoMarquee() {
     <section
       ref={rootRef}
       aria-hidden="true"
-      className="relative -my-6 overflow-hidden py-14 sm:py-20"
+      className="relative -mb-6 -mt-12 overflow-hidden pb-14 pt-4 sm:mt-0 sm:pb-20 sm:pt-6"
     >
       <div
         data-marquee-skew

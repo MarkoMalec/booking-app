@@ -10,20 +10,30 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 
 import { Title } from "~/components/ui/title";
+import { cn } from "~/lib/utils";
+import { createVideoFrameScrubber } from "~/lib/video-frame-scrubber";
 
 const DEFAULT_FRAME_RATE = 24;
 const DEFAULT_FRAME_COUNT = 180;
-const DEFAULT_SOURCE_WIDTH = 1920;
-const DEFAULT_SOURCE_HEIGHT = 1080;
-const DEFAULT_SLOTH_HEAD_Y = 250;
+// const DEFAULT_SOURCE_WIDTH = 1920;
+// const DEFAULT_SOURCE_HEIGHT = 1080;
+const DEFAULT_SOURCE_WIDTH = 3840;
+const DEFAULT_SOURCE_HEIGHT = 2160;
+const DEFAULT_SLOTH_HEAD_Y = 500;
+// Retain the 4K subject pixels, omitting empty margins from video decoding.
+const DEFAULT_VIDEO_CROP = { x: 1280, y: 128, width: 1280, height: 1920 };
 const DEFAULT_POSTER_SRC = "/assets/sloth-poses/center-newer.jpg";
+const DEFAULT_VIDEO_POSTER_SRC =
+  "/assets/sloth-poses/sloth-cursor-loop-transparent-poster.webp";
 const DEFAULT_VIDEO_SOURCES = [
   {
-    src: "/assets/videos/sloth-cursor-loop-fullhd.mp4",
-    type: "video/mp4",
+    // Every frame is a keyframe, allowing rapid seeks in either direction.
+    src: "/assets/videos/sloth-cursor-loop-transparent-scrub.webm",
+    type: "video/webm",
   },
 ] as const;
 const FULL_TURN = Math.PI * 2;
@@ -79,6 +89,20 @@ export type SlothHeroProps = {
   slothHeadY?: number;
   posterSrc?: string;
   videoSources?: readonly SlothVideoSource[];
+  videoCrop?: { x: number; y: number; width: number; height: number };
+  /** Section and sloth-frame classes, merged over the defaults. */
+  className?: string;
+  frameClassName?: string;
+  /**
+   * Custom content. Any of these replaces the default hero copy. Pointer
+   * events inside still bubble to the section, so the head keeps tracking.
+   * - `behind`: full-hero layer painted under the sloth.
+   * - `children`: full-hero layer over the sloth (pointer-events off; opt in per element).
+   * - `belly`: centered on the sloth's belly, scaling with the sloth.
+   */
+  behind?: ReactNode;
+  children?: ReactNode;
+  belly?: ReactNode;
 };
 
 export function SlothHero({
@@ -89,10 +113,24 @@ export function SlothHero({
   slothHeadY = DEFAULT_SLOTH_HEAD_Y,
   posterSrc = DEFAULT_POSTER_SRC,
   videoSources = DEFAULT_VIDEO_SOURCES,
+  videoCrop = videoSources === DEFAULT_VIDEO_SOURCES
+    ? DEFAULT_VIDEO_CROP
+    : undefined,
+  className,
+  frameClassName,
+  behind,
+  children,
+  belly,
 }: SlothHeroProps = {}) {
+  const hasCustomContent = Boolean(behind ?? children ?? belly);
+  const frameClasses = cn("relative w-full max-w-[1500px]", frameClassName);
   const loopDuration = frameCount / frameRate;
   const heroRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const videoFrameRef = useRef<HTMLDivElement>(null);
+  const scrubberRef = useRef<ReturnType<typeof createVideoFrameScrubber> | null>(
+    null,
+  );
   const pointerRef = useRef({ x: 0, y: 0 });
   const frameRef = useRef<number | null>(null);
   const motionFrameRef = useRef<number | null>(null);
@@ -152,14 +190,7 @@ export function SlothHero({
             playheadRef.current.time,
             loopDuration,
           );
-          const frameTime = Math.min(
-            loopDuration - 1 / frameRate,
-            Math.round(wrappedTime * frameRate) / frameRate,
-          );
-
-          if (Math.abs(video.currentTime - frameTime) > 0.01) {
-            video.currentTime = frameTime;
-          }
+          scrubberRef.current?.seek(Math.round(wrappedTime * frameRate));
         },
       });
     },
@@ -173,7 +204,8 @@ export function SlothHero({
     const video = videoRef.current;
     if (!hero || !video) return;
 
-    const videoRect = video.getBoundingClientRect();
+    const videoRect = videoFrameRef.current?.getBoundingClientRect();
+    if (!videoRect) return;
     const coverScale = Math.max(
       videoRect.width / sourceWidth,
       videoRect.height / sourceHeight,
@@ -336,6 +368,9 @@ export function SlothHero({
     setCurrentDirection("center");
     setIsTracking(false);
     tweenRef.current?.kill();
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    scrubberRef.current?.cancel();
   };
 
   const handleVideoReady = useCallback(() => {
@@ -343,27 +378,39 @@ export function SlothHero({
     if (!video || isVideoReadyRef.current) return;
 
     isVideoReadyRef.current = true;
-    video.currentTime = 0;
+    scrubberRef.current?.seek(0);
     playheadRef.current.time = 0;
   }, []);
 
   useEffect(() => {
     const video = videoRef.current;
+    if (!video) return;
 
-    video?.addEventListener("loadedmetadata", handleVideoReady);
-    if (video && video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    const scrubber = createVideoFrameScrubber(video, frameRate, frameCount);
+    scrubberRef.current = scrubber;
+    isVideoReadyRef.current = false;
+
+    video.addEventListener("loadeddata", handleVideoReady);
+    video.addEventListener("canplay", handleVideoReady);
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       handleVideoReady();
     }
 
     return () => {
-      video?.removeEventListener("loadedmetadata", handleVideoReady);
+      video.removeEventListener("loadeddata", handleVideoReady);
+      video.removeEventListener("canplay", handleVideoReady);
+      scrubber.dispose();
+      scrubberRef.current = null;
+      isVideoReadyRef.current = false;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
       if (motionFrameRef.current !== null) {
         cancelAnimationFrame(motionFrameRef.current);
       }
+      motionFrameRef.current = null;
       tweenRef.current?.kill();
     };
-  }, [handleVideoReady]);
+  }, [frameCount, frameRate, handleVideoReady]);
 
   useEffect(() => {
     if (motionStatus !== "active") return;
@@ -380,34 +427,56 @@ export function SlothHero({
   }, [handleDeviceOrientation, motionStatus, resetMotionCenter]);
 
   return (
+    <>
     <section
       ref={heroRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative isolate min-h-[820px] overflow-hidden pt-16 text-[#183126] [--cursor-x:75%] [--cursor-y:35%] sm:overflow-visible lg:max-h-[1100px] lg:min-h-[1080px]"
+      className={cn(
+        "relative isolate min-h-[820px] overflow-hidden pt-16 text-[#183126] [--cursor-x:75%] [--cursor-y:35%] sm:overflow-visible lg:max-h-[1100px] lg:min-h-[1080px]",
+        className,
+      )}
     >
+      {behind && (
+        <div className="pointer-events-none absolute inset-0">{behind}</div>
+      )}
       <div
         role="img"
         aria-label="Sloth character that smoothly follows the cursor"
         data-direction={direction}
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          preload="auto"
-          poster={posterSrc}
-          disablePictureInPicture
-          tabIndex={-1}
-          aria-hidden="true"
-          className="w-full max-w-[1500px] rounded-2xl border"
-          // className="absolute bottom-5 left-[70%] h-[100%] h-auto w-[180%] max-w-none -translate-x-1/2 select-none mix-blend-multiply sm:bottom-[-250px] sm:left-0 sm:right-0 sm:top-[unset] sm:h-full sm:min-h-[1080px] sm:w-full sm:max-w-full sm:translate-x-0 sm:object-cover sm:object-center"
+        <div
+          ref={videoFrameRef}
+          className={frameClasses}
+          style={{ aspectRatio: `${sourceWidth} / ${sourceHeight}` }}
         >
-          {videoSources.map((source) => (
-            <source key={source.src} src={source.src} type={source.type} />
-          ))}
-        </video>
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            preload="auto"
+            poster={
+              videoSources === DEFAULT_VIDEO_SOURCES
+                ? DEFAULT_VIDEO_POSTER_SRC
+                : posterSrc
+            }
+            disablePictureInPicture
+            tabIndex={-1}
+            aria-hidden="true"
+            className="absolute"
+            style={{
+              left: `${((videoCrop?.x ?? 0) / sourceWidth) * 100}%`,
+              top: `${((videoCrop?.y ?? 0) / sourceHeight) * 100}%`,
+              width: `${((videoCrop?.width ?? sourceWidth) / sourceWidth) * 100}%`,
+              height: `${((videoCrop?.height ?? sourceHeight) / sourceHeight) * 100}%`,
+            }}
+          >
+            {videoSources.map((source) => (
+              <source key={source.src} src={source.src} type={source.type} />
+            ))}
+          </video>
+        </div>
         <Image
           src={posterSrc}
           alt=""
@@ -420,10 +489,12 @@ export function SlothHero({
         />
       </div>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3ecdd] via-[#f3ecdd]/20 to-transparent sm:hidden"
-      />
+      {!hasCustomContent && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3ecdd] via-[#f3ecdd]/20 to-transparent sm:hidden"
+        />
+      )}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden [background:linear-gradient(90deg,rgba(243,236,221,0.98)_0%,rgba(243,236,221,0.88)_25%,rgba(243,236,221,0.28)_42%,rgba(243,236,221,0)_58%)] sm:hidden"
@@ -433,6 +504,29 @@ export function SlothHero({
         className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 [background:radial-gradient(360px_circle_at_var(--cursor-x)_var(--cursor-y),rgba(255,255,255,0.36),transparent_72%)] motion-reduce:hidden ${isTracking ? "lg:opacity-100" : ""}`}
       /> */}
 
+      {hasCustomContent ? (
+        <>
+          {children && (
+            <div className="pointer-events-none absolute inset-0 z-10">
+              {children}
+            </div>
+          )}
+          {belly && (
+            // Same box as the video frame, so the anchor scales with the sloth.
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+              <div
+                className={frameClasses}
+                style={{ aspectRatio: `${sourceWidth} / ${sourceHeight}` }}
+              >
+                {/* 64%: belly height in the 4K frame (crop top 128 + ~1250 into the subject). */}
+                <div className="absolute left-1/2 top-[64%] -translate-x-1/2 -translate-y-1/2">
+                  {belly}
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
       <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[920px] sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
         <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-center">
           {/* <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
@@ -501,14 +595,23 @@ export function SlothHero({
           </div>
         </div>
       </div>
+      )}
 
+
+      {/* <div className="absolute bottom-8 right-8 z-20 hidden items-center gap-3 rounded-full border border-[#183126]/10 bg-white/60 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#183126]/65 shadow-sm backdrop-blur-md lg:flex">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#d86f3d]" />
+        Pomakni pokazivač — gleda te
+      </div> */}
+    </section>
+
+      {/* Outside the section: its `isolate` would trap z-50 below the sections that follow. */}
       {motionStatus === "idle" && (
         <button
           type="button"
           onClick={() => void enableMotionTracking()}
           aria-label="Uključi praćenje pokretom"
           title="Uključi praćenje pokretom"
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 grid h-14 w-14 place-items-center rounded-full border border-[#183126]/15 bg-white/80 shadow-[0_12px_32px_rgba(24,49,38,0.2)] backdrop-blur-md transition-transform active:scale-95 sm:hidden"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-50 grid h-12 w-12 place-items-center rounded-full border border-[#183126]/15 bg-white/80 shadow-[0_12px_32px_rgba(24,49,38,0.2)] backdrop-blur-md transition-transform active:scale-95 sm:hidden"
         >
           <Image
             src="/assets/icons/rotate.png"
@@ -516,15 +619,10 @@ export function SlothHero({
             width={64}
             height={64}
             aria-hidden="true"
-            className="h-8 w-8 object-contain"
+            className="h-6 w-6 object-contain"
           />
         </button>
       )}
-
-      {/* <div className="absolute bottom-8 right-8 z-20 hidden items-center gap-3 rounded-full border border-[#183126]/10 bg-white/60 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#183126]/65 shadow-sm backdrop-blur-md lg:flex">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#d86f3d]" />
-        Pomakni pokazivač — gleda te
-      </div> */}
-    </section>
+    </>
   );
 }

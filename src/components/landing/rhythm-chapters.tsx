@@ -9,6 +9,7 @@ import {
   AppScreenshot,
   appScreenshots,
 } from "~/components/landing/app-screenshot";
+import { EmberField } from "~/components/landing/ember-field";
 import { Eyebrow } from "~/components/landing/eyebrow";
 import { cn } from "~/lib/utils";
 
@@ -22,7 +23,7 @@ const MOTION_OK = "(prefers-reduced-motion: no-preference)";
  * Everywhere else — narrow, short, or reduced motion — the exact same markup
  * reads as a plain vertical stack.
  */
-const PINNABLE = `(min-width: 1024px) and (min-height: 640px) and ${MOTION_OK}`;
+export const PINNABLE = `(min-width: 1024px) and (min-height: 640px) and ${MOTION_OK}`;
 
 /**
  * Scroll budget per chapter, in timeline units. DWELL is the still moment you
@@ -33,6 +34,12 @@ const PINNABLE = `(min-width: 1024px) and (min-height: 640px) and ${MOTION_OK}`;
 const DWELL = 1;
 const SWAP = 0.62;
 const STEP = DWELL + SWAP;
+
+/**
+ * The pin opens on an empty green room: ScheduleCinema hands over its frame,
+ * grown to exactly this panel, and chapter one arrives into it.
+ */
+const INTRO = 0.55;
 
 /**
  * How far a line travels to clear its mask, in percent of its own height. The
@@ -81,7 +88,7 @@ const chapters = [
   },
 ];
 
-const TIMELINE_LENGTH = (chapters.length - 1) * STEP + DWELL;
+const TIMELINE_LENGTH = INTRO + (chapters.length - 1) * STEP + DWELL;
 
 export function RhythmChapters() {
   const rootRef = useRef<HTMLElement>(null);
@@ -138,24 +145,18 @@ export function RhythmChapters() {
       const softs = (panel: HTMLElement) =>
         gsap.utils.toArray<HTMLElement>(panel.querySelectorAll("[data-soft]"));
 
-      /* Chapter one standing, the rest waiting below their own masks. Every
+      /* Every chapter waiting below its own masks, the room empty. Every
          tween below states both ends explicitly and renders nothing up front,
          so this one function is the single source of the resting state. */
       const setBaseState = () => {
-        panels.forEach((panel, index) => {
-          const standing = index === 0;
-
-          gsap.set(rolls(panel), { yPercent: standing ? 0 : ROLL });
-          gsap.set(softs(panel), {
-            autoAlpha: standing ? 1 : 0,
-            y: standing ? 0 : 20,
-          });
+        gsap.set("[data-intro]", { autoAlpha: 0 });
+        panels.forEach((panel) => {
+          gsap.set(rolls(panel), { yPercent: ROLL });
+          gsap.set(softs(panel), { autoAlpha: 0, y: 20 });
           gsap.set(panel.querySelector("[data-media]"), {
-            clipPath: standing ? "inset(0% 0% 0% 0%)" : "inset(100% 0% 0% 0%)",
+            clipPath: "inset(100% 0% 0% 0%)",
           });
-          gsap.set(panel.querySelector("[data-media-inner]"), {
-            yPercent: standing ? 0 : 8,
-          });
+          gsap.set(panel.querySelector("[data-media-inner]"), { yPercent: 8 });
         });
 
         gsap.set("[data-playhead]", { top: "0%", yPercent: 0 });
@@ -181,7 +182,7 @@ export function RhythmChapters() {
           onUpdate: (self) => {
             /* The index flips at the midpoint of each turn, so the label
                changes while the chapter is still on its way in. */
-            const time = self.progress * TIMELINE_LENGTH;
+            const time = self.progress * TIMELINE_LENGTH - INTRO;
             const next = Math.min(
               panels.length - 1,
               Math.max(0, Math.floor((time + SWAP / 2) / STEP)),
@@ -193,6 +194,81 @@ export function RhythmChapters() {
 
       triggerRef.current = timeline.scrollTrigger ?? null;
 
+      /* The section overlaps the cinema's last screen, so it stays invisible
+         until its own pin begins — the moment the two panels coincide. */
+      const stage = root.querySelector<HTMLElement>("[data-stage]");
+      gsap.set(stage, { visibility: "hidden" });
+      ScrollTrigger.create({
+        trigger: root,
+        start: "top top",
+        end: "max",
+        onToggle: (self) =>
+          gsap.set(stage, { visibility: self.isActive ? "visible" : "hidden" }),
+      });
+
+      /* Intro: the room fills in, then chapter one arrives like any other. */
+      const first = panels[0]!;
+      timeline
+        .fromTo(
+          "[data-intro]",
+          { autoAlpha: 0 },
+          {
+            autoAlpha: 1,
+            duration: INTRO * 0.6,
+            ease: "power1.out",
+            stagger: 0.05,
+            immediateRender: false,
+          },
+          0,
+        )
+        .fromTo(
+          first.querySelector("[data-media]"),
+          { clipPath: "inset(100% 0% 0% 0%)" },
+          {
+            clipPath: "inset(0% 0% 0% 0%)",
+            duration: INTRO * 0.8,
+            ease: "power2.inOut",
+            immediateRender: false,
+          },
+          INTRO * 0.15,
+        )
+        .fromTo(
+          first.querySelector("[data-media-inner]"),
+          { yPercent: 8 },
+          {
+            yPercent: 0,
+            duration: INTRO * 0.8,
+            ease: "power2.inOut",
+            immediateRender: false,
+          },
+          INTRO * 0.15,
+        )
+        .fromTo(
+          rolls(first),
+          { yPercent: ROLL },
+          {
+            yPercent: 0,
+            duration: INTRO * 0.6,
+            ease: "power3.out",
+            stagger: 0.045,
+            immediateRender: false,
+          },
+          INTRO * 0.3,
+        )
+        .fromTo(
+          softs(first),
+          { autoAlpha: 0, y: 20 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: INTRO * 0.5,
+            ease: "power2.out",
+            stagger: 0.05,
+            immediateRender: false,
+          },
+          INTRO * 0.5,
+        );
+
       /* The playhead rides the column rule for the whole pin — one continuous
          read of how far through the three chapters you are. Travelling on
          percentages of the rule and of itself keeps it correct at any height
@@ -203,18 +279,18 @@ export function RhythmChapters() {
         {
           top: "100%",
           yPercent: -100,
-          duration: TIMELINE_LENGTH,
+          duration: TIMELINE_LENGTH - INTRO,
           ease: "none",
           immediateRender: false,
         },
-        0,
+        INTRO,
       );
 
       panels.forEach((panel, index) => {
         if (index === 0) return;
 
         const previous = panels[index - 1]!;
-        const at = index * STEP - SWAP;
+        const at = INTRO + index * STEP - SWAP;
 
         /* Out: the standing chapter rolls up behind its own masks. */
         timeline
@@ -309,7 +385,7 @@ export function RhythmChapters() {
     const trigger = triggerRef.current;
     if (!trigger) return;
 
-    const progress = (index * STEP + DWELL * 0.3) / TIMELINE_LENGTH;
+    const progress = (INTRO + index * STEP + DWELL * 0.3) / TIMELINE_LENGTH;
     window.scrollTo({
       top: trigger.start + (trigger.end - trigger.start) * progress,
       behavior: "smooth",
@@ -322,17 +398,28 @@ export function RhythmChapters() {
     <section
       ref={rootRef}
       aria-labelledby="chapters-title"
-      className={cn("relative", pinned && "h-[340vh]")}
+      className={cn("relative", pinned && "z-10 -mt-[100svh] h-[300vh]")}
     >
-      <div className={cn(pinned && "sticky top-0 h-svh")}>
+      <div
+        data-stage
+        className={cn(
+          pinned &&
+            "sticky top-0 flex h-svh flex-col justify-center bg-[#F7EEE2]",
+        )}
+      >
         <div
           className={cn(
             "relative m-2 overflow-hidden rounded-[2.5rem] bg-[#183126] text-[#f3ecdd] sm:m-4 sm:rounded-[3.5rem]",
             pinned &&
-              "flex h-[calc(100svh-1rem)] flex-col sm:h-[calc(100svh-2rem)]",
+              /* Capped and centred, leaving room above for the fixed site header. */
+              "flex h-[min(calc(100svh-9rem),48rem)] flex-col",
           )}
         >
+          <div data-intro className="absolute inset-0" aria-hidden="true">
+            <EmberField />
+          </div>
           <div
+            data-intro
             className="pointer-events-none absolute inset-0"
             style={{
               backgroundImage:
@@ -340,25 +427,13 @@ export function RhythmChapters() {
             }}
             aria-hidden="true"
           />
-          <div
-            className="pointer-events-none absolute -bottom-48 -right-24 h-[46rem] w-[46rem] bg-[radial-gradient(circle,rgba(216,111,61,0.22),transparent_66%)]"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] bg-[radial-gradient(circle,rgba(154,185,174,0.13),transparent_68%)]"
-            aria-hidden="true"
-          />
 
           {/* Running head */}
           <header
+            data-intro
             className={cn(
               "relative flex flex-col items-start gap-3 border-b border-[#f3ecdd]/10 sm:flex-row sm:items-center sm:justify-between sm:gap-6",
-              /* The site header is fixed over the top of the panel, so the
-                 running head starts below where it floats — by less of a
-                 margin on a short screen, where the spread needs the room. */
-              pinned
-                ? "pb-5 pt-20 lg:pb-6 [@media(min-height:880px)]:pt-24"
-                : "py-6",
+              pinned ? "py-5" : "py-6",
               gutter,
             )}
           >
@@ -366,7 +441,7 @@ export function RhythmChapters() {
               <Eyebrow tone="dark">Tri poglavlja</Eyebrow>
               <h2
                 id="chapters-title"
-                className="text-sm font-medium tracking-[-0.01em] text-[#f3ecdd]/45"
+                className="text-sm font-medium tracking-[-0.01em] text-[#f3ecdd]/60"
               >
                 Jedan sustav, tri navike koje nestanu iz vašeg dana.
               </h2>
@@ -389,7 +464,8 @@ export function RhythmChapters() {
           <div className={cn("relative", pinned && "min-h-0 flex-1")}>
             {pinned ? (
               <div
-                className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#f3ecdd]/10"
+                data-intro
+                className="pointer-events-none absolute inset-y-0 left-[45%] w-px bg-[#f3ecdd]/10"
                 aria-hidden="true"
               >
                 <span
@@ -420,7 +496,7 @@ export function RhythmChapters() {
                   className={cn(
                     "relative grid",
                     pinned
-                      ? "absolute inset-0 grid-cols-2 items-center"
+                      ? "absolute inset-0 grid-cols-[9fr_11fr] items-center"
                       : "gap-10 border-t border-[#f3ecdd]/10 px-6 py-14 first:border-t-0 sm:px-10 sm:py-16 md:grid-cols-2 md:items-center md:gap-12",
                     pinned && active !== index && "pointer-events-none",
                   )}
@@ -463,7 +539,7 @@ export function RhythmChapters() {
 
                     <p
                       data-soft
-                      className="mt-6 max-w-[38ch] text-[15px] leading-[1.75] text-[#f3ecdd]/55 lg:text-base"
+                      className="mt-6 max-w-[38ch] text-pretty text-[15px] leading-[1.75] text-[#f3ecdd]/70 lg:text-base"
                     >
                       {description}
                     </p>
@@ -475,7 +551,7 @@ export function RhythmChapters() {
                       {specs.map((spec) => (
                         <li
                           key={spec}
-                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-[1.5] tracking-[0.14em] text-[#f3ecdd]/45"
+                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-[1.5] tracking-[0.14em] text-[#f3ecdd]/60"
                         >
                           {spec}
                         </li>
@@ -493,7 +569,7 @@ export function RhythmChapters() {
                     <div
                       className={cn(
                         pinned &&
-                          "ml-auto w-full max-w-[calc((100svh-20rem)*1.74)]",
+                          "ml-auto w-full max-w-[calc((min(100svh-9rem,48rem)-15rem)*1.74)]",
                       )}
                     >
                       <div
@@ -513,7 +589,7 @@ export function RhythmChapters() {
                       </div>
                       <p
                         data-soft
-                        className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f3ecdd]/35"
+                        className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f3ecdd]/50"
                       >
                         {caption}
                       </p>
@@ -527,6 +603,7 @@ export function RhythmChapters() {
           {/* Chapter index — progress and navigation in one row */}
           {pinned ? (
             <nav
+              data-intro
               aria-label="Poglavlja"
               className={cn(
                 "relative border-t border-[#f3ecdd]/10 py-6",
@@ -566,7 +643,7 @@ export function RhythmChapters() {
                             "text-sm tracking-[-0.01em] transition-colors duration-500",
                             active === index
                               ? "text-[#f3ecdd]"
-                              : "text-[#f3ecdd]/35 group-hover:text-[#f3ecdd]/65",
+                              : "text-[#f3ecdd]/50 group-hover:text-[#f3ecdd]/75",
                           )}
                         >
                           {label}

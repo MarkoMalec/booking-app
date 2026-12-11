@@ -1,4 +1,5 @@
 import { LogIn } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 export const Header = () => {
@@ -8,9 +9,10 @@ export const Header = () => {
         <Link
           href="/"
           aria-label="Booking početna stranica"
-          className="shrink-0 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl"
+          className="flex shrink-0 items-center gap-2 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl"
         >
-          sloth<span className="text-[#d86f3d]">.</span>
+          <Image src="/assets/logo/sloth-3-black.svg" alt="" width={38} height={40} priority />
+          <span>sloth<span className="text-[#d86f3d]">.</span></span>
         </Link>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link

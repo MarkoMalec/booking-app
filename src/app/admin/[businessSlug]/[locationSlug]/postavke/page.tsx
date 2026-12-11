@@ -1,19 +1,5 @@
 import Link from "next/link";
-import {
-  BriefcaseBusiness,
-  CalendarClock,
-  CalendarRange,
-  Code2,
-  Hourglass,
-  KeyRound,
-  Mail,
-  MapPinned,
-  Palette,
-  Scissors,
-  Sparkles,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -21,131 +7,20 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import { hasPermission } from "~/lib/authorization/check";
-import { PERMISSIONS, type Permission } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
+import { navCapabilities } from "~/lib/admin/capabilities";
+import { visibleNavGroups } from "~/lib/admin/navigation";
 import { SetupWizardToggle } from "~/components/setup-wizard/SetupWizardToggle";
 import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
 import { getSetupWizardSummary } from "~/lib/setup-wizard/status";
 
-type SettingsSection = {
-  title: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  access: "OWNER" | Permission;
-};
-
-const groups: Array<{ title: string; sections: SettingsSection[] }> = [
-  {
-    title: "Online rezervacije",
-    sections: [
-      {
-        title: "Izgled booking forme",
-        description: "Boje, obrubi, tipografija i prikaz javne rezervacije.",
-        href: "postavke/booking",
-        icon: Palette,
-        access: "OWNER",
-      },
-      {
-        title: "Lista čekanja",
-        description:
-          "Uključivanje, način obavještavanja i rok za odgovor po lokaciji.",
-        href: "postavke/poslovanje/raspored#lista-cekanja",
-        icon: Hourglass,
-        access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
-      },
-      {
-        title: "Instalacija booking widgeta",
-        description:
-          "Podesite prikaz i kopirajte gotov kod za WordPress ili web stranicu.",
-        href: "postavke/widget",
-        icon: Code2,
-        access: "OWNER",
-      },
-    ],
-  },
-  {
-    title: "Poslovanje",
-    sections: [
-      {
-        title: "Podaci o poslovanju",
-        description: "Naziv, pravni podaci, kontakt, adresa i valuta.",
-        href: "postavke/poslovanje",
-        icon: BriefcaseBusiness,
-        access: "OWNER",
-      },
-      {
-        title: "Identitet",
-        description: "Boje brenda, tipografija i logotip za sve poruke.",
-        href: "postavke/poslovanje/identitet",
-        icon: Sparkles,
-        access: "OWNER",
-      },
-      {
-        title: "E-mail predlošci",
-        description:
-          "Izgled potvrde, izmjene, otkazivanja i podsjetnika na termin.",
-        href: "postavke/poslovanje/email-predlosci",
-        icon: Mail,
-        access: "OWNER",
-      },
-      {
-        title: "Lokacije",
-        description: "Fizičke lokacije, kontaktni podaci i javne rezervacije.",
-        href: "lokacije",
-        icon: MapPinned,
-        access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
-      },
-      {
-        title: "Usluge i kategorije",
-        description: "Katalog, cijene, trajanje i dostupnost po lokaciji.",
-        href: "postavke/poslovanje/usluge",
-        icon: Scissors,
-        access: PERMISSIONS.SERVICES_MANAGE,
-      },
-      {
-        title: "Radno vrijeme i dostupnost",
-        description:
-          "Radno vrijeme, pravila rezervacija i zatvaranja lokacije.",
-        href: "postavke/poslovanje/raspored",
-        icon: CalendarClock,
-        access: PERMISSIONS.LOCATION_SETTINGS_MANAGE,
-      },
-    ],
-  },
-  {
-    title: "Tim i ovlasti",
-    sections: [
-      {
-        title: "Planer smjena",
-        description:
-          "Predlošci smjena, drag-and-drop raspoređivanje i ponavljajući obrasci.",
-        href: "smjene",
-        icon: CalendarRange,
-        access: PERMISSIONS.SCHEDULES_MANAGE,
-      },
-      {
-        title: "Postavke djelatnika",
-        description:
-          "Profili, usluge, individualno trajanje i rasporedi djelatnika.",
-        href: "djelatnici",
-        icon: UsersRound,
-        access: PERMISSIONS.WORKERS_VIEW,
-      },
-      {
-        title: "Uloge i ovlasti",
-        description:
-          "Tko što smije vidjeti i mijenjati, po lokaciji i po članu tima.",
-        href: "ovlasti",
-        icon: KeyRound,
-        access: PERMISSIONS.PERMISSIONS_MANAGE,
-      },
-    ],
-  },
-];
-
+/**
+ * The map of everything configurable, for people who would rather browse than
+ * search. Same registry as the sidebar and the palette, so it can never again
+ * point at a screen that has moved — sub-pages are listed under their parent
+ * instead of hidden behind an anchor.
+ */
 export default async function SettingsPage() {
   const context = await getDashboardPageContext();
   const wizard = await getSetupWizardSummary(context);
@@ -155,24 +30,19 @@ export default async function SettingsPage() {
       context.activeLocation?.slug ?? "all",
       path,
     );
-  const isOwner = context.actor.businessRole === "OWNER";
-  const hasAtAnyLocation = (permission: Permission) =>
-    context.locations.some((location) =>
-      hasPermission(context.actor, permission, {
-        businessId: context.business.id,
-        locationId: location.id,
-      }),
-    );
-  const visibleGroups = groups
+  const capabilities = navCapabilities(context);
+
+  // Daily work is not a setting, and a card linking to this very page is
+  // noise, so both are dropped from the hub.
+  const groups = visibleNavGroups(capabilities)
+    .filter((group) => group.id !== "rad")
     .map((group) => ({
       ...group,
-      sections: group.sections.filter(
-        (section) =>
-          isOwner ||
-          (section.access !== "OWNER" && hasAtAnyLocation(section.access)),
+      destinations: group.destinations.filter(
+        (destination) => destination.id !== "all-settings",
       ),
     }))
-    .filter((group) => group.sections.length > 0);
+    .filter((group) => group.destinations.length > 0);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-12">
@@ -183,7 +53,12 @@ export default async function SettingsPage() {
         </h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
           Prikazane su samo postavke koje smijete uređivati. Postavke cijelog
-          poslovanja i pojedine lokacije jasno su odvojene.
+          poslovanja i pojedine lokacije jasno su odvojene. Sve je i pretraživo
+          tipkom{" "}
+          <kbd className="rounded border bg-muted px-1.5 py-0.5 text-xs font-medium">
+            ⌘K
+          </kbd>
+          .
         </p>
       </div>
 
@@ -195,36 +70,57 @@ export default async function SettingsPage() {
         />
       )}
 
-      {visibleGroups.length > 0 ? (
-        visibleGroups.map((group) => (
-          <section key={group.title} className="space-y-3">
-            <h2 className="text-lg font-semibold">{group.title}</h2>
+      {groups.length > 0 ? (
+        groups.map((group) => (
+          <section key={group.id} className="space-y-3">
+            <h2 className="text-lg font-semibold">{group.label}</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              {group.sections.map((section) => (
-                <Link
-                  key={section.href}
-                  href={scopedAdminPath(section.href)}
-                  className="group"
+              {group.destinations.map((destination) => (
+                <Card
+                  key={destination.id}
+                  className="relative flex h-full flex-col transition hover:border-primary/40 hover:shadow-md"
                 >
-                  <Card className="h-full transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-                    <CardHeader className="flex-row items-start gap-3">
-                      <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                        <section.icon className="size-5" />
+                  <CardHeader className="flex-row items-start gap-3 space-y-0">
+                    <div className="rounded-lg bg-primary/10 p-2 text-primary">
+                      <destination.icon className="size-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <CardTitle className="text-lg">
+                        <Link
+                          href={scopedAdminPath(destination.path)}
+                          // Stretched so the whole card is the target, while
+                          // the sub-page links below stay individually
+                          // clickable above it.
+                          className="after:absolute after:inset-0 after:content-['']"
+                        >
+                          {destination.label}
+                        </Link>
+                      </CardTitle>
+                      <CardDescription className="mt-1 leading-relaxed">
+                        {destination.description}
+                      </CardDescription>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="mt-auto">
+                    {destination.children?.length ? (
+                      <div className="relative z-10 flex flex-wrap gap-1.5">
+                        {destination.children.map((child) => (
+                          <Link
+                            key={child.id}
+                            href={scopedAdminPath(child.path)}
+                            className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+                          >
+                            {child.label}
+                          </Link>
+                        ))}
                       </div>
-                      <div>
-                        <CardTitle className="text-lg">
-                          {section.title}
-                        </CardTitle>
-                        <CardDescription className="mt-1 leading-relaxed">
-                          {section.description}
-                        </CardDescription>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="text-sm font-medium text-primary">
-                      Otvori →
-                    </CardContent>
-                  </Card>
-                </Link>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-sm font-medium text-primary">
+                        Otvori <ArrowRight className="size-4" />
+                      </span>
+                    )}
+                  </CardContent>
+                </Card>
               ))}
             </div>
           </section>

@@ -17,20 +17,6 @@ export function isWriteMethod(method: string | null | undefined): boolean {
   return WRITE_METHODS.has((method ?? "").toUpperCase());
 }
 
-const LEGACY_ADMIN_ROOTS = new Set([
-  "datoteke",
-  "djelatnici",
-  "klijenti",
-  "lista-cekanja",
-  "lokacije",
-  "odsutnosti",
-  "ovlasti",
-  "postavke",
-  "smjene",
-  "termini",
-  "transferi",
-]);
-
 export type AdminRouteScope = {
   businessSlug: string;
   locationSlug?: string;
@@ -47,17 +33,11 @@ function decodeSegment(segment: string) {
 export function parseAdminPathname(pathname: string): AdminRouteScope | null {
   const segments = pathname.split("/").filter(Boolean);
   if (segments[0] !== "admin" || !segments[1]) return null;
-  if (LEGACY_ADMIN_ROOTS.has(segments[1])) return null;
 
   return {
     businessSlug: decodeSegment(segments[1]),
     locationSlug: segments[2] ? decodeSegment(segments[2]) : undefined,
   };
-}
-
-export function isLegacyAdminPathname(pathname: string) {
-  const segments = pathname.split("/").filter(Boolean);
-  return segments[0] === "admin" && LEGACY_ADMIN_ROOTS.has(segments[1] ?? "");
 }
 
 export function adminPath(

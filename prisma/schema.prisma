@@ -485,6 +485,9 @@ model Service {
   price                     Float             @default(0)
   description               String?
   duration                  Int               @default(60)
+  /// Calendar colour, `#rrggbb`, constrained to that shape by the database.
+  /// Owned by the salon: the board paints every appointment from it.
+  color                     String            @default("#2563EB")
   /// Minutes from the start of the service until the worker is free for a
   /// "međutermin". NULL means the service occupies the worker throughout.
   unattendedOffsetMinutes   Int?

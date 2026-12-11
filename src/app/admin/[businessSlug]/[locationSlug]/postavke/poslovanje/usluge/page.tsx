@@ -1,5 +1,4 @@
-import { ServiceManager } from "~/components/admin/ServiceManager";
-import { LocationServiceManager } from "~/components/admin/LocationServiceManager";
+import { ServiceCatalog } from "~/components/admin/ServiceCatalog";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
@@ -93,74 +92,65 @@ export default async function ServicesSettingsPage() {
   const appointmentsByService = new Map(
     appointmentCounts.map((row) => [row.serviceId, row._count._all]),
   );
-  // Retired services are listed apart rather than dropped: the owner needs to
-  // see what was taken off the board, and to be able to put it back.
-  const activeServices = services.filter((service) => !service.archivedAt);
-  const archivedServices = services.filter((service) => service.archivedAt);
+  // Retired services travel in the same list as the rest and are separated by a
+  // filter, not by a second section: the page must not grow a block that is
+  // scrolled past every single time.
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-12 pb-12">
-      {isOwner && (
-        <ServiceManager
-          currency={settings.currency}
-          slotIntervalMinutes={locationSettings?.slotIntervalMinutes ?? null}
-          locationName={context.activeLocation?.name ?? null}
-          initialCategories={categories}
-          initialServices={activeServices.map((service) => ({
+    <div className="mx-auto w-full max-w-5xl pb-12">
+      <ServiceCatalog
+        currency={settings.currency}
+        canManageCatalog={isOwner}
+        location={
+          context.activeLocation && canManageLocationServices
+            ? {
+                name: context.activeLocation.name,
+                canManage: true,
+                canManageBookingIntervals: hasPermission(
+                  context.actor,
+                  PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+                  { businessId, locationId: context.activeLocation.id },
+                ),
+                defaultSlotIntervalMinutes:
+                  locationSettings?.slotIntervalMinutes ?? 15,
+              }
+            : null
+        }
+        categories={categories.map((category) => ({
+          id: category.id,
+          name: category.name,
+        }))}
+        services={services.map((service) => {
+          const locationService = service.locations
+            ? service.locations[0]
+            : undefined;
+          return {
             id: service.id,
             name: service.name,
             description: service.description,
             duration: service.duration,
             price: service.price,
+            color: service.color,
             categoryId: service.categoryId,
-            category: service.category,
+            categoryName: service.category?.name ?? null,
             workerCount: service._count.workers,
             unattendedOffsetMinutes: service.unattendedOffsetMinutes,
             unattendedDurationMinutes: service.unattendedDurationMinutes,
             futureAppointmentCount:
               futureAppointmentsByService.get(service.id) ?? 0,
             appointmentCount: appointmentsByService.get(service.id) ?? 0,
-          }))}
-          archivedServices={archivedServices.map((service) => ({
-            id: service.id,
-            name: service.name,
-            categoryName: service.category?.name ?? null,
-            appointmentCount: appointmentsByService.get(service.id) ?? 0,
-          }))}
-        />
-      )}
-      {canManageLocationServices && context.activeLocation && (
-        <LocationServiceManager
-          locationName={context.activeLocation.name}
-          currency={settings.currency}
-          canManageBookingIntervals={hasPermission(
-            context.actor,
-            PERMISSIONS.BOOKING_INTERVALS_MANAGE,
-            {
-              businessId,
-              locationId: context.activeLocation.id,
-            },
-          )}
-          initialServices={activeServices.map((service) => {
-            const locationService = service.locations
-              ? service.locations[0]
-              : undefined;
-            return {
-              id: service.id,
-              name: service.name,
-              categoryName: service.category?.name ?? null,
-              defaultPrice: service.price,
-              defaultDuration: service.duration,
-              enabled: locationService?.enabled ?? true,
-              priceOverride: locationService?.priceOverride ?? null,
-              durationOverride: locationService?.durationOverride ?? null,
-              defaultSlotIntervalMinutes:
-                locationSettings?.slotIntervalMinutes ?? 15,
-              slotIntervalMinutes: locationService?.slotIntervalMinutes ?? null,
-              unattendedDurationMinutes: service.unattendedDurationMinutes,
-            };
-          })}
-        />
-      )}
+            archived: service.archivedAt !== null,
+            location: context.activeLocation
+              ? {
+                  enabled: locationService?.enabled ?? true,
+                  priceOverride: locationService?.priceOverride ?? null,
+                  durationOverride: locationService?.durationOverride ?? null,
+                  slotIntervalMinutes:
+                    locationService?.slotIntervalMinutes ?? null,
+                }
+              : null,
+          };
+        })}
+      />
     </div>
   );
 }

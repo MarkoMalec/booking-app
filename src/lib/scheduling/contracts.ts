@@ -63,6 +63,13 @@ export const serviceSchema = z
     duration: z.number().int().min(5).max(1440),
     price: z.number().min(0).max(1_000_000),
     categoryId: z.string().uuid().nullable().optional(),
+    /// Calendar colour. Optional so a caller that has nothing to say about it
+    /// leaves the stored one alone rather than resetting it to a default.
+    color: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional(),
     /// Minutes of work before the client is left to wait, and how long that
     /// wait lasts. Both null means the service needs the worker throughout.
     unattendedOffsetMinutes: z
@@ -283,57 +290,80 @@ const openingHourSchema = z
     path: ["closesAt"],
   });
 
+const businessSettingsShape = {
+  timezone: z.string().trim().min(1).max(100),
+  bookingHorizonDays: z.number().int().min(1).max(365),
+  minimumLeadMinutes: z.number().int().min(0).max(10080),
+  slotIntervalMinutes: z.number().int().min(5).max(120).optional(),
+  onlineBookingSlotMode: z.enum(ONLINE_BOOKING_SLOT_MODES),
+  multiServiceBookingMode: z.enum([
+    "SINGLE_SERVICE",
+    "SAME_WORKER",
+    "PREFER_SAME_WORKER",
+    "ALLOW_DIFFERENT_WORKERS",
+  ]),
+  maxInterServiceWaitMinutes: z.union([
+    z.literal(0),
+    z.literal(5),
+    z.literal(10),
+    z.literal(15),
+  ]),
+  clientCancellationEnabled: z.boolean(),
+  // A week is the outer edge of useful: past that the cutoff stops being a
+  // late-cancellation guard and just means "off", which the toggle says.
+  clientCancellationCutoffMinutes: z.number().int().min(0).max(10080),
+  ...waitlistSettingsSchema.shape,
+  openingHours: z.array(openingHourSchema).length(7),
+  closures: z
+    .array(
+      z
+        .object({
+          startsAt: z.coerce.date(),
+          endsAt: z.coerce.date(),
+          reason: z.string().trim().max(160).optional(),
+        })
+        .refine((value) => value.startsAt < value.endsAt, {
+          message: "Start time must be before end time.",
+          path: ["endsAt"],
+        }),
+    )
+    .max(100),
+};
+
+/** Every weekday named exactly once, whenever opening hours are sent at all. */
+function checkWholeWeek(
+  value: { openingHours?: { dayOfWeek: number }[] },
+  context: z.RefinementCtx,
+) {
+  if (!value.openingHours) return;
+  if (new Set(value.openingHours.map((entry) => entry.dayOfWeek)).size !== 7) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Opening hours must contain every weekday exactly once.",
+      path: ["openingHours"],
+    });
+  }
+}
+
 export const businessSettingsSchema = z
-  .object({
-    timezone: z.string().trim().min(1).max(100),
-    bookingHorizonDays: z.number().int().min(1).max(365),
-    minimumLeadMinutes: z.number().int().min(0).max(10080),
-    slotIntervalMinutes: z.number().int().min(5).max(120).optional(),
-    onlineBookingSlotMode: z.enum(ONLINE_BOOKING_SLOT_MODES),
-    multiServiceBookingMode: z.enum([
-      "SINGLE_SERVICE",
-      "SAME_WORKER",
-      "PREFER_SAME_WORKER",
-      "ALLOW_DIFFERENT_WORKERS",
-    ]),
-    maxInterServiceWaitMinutes: z.union([
-      z.literal(0),
-      z.literal(5),
-      z.literal(10),
-      z.literal(15),
-    ]),
-    clientCancellationEnabled: z.boolean(),
-    // A week is the outer edge of useful: past that the cutoff stops being a
-    // late-cancellation guard and just means "off", which the toggle says.
-    clientCancellationCutoffMinutes: z.number().int().min(0).max(10080),
-    ...waitlistSettingsSchema.shape,
-    openingHours: z.array(openingHourSchema).length(7),
-    closures: z
-      .array(
-        z
-          .object({
-            startsAt: z.coerce.date(),
-            endsAt: z.coerce.date(),
-            reason: z.string().trim().max(160).optional(),
-          })
-          .refine((value) => value.startsAt < value.endsAt, {
-            message: "Start time must be before end time.",
-            path: ["endsAt"],
-          }),
-      )
-      .max(100),
-  })
-  .superRefine((value, context) => {
-    if (
-      new Set(value.openingHours.map((entry) => entry.dayOfWeek)).size !== 7
-    ) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Opening hours must contain every weekday exactly once.",
-        path: ["openingHours"],
-      });
-    }
-  });
+  .object(businessSettingsShape)
+  .superRefine(checkWholeWeek);
+
+/**
+ * The same settings, but only the keys the caller actually sent.
+ *
+ * The location settings screen is a family of pages rather than one long
+ * form, so each page saves its own slice. A patch touches nothing it does not
+ * mention, which is also what stops two people editing different tabs from
+ * overwriting each other's work.
+ */
+export const businessSettingsPatchSchema = z
+  .object(businessSettingsShape)
+  .partial()
+  .strict()
+  .superRefine(checkWholeWeek);
+
+export type BusinessSettingsPatch = z.infer<typeof businessSettingsPatchSchema>;
 
 const workerIntervalSchema = z
   .object({

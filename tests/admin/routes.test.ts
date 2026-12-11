@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   adminPath,
-  isLegacyAdminPathname,
   parseAdminPathname,
   resolveActiveNavUrl,
 } from "../../src/lib/admin/routes.js";
@@ -18,11 +17,16 @@ void test("parses canonical business and location admin routes", () => {
   );
 });
 
-void test("does not mistake legacy admin pages for business routes", () => {
-  assert.equal(parseAdminPathname("/admin/smjene"), null);
-  assert.equal(parseAdminPathname("/admin/djelatnici/user-a"), null);
-  assert.equal(isLegacyAdminPathname("/admin/postavke/salon"), true);
-  assert.equal(isLegacyAdminPathname("/admin/emm-beauty/centar"), false);
+void test("only /admin itself is scope-less", () => {
+  assert.equal(parseAdminPathname("/admin"), null);
+  assert.equal(parseAdminPathname("/prijava"), null);
+  // Every other second segment is a business slug. One that belongs to nobody
+  // is not this function's problem: the dashboard context compares it with the
+  // signed-in actor's own business and answers 404 when they differ.
+  assert.deepEqual(parseAdminPathname("/admin/smjene"), {
+    businessSlug: "smjene",
+    locationSlug: undefined,
+  });
 });
 
 void test("builds self-contained scoped admin links", () => {
@@ -46,8 +50,9 @@ void test("the most specific sidebar entry wins, not every ancestor", () => {
     `${base}/postavke`,
     `${base}/postavke/poslovanje`,
     `${base}/postavke/poslovanje/usluge`,
-    `${base}/postavke/poslovanje/raspored`,
     `${base}/postavke/poslovanje/identitet`,
+    `${base}/postavke/lokacija`,
+    `${base}/postavke/lokacija/radno-vrijeme`,
   ];
 
   // The reported bug: opening "Usluge i kategorije" also lit up its ancestors.
@@ -56,8 +61,13 @@ void test("the most specific sidebar entry wins, not every ancestor", () => {
     `${base}/postavke/poslovanje/usluge`,
   );
   assert.equal(
-    resolveActiveNavUrl(`${base}/postavke/poslovanje/raspored`, "", urls),
-    `${base}/postavke/poslovanje/raspored`,
+    resolveActiveNavUrl(`${base}/postavke/lokacija/radno-vrijeme`, "", urls),
+    `${base}/postavke/lokacija/radno-vrijeme`,
+  );
+  // A section index is the entry for any tab under it that has none of its own.
+  assert.equal(
+    resolveActiveNavUrl(`${base}/postavke/lokacija/otkazivanje`, "", urls),
+    `${base}/postavke/lokacija`,
   );
   // The ancestors themselves still resolve to themselves.
   assert.equal(
@@ -115,5 +125,24 @@ void test("a path outside the sidebar matches nothing", () => {
   assert.equal(
     resolveActiveNavUrl(`${base}/postavkexyz`, "", [`${base}/postavke`]),
     null,
+  );
+});
+
+void test("a settings tab does not light up the daily-work entry it shares a name with", () => {
+  const base = "/admin/emm/main";
+  const urls = [
+    base,
+    `${base}/lista-cekanja`,
+    `${base}/postavke/lokacija`,
+    `${base}/postavke/lokacija/lista-cekanja`,
+  ];
+
+  assert.equal(
+    resolveActiveNavUrl(`${base}/postavke/lokacija/lista-cekanja`, "", urls),
+    `${base}/postavke/lokacija/lista-cekanja`,
+  );
+  assert.equal(
+    resolveActiveNavUrl(`${base}/lista-cekanja`, "", urls),
+    `${base}/lista-cekanja`,
   );
 });

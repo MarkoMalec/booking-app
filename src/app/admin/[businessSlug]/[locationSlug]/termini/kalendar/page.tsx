@@ -26,18 +26,6 @@ const FALLBACK_COLORS = [
   "#2d6b45",
 ];
 
-/** One flat colour for every retired service, so the board reads them as a set. */
-const ARCHIVED_SERVICE_COLOR = "#000";
-
-const SERVICE_COLORS = [
-  "#2563eb",
-  "#7c3aed",
-  "#0f766e",
-  "#b45309",
-  "#be123c",
-  "#4d7c0f",
-];
-
 export default async function SchedulerPreviewPage() {
   const context = await getDashboardPageContext();
   const businessId = context.business.id;
@@ -86,18 +74,18 @@ export default async function SchedulerPreviewPage() {
       // these only for the workers who actually have such a visit in view.
       prisma.service.findMany({
         where: { businessId, archivedAt: { not: null } },
-        select: { id: true, name: true, duration: true },
+        select: { id: true, name: true, duration: true, color: true },
         orderBy: { name: "asc" },
       }),
     ]);
 
-  const services = serviceRows.map((service, index) => ({
+  const services = serviceRows.map((service) => ({
     id: service.id,
     name: service.name,
     duration:
       typeof service.duration === "number" ? service.duration : undefined,
     category: service.categoryId,
-    color: SERVICE_COLORS[index % SERVICE_COLORS.length],
+    color: service.color,
     resourceIds: service.workers.map((worker) => worker.id),
     data: service,
   }));
@@ -105,7 +93,9 @@ export default async function SchedulerPreviewPage() {
     id: service.id,
     name: `${service.name} (arhivirano)`,
     duration: service.duration,
-    color: ARCHIVED_SERVICE_COLOR,
+    // The colour it was retired with, so a visit booked before the service came
+    // off the board keeps looking exactly as it did the day it was booked.
+    color: service.color,
   }));
   const serviceColors = new Map([
     ...services.map((service) => [String(service.id), service.color] as const),

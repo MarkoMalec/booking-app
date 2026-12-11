@@ -5,7 +5,6 @@ import {
   ADMIN_ROUTE_BUSINESS_HEADER,
   ADMIN_ROUTE_LOCATION_HEADER,
   REQUEST_METHOD_HEADER,
-  isLegacyAdminPathname,
   parseAdminPathname,
 } from "~/lib/admin/routes";
 import { ONBOARDING_PATH } from "~/lib/onboarding/paths";
@@ -29,13 +28,6 @@ const proxy = auth((req) => {
 
   if (isProtectedPage && !isLoggedIn) {
     return NextResponse.redirect(new URL("/prijava", nextUrl.origin));
-  }
-
-  if (isLoggedIn && isLegacyAdminPathname(pathname)) {
-    const redirectUrl = nextUrl.clone();
-    redirectUrl.pathname = "/admin";
-    redirectUrl.searchParams.set("next", pathname.slice("/admin/".length));
-    return NextResponse.redirect(redirectUrl);
   }
 
   const routeScope = parseAdminPathname(pathname);

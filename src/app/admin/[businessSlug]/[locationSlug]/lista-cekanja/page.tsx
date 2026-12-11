@@ -198,7 +198,7 @@ export default async function WaitlistPage({
         settingsHref={adminPath(
           context.business.slug,
           location.slug,
-          "postavke/poslovanje/raspored",
+          "postavke/lokacija/lista-cekanja",
         )}
         canManage={canManage}
         view={view}

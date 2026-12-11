@@ -2,6 +2,14 @@ import { redirect } from "next/navigation";
 import { adminPath } from "~/lib/admin/routes";
 import { getDashboardPageContext } from "~/lib/location/context";
 
+/**
+ * The scope-less entry point: sends you to your own business and location.
+ *
+ * Every admin URL carries a business and a location slug, and this is where
+ * anything that cannot know them yet — a bookmark of `/admin`, the redirect
+ * after signing in — is handed the right ones. Any query it was given is
+ * carried across so a filtered view survives the hop.
+ */
 export default async function AdminEntryPage({
   searchParams,
 }: {
@@ -11,15 +19,9 @@ export default async function AdminEntryPage({
     getDashboardPageContext(),
     searchParams,
   ]);
-  const next = requested.next;
-  const suffix =
-    typeof next === "string" &&
-    next.split("/").every((segment) => /^[a-zA-Z0-9_-]+$/.test(segment))
-      ? next
-      : "";
   const query = new URLSearchParams();
   Object.entries(requested).forEach(([key, value]) => {
-    if (key === "next" || value === undefined) return;
+    if (value === undefined) return;
     if (Array.isArray(value)) {
       value.forEach((entry) => query.append(key, entry));
     } else {
@@ -29,7 +31,6 @@ export default async function AdminEntryPage({
   const destination = adminPath(
     context.business.slug,
     context.activeLocation?.slug ?? "all",
-    suffix,
   );
   redirect(query.size ? `${destination}?${query}` : destination);
 }

@@ -191,6 +191,117 @@ body:has(.landing-page) {
   background-color: #F7EEE2;
 }
 
+/*
+  Public portal (/istrazi). Same light palette as the dashboard so shared
+  primitives — and Radix surfaces portalled to <body> — look like one product.
+  The portal has no dark variant, like the landing page it sits next to.
+*/
+.portal-theme,
+body:has(.portal-theme) {
+  --background: 34.7 61.5% 92.9%;
+  --foreground: 153.6 34.2% 14.3%;
+  --card: 40 100% 98.8%;
+  --card-foreground: 153.6 34.2% 14.3%;
+  --popover: 40 100% 98.8%;
+  --popover-foreground: 153.6 34.2% 14.3%;
+  --primary: 153.6 34.2% 14.3%;
+  --primary-foreground: 40 100% 98.8%;
+  --secondary: 156 18.5% 89.4%;
+  --secondary-foreground: 153.6 34.2% 14.3%;
+  --muted: 40 29% 87.8%;
+  --muted-foreground: 152.7 11.8% 36.5%;
+  --accent: 21.3 54.4% 88.8%;
+  --accent-foreground: 153.6 34.2% 14.3%;
+  --border: 35.6 24.3% 82%;
+  --input: 35.6 24.3% 78.2%;
+  --ring: 18.3 60.2% 49.2%;
+}
+
+body:has(.portal-theme) {
+  background-color: #F7EEE2;
+  color: #183126;
+}
+
+.portal-scroller {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.portal-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* Phones: once booking starts, the step screen stands alone, like an app. */
+@media (max-width: 1023px) {
+  main:has([data-booking-step]) .hide-while-booking {
+    display: none;
+  }
+}
+
+/* Portal "Odaberi" toggle: label -> drawn checkmark -> trash on hover. */
+.service-pick > * {
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.service-pick__check,
+.service-pick__trash,
+.service-pick[aria-pressed="true"] .service-pick__label {
+  opacity: 0;
+  transform: scale(0.5);
+}
+.service-pick[aria-pressed="true"] .service-pick__check {
+  opacity: 1;
+  transform: none;
+}
+.service-pick__check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 350ms ease 120ms;
+}
+.service-pick[aria-pressed="true"] .service-pick__check path {
+  stroke-dashoffset: 0;
+}
+/* Hover only where it exists: a tap must not leave the trash showing. */
+@media (hover: hover) {
+  .service-pick[aria-pressed="true"]:hover .service-pick__check {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  .service-pick[aria-pressed="true"]:hover .service-pick__trash {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-pick > *,
+  .service-pick__check path {
+    transition: none;
+  }
+}
+
+/* A full-bleed scroller whose first item lines up with `.container` content
+   (same max-widths and paddings as `theme.container` in tailwind.config). */
+.portal-bleed {
+  --portal-gutter: 1rem;
+  padding-inline: var(--portal-gutter);
+  scroll-padding-inline: var(--portal-gutter);
+}
+@media (min-width: 640px) {
+  .portal-bleed { --portal-gutter: calc((100% - 640px) / 2 + 2rem); }
+}
+@media (min-width: 768px) {
+  .portal-bleed { --portal-gutter: calc((100% - 768px) / 2 + 2rem); }
+}
+@media (min-width: 1024px) {
+  .portal-bleed { --portal-gutter: calc((100% - 1024px) / 2 + 4rem); }
+}
+@media (min-width: 1280px) {
+  .portal-bleed { --portal-gutter: calc((100% - 1280px) / 2 + 5rem); }
+}
+@media (min-width: 1536px) {
+  .portal-bleed { --portal-gutter: calc((100% - 1536px) / 2 + 6rem); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

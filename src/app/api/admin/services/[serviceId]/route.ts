@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { normalizeHexColor } from "~/lib/colors";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { requireBusinessPermission } from "~/lib/api/authorization";
 import { prisma } from "~/lib/prisma";
@@ -91,6 +92,11 @@ export async function PUT(request: NextRequest, context: Context) {
           description: parsed.data.description || null,
           duration: parsed.data.duration,
           price: parsed.data.price,
+          // Absent means "leave it alone": the colour is not something every
+          // caller of this endpoint has an opinion about.
+          ...(parsed.data.color
+            ? { color: normalizeHexColor(parsed.data.color) }
+            : {}),
           unattendedOffsetMinutes: offsetMinutes,
           unattendedDurationMinutes: durationMinutes,
           categoryId: parsed.data.categoryId ?? null,
