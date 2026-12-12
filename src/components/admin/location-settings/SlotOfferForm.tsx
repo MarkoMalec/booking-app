@@ -17,6 +17,7 @@ export function SlotOfferForm({
 }) {
   return (
     <SettingsForm
+      applyToAllLocations
       initial={initial}
       savedMessage="Način ponude termina je spremljen."
       toPatch={(value) => ({

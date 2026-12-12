@@ -51,12 +51,41 @@ export async function PUT(request: NextRequest) {
       { status: 400 },
     );
   }
+  // `?scope=all` copies the booking rules to every location this member
+  // manages. Hours, closures and timezone are a location's own, so not here.
+  const applyToAll = request.nextUrl.searchParams.get("scope") === "all";
+  if (
+    applyToAll &&
+    (parsed.data.openingHours !== undefined ||
+      parsed.data.closures !== undefined ||
+      parsed.data.timezone !== undefined)
+  ) {
+    return NextResponse.json(
+      { error: "Radno vrijeme se ne može kopirati na sve lokacije." },
+      { status: 400 },
+    );
+  }
+  const locationIds = applyToAll
+    ? access.context.locations
+        .filter((candidate) =>
+          hasPermission(
+            access.context.actor,
+            PERMISSIONS.LOCATION_SETTINGS_MANAGE,
+            { businessId, locationId: candidate.id },
+          ),
+        )
+        .map((candidate) => candidate.id)
+    : [locationId];
   if (
     parsed.data.slotIntervalMinutes !== undefined &&
-    !hasPermission(access.context.actor, PERMISSIONS.BOOKING_INTERVALS_MANAGE, {
-      businessId,
-      locationId,
-    })
+    locationIds.some(
+      (id) =>
+        !hasPermission(
+          access.context.actor,
+          PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+          { businessId, locationId: id },
+        ),
+    )
   ) {
     return permissionDeniedResponse();
   }
@@ -99,11 +128,13 @@ export async function PUT(request: NextRequest) {
       where: {
         businessId,
         OR: [
-          { locationAssignments: { some: { locationId } } },
+          {
+            locationAssignments: { some: { locationId: { in: locationIds } } },
+          },
           {
             transfers: {
               some: {
-                destinationLocationId: locationId,
+                destinationLocationId: { in: locationIds },
                 status: "APPROVED",
                 endsAt: { gt: new Date() },
               },
@@ -124,11 +155,13 @@ export async function PUT(request: NextRequest) {
       });
     }
     if (Object.keys(bookingSettings).length > 0) {
-      await transaction.locationSettings.upsert({
-        where: { locationId },
-        create: { businessId, locationId, ...bookingSettings },
-        update: bookingSettings,
-      });
+      for (const id of locationIds) {
+        await transaction.locationSettings.upsert({
+          where: { locationId: id },
+          create: { businessId, locationId: id, ...bookingSettings },
+          update: bookingSettings,
+        });
+      }
     }
     if (openingHours !== undefined) {
       await transaction.locationOpeningHour.deleteMany({

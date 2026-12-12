@@ -1,4 +1,5 @@
 import { LocationRequired } from "~/components/admin/page/LocationRequired";
+import { ManagedLocationCountProvider } from "~/components/admin/settings/SettingsForm";
 import { LocationSettingsHeader } from "~/components/admin/location-settings/LocationSettingsHeader";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -39,7 +40,9 @@ export default async function LocationSettingsLayout({
   return (
     <>
       <LocationSettingsHeader locationName={location.name} />
-      {children}
+      <ManagedLocationCountProvider value={managed.length}>
+        {children}
+      </ManagedLocationCountProvider>
     </>
   );
 }

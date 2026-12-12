@@ -56,6 +56,7 @@ export function BookingRulesForm({
 }) {
   return (
     <SettingsForm
+      applyToAllLocations
       initial={initial}
       savedMessage="Pravila rezervacija su spremljena."
       toPatch={(value) => ({

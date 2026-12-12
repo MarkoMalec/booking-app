@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { Button } from "~/components/ui/button";
+import { ConfirmDialog } from "~/components/admin/page/ConfirmDialog";
 import { SettingsSaveBar } from "~/components/admin/settings/SettingsSaveBar";
 import { countChanges } from "~/lib/admin/unsaved-changes";
+
+/** How many locations the member manages; set by the location settings layout. */
+const ManagedLocationCount = createContext(0);
+export const ManagedLocationCountProvider = ManagedLocationCount.Provider;
 
 /**
  * One slice of the location settings, saved on its own.
@@ -22,6 +35,7 @@ export function SettingsForm<T extends object>({
   savedMessage = "Postavke su spremljene.",
   disabled = false,
   endpoint = "/api/admin/scheduling/settings",
+  applyToAllLocations = false,
 }: {
   initial: T;
   /** The request body for this page — only the keys this page owns. */
@@ -31,8 +45,12 @@ export function SettingsForm<T extends object>({
   disabled?: boolean;
   /** Where the PUT goes; the location scheduling settings by default. */
   endpoint?: string;
+  /** Offer to write this page to every managed location (`?scope=all`). */
+  applyToAllLocations?: boolean;
 }) {
   const router = useRouter();
+  const locationCount = useContext(ManagedLocationCount);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -55,10 +73,10 @@ export function SettingsForm<T extends object>({
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  const save = async () => {
+  const save = async (all = false) => {
     setSaving(true);
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(all ? `${endpoint}?scope=all` : endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toPatch(value)),
@@ -67,7 +85,9 @@ export function SettingsForm<T extends object>({
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje nije uspjelo.");
       setSaved(value);
-      toast.success(savedMessage);
+      toast.success(
+        all ? `Primijenjeno na sve lokacije (${locationCount}).` : savedMessage,
+      );
       router.refresh();
     } catch (error) {
       toast.error(
@@ -89,6 +109,30 @@ export function SettingsForm<T extends object>({
         disabled={disabled}
         onSave={() => void save()}
         onReset={() => setValue(saved)}
+      >
+        {applyToAllLocations && locationCount > 1 && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || disabled}
+            onClick={() => setConfirmAll(true)}
+            className={
+              dirty
+                ? "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                : undefined
+            }
+          >
+            Primijeni na sve lokacije
+          </Button>
+        )}
+      </SettingsSaveBar>
+      <ConfirmDialog
+        open={confirmAll}
+        onOpenChange={setConfirmAll}
+        title={`Primijeniti na sve lokacije (${locationCount})?`}
+        description="Postavke s ove stranice zamijenit će iste postavke na svim lokacijama koje vodite. Ostale postavke se ne mijenjaju."
+        confirmLabel="Primijeni na sve"
+        onConfirm={() => save(true)}
       />
     </div>
   );

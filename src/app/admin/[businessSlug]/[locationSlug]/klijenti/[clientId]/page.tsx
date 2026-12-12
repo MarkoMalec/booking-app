@@ -33,6 +33,10 @@ import {
 } from "~/lib/authorization/scopes";
 import { getAllServices } from "~/lib/getAllServices";
 import { summarizeClientReliability } from "~/lib/clients/reliability";
+import {
+  normalizeClientEmail,
+  normalizeClientPhone,
+} from "~/lib/clients/clientIdentity";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { adminPath } from "~/lib/admin/routes";
 import { prisma } from "~/lib/prisma";
@@ -60,6 +64,7 @@ const appointmentItemSelect = {
   workerId: true,
   locationId: true,
   description: true,
+  name: true,
   service: { select: { name: true } },
   worker: { select: { user: { select: { name: true } } } },
 } satisfies Prisma.AppointmentSelect;
@@ -190,6 +195,9 @@ export default async function ClientProfilePage({
         serviceId: true,
         workerId: true,
         locationId: true,
+        name: true,
+        phone: true,
+        email: true,
         service: { select: { name: true } },
         worker: { select: { user: { select: { name: true } } } },
       },
@@ -271,6 +279,25 @@ export default async function ClientProfilePage({
         ).map((service) => [service.id, service.name] as const)
       : [],
   );
+  // Details this client booked under that differ from the profile. A returning
+  // contact never renames the profile, so this is where that history shows.
+  const bookedAs = {
+    names: distinctOther(
+      outcomes.map((a) => a.name),
+      client.name,
+      normalizeName,
+    ),
+    phones: distinctOther(
+      outcomes.map((a) => a.phone),
+      client.phone,
+      normalizeClientPhone,
+    ),
+    emails: distinctOther(
+      outcomes.map((a) => a.email),
+      client.email,
+      normalizeClientEmail,
+    ),
+  };
   const clientOption = {
     id: client.id,
     name: client.name,
@@ -347,6 +374,25 @@ export default async function ClientProfilePage({
                 value={client.email}
                 href={client.email ? `mailto:${client.email}` : undefined}
               />
+              {bookedAs.names.length +
+                bookedAs.phones.length +
+                bookedAs.emails.length >
+                0 && (
+                <div className="border-t pt-4">
+                  <p className="text-xs text-muted-foreground">
+                    Rezervirao/la i pod
+                  </p>
+                  <ul className="mt-1 space-y-0.5 break-all">
+                    {[
+                      ...bookedAs.names,
+                      ...bookedAs.phones,
+                      ...bookedAs.emails,
+                    ].map((value) => (
+                      <li key={value}>{value}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </CardContent>
           </Card>
           {waitlistEntries.length > 0 && (
@@ -521,6 +567,7 @@ type AppointmentItem = {
   workerId: number;
   locationId: string;
   description: string | null;
+  name: string;
   service: { name: string };
   worker: { user: { name: string | null } };
 };
@@ -587,6 +634,10 @@ function AppointmentSection({
                       "dd.MM.yyyy. HH:mm",
                     )}
                     –{formatInTimeZone(appointment.endTime, timezone, "HH:mm")}
+                    {normalizeName(appointment.name) !==
+                      normalizeName(client.name) && (
+                      <> · kao „{appointment.name}“</>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -648,6 +699,26 @@ function AppointmentSection({
       </CardContent>
     </Card>
   );
+}
+
+function normalizeName(value?: string | null) {
+  const normalized = value?.trim().replace(/\s+/g, " ").toLowerCase();
+  return normalized?.length ? normalized : null;
+}
+
+/** Each value once, skipping blanks and whatever matches `current`. */
+function distinctOther(
+  values: (string | null)[],
+  current: string | null,
+  normalize: (value?: string | null) => string | null,
+) {
+  const skip = normalize(current);
+  const seen = new Map<string, string>();
+  for (const value of values) {
+    const key = normalize(value);
+    if (key && key !== skip && !seen.has(key)) seen.set(key, value!.trim());
+  }
+  return [...seen.values()];
 }
 
 export const dynamic = "force-dynamic";

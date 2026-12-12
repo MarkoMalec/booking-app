@@ -10,6 +10,7 @@ import {
 import {
   ClientIdentityConflictError,
   upsertClientFromContact,
+  visitContact,
 } from "~/lib/clients/clientIdentity";
 import {
   planLimitBlock,
@@ -150,6 +151,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             email: parsed.data.email,
           });
       if (requestedClientId && !selectedClient) throw new ClientNotFoundError();
+      // A picked profile books under its own details; a typed contact keeps
+      // what was typed and only borrows the profile's to fill gaps.
+      const contact = requestedClientId
+        ? visitContact(selectedClient, parsed.data)
+        : visitContact(parsed.data, selectedClient);
 
       const createdAppointment = await transaction.appointment.create({
         data: {
@@ -157,14 +163,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           endTime: resolved.endTime,
           unattendedStartsAt: resolved.unattendedStartsAt,
           unattendedEndsAt: resolved.unattendedEndsAt,
-          name: selectedClient?.name ?? parsed.data.name,
+          name: contact.name,
           description:
             parsed.data.description.length > 0 ? parsed.data.description : null,
           workerId: parsed.data.workerId,
-          phone: selectedClient?.phone ?? parsed.data.phone,
-          email:
-            selectedClient?.email ??
-            (parsed.data.email?.length ? parsed.data.email : null),
+          phone: contact.phone,
+          email: contact.email,
           serviceId: parsed.data.serviceId,
           price: resolved.price,
           // Booking something is the confirmation; there is no review step to

@@ -7,6 +7,7 @@ import { issueConfirmationToken } from "~/lib/public-booking/confirmation";
 import {
   ClientIdentityConflictError,
   upsertClientFromContact,
+  visitContact,
 } from "~/lib/clients/clientIdentity";
 import {
   resolveRequestedPublicItinerary,
@@ -132,18 +133,18 @@ export async function createPublicAppointment(input: {
       phone: input.data.phone,
       email: input.data.email,
     });
+    const contact = visitContact(input.data, client);
     const booking = await transaction.booking.create({
       data: {
         startTime: resolved.startTime,
         endTime: resolved.endTime,
-        name: client?.name ?? input.data.name,
+        name: contact.name,
         description: input.data.description.length
           ? input.data.description
           : null,
         bookedWithAnyWorker: input.data.workerId === undefined,
-        phone: client?.phone ?? input.data.phone,
-        email:
-          client?.email ?? (input.data.email?.length ? input.data.email : null),
+        phone: contact.phone,
+        email: contact.email,
         totalPrice: resolved.totalPrice,
         status: AppointmentStatus.CONFIRMED,
         businessId: input.business.id,
@@ -161,16 +162,14 @@ export async function createPublicAppointment(input: {
               endTime: segment.endTime,
               unattendedStartsAt: segment.unattendedStartsAt,
               unattendedEndsAt: segment.unattendedEndsAt,
-              name: client?.name ?? input.data.name,
+              name: contact.name,
               description: input.data.description.length
                 ? input.data.description
                 : null,
               workerId: segment.workerId,
               bookedWithAnyWorker: input.data.workerId === undefined,
-              phone: client?.phone ?? input.data.phone,
-              email:
-                client?.email ??
-                (input.data.email?.length ? input.data.email : null),
+              phone: contact.phone,
+              email: contact.email,
               serviceId: segment.serviceId,
               price: segment.price,
               status: AppointmentStatus.CONFIRMED,

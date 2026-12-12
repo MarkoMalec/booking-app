@@ -24,6 +24,7 @@ export type CancellationValue = {
 export function CancellationForm({ initial }: { initial: CancellationValue }) {
   return (
     <SettingsForm
+      applyToAllLocations
       initial={initial}
       savedMessage="Pravila otkazivanja su spremljena."
       toPatch={(value) => ({

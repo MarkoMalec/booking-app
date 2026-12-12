@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import type { Prisma, WaitlistEntryStatus } from "@prisma/client";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "../prisma.ts";
-import { upsertClientFromContact } from "../clients/clientIdentity.ts";
+import {
+  upsertClientFromContact,
+  visitContact,
+} from "../clients/clientIdentity.ts";
 import { hashConfirmationToken } from "../public-booking/token.ts";
 import {
   WAITLIST_MAX_HORIZON_DAYS,
@@ -250,11 +253,10 @@ export async function createWaitlistEntry(input: {
         businessId: input.businessId,
         locationId: input.locationId,
         clientId: client?.id ?? null,
-        name: client?.name ?? input.entry.name,
-        phone: client?.phone ?? input.entry.phone ?? "",
-        email:
-          client?.email ??
-          (input.entry.email?.length ? input.entry.email : null),
+        // Staff picking a profile book under it; a typed contact keeps what was typed.
+        ...(input.entry.clientId
+          ? visitContact(client, input.entry)
+          : visitContact(input.entry, client)),
         note: input.entry.note?.length ? input.entry.note : null,
         serviceIds,
         workerId: input.entry.workerId ?? null,

@@ -45,6 +45,7 @@ export function WaitlistForm({
 }) {
   return (
     <SettingsForm
+      applyToAllLocations
       initial={initial}
       disabled={!entitled}
       savedMessage="Postavke liste čekanja su spremljene."

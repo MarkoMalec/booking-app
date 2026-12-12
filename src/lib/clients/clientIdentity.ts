@@ -24,6 +24,24 @@ function contactValue(value?: string | null): string | null {
   return trimmed?.length ? trimmed : null;
 }
 
+type Contact = {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+/** The contact a visit is stored under: `primary` wins, `fallback` fills gaps. */
+export function visitContact(
+  primary?: Contact | null,
+  fallback?: Contact | null,
+) {
+  return {
+    name: contactValue(primary?.name) ?? contactValue(fallback?.name) ?? "",
+    phone: contactValue(primary?.phone) ?? contactValue(fallback?.phone) ?? "",
+    email: contactValue(primary?.email) ?? contactValue(fallback?.email),
+  };
+}
+
 export async function upsertClientFromContact({
   database,
   businessId,
@@ -50,18 +68,26 @@ export async function upsertClientFromContact({
         ...(normalizedEmail ? [{ normalizedEmail }] : []),
       ],
     },
-    select: { id: true },
     take: 2,
   });
   if (matches.length > 1) throw new ClientIdentityConflictError();
 
-  const data = {
-    name,
-    ...(normalizedPhone ? { phone: contactValue(phone), normalizedPhone } : {}),
-    ...(normalizedEmail ? { email: contactValue(email), normalizedEmail } : {}),
-  };
-  if (matches[0]) {
-    return database.client.update({ where: { id: matches[0].id }, data });
+  // A returning contact never rewrites the profile: name and contact details
+  // there are the salon's, and what this visit was booked under lives on the
+  // visit itself. It only fills a gap, e.g. an email the profile lacked.
+  const match = matches[0];
+  if (match) {
+    const fill = {
+      ...(normalizedPhone && !match.normalizedPhone
+        ? { phone: contactValue(phone), normalizedPhone }
+        : {}),
+      ...(normalizedEmail && !match.normalizedEmail
+        ? { email: contactValue(email), normalizedEmail }
+        : {}),
+    };
+    return Object.keys(fill).length
+      ? database.client.update({ where: { id: match.id }, data: fill })
+      : match;
   }
   return database.client.create({
     data: {
