@@ -398,7 +398,7 @@ export function RhythmChapters() {
     <section
       ref={rootRef}
       aria-labelledby="chapters-title"
-      className={cn("relative", pinned && "z-10 -mt-[100svh] h-[300vh]")}
+      className={cn("relative", pinned && "z-10 mt-[-100svh] h-[300vh]")}
     >
       <div
         data-stage
@@ -470,7 +470,7 @@ export function RhythmChapters() {
               >
                 <span
                   data-playhead
-                  className="absolute inset-x-0 top-0 block h-24 bg-gradient-to-b from-transparent via-[#d86f3d] to-transparent"
+                  className="absolute inset-x-0 top-0 block h-24 bg-linear-to-b from-transparent via-[#d86f3d] to-transparent"
                 />
               </div>
             ) : null}
@@ -506,7 +506,7 @@ export function RhythmChapters() {
                       pinned && "pl-8 pr-8 lg:pl-12 lg:pr-10 xl:pl-16 xl:pr-14",
                     )}
                   >
-                    <div className="-my-[0.25em] overflow-hidden py-[0.25em]">
+                    <div className="my-[-0.25em] overflow-hidden py-[0.25em]">
                       <div data-roll className="flex items-center gap-4">
                         <span className="font-mono text-xs tracking-[0.2em] text-[#d86f3d]">
                           {number}
@@ -522,12 +522,12 @@ export function RhythmChapters() {
                     </div>
 
                     <h3 className="mt-7 text-[clamp(2.3rem,min(3.6vw,6.4svh),4.1rem)] font-semibold leading-[0.98] tracking-[-0.055em]">
-                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
                         <span data-roll className="block">
                           {title}
                         </span>
                       </span>
-                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
                         <span
                           data-roll
                           className="block font-normal italic text-[#d86f3d]"
@@ -539,7 +539,7 @@ export function RhythmChapters() {
 
                     <p
                       data-soft
-                      className="mt-6 max-w-[38ch] text-pretty text-[15px] leading-[1.75] text-[#f3ecdd]/70 lg:text-base"
+                      className="mt-6 max-w-[38ch] text-pretty text-[15px] leading-[1.75] text-[#f3ecdd]/70 lg:text-base lg:leading-6"
                     >
                       {description}
                     </p>
@@ -551,7 +551,7 @@ export function RhythmChapters() {
                       {specs.map((spec) => (
                         <li
                           key={spec}
-                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-[1.5] tracking-[0.14em] text-[#f3ecdd]/60"
+                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-normal tracking-[0.14em] text-[#f3ecdd]/60"
                         >
                           {spec}
                         </li>
@@ -617,7 +617,7 @@ export function RhythmChapters() {
                       type="button"
                       onClick={() => goToChapter(index)}
                       aria-current={active === index ? "true" : undefined}
-                      className="group block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d86f3d]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#183126]"
+                      className="group block w-full rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#d86f3d]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#183126]"
                     >
                       <span
                         className={cn(

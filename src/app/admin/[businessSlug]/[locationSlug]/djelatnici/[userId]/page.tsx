@@ -80,7 +80,7 @@ export default async function WorkerPage({
         />
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-        <Card className="shadow-sm">
+        <Card className="shadow-xs">
           <CardHeader>
             <CardTitle className="text-lg">Kontakt i profil</CardTitle>
             <CardDescription>Brzi pregled osnovnih podataka.</CardDescription>
@@ -109,7 +109,7 @@ export default async function WorkerPage({
             </Link>
           </CardContent>
         </Card>
-        <Card className="shadow-sm">
+        <Card className="shadow-xs">
           <CardHeader>
             <CardTitle className="text-lg">Nadolazeći termini</CardTitle>
             <CardDescription>

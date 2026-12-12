@@ -230,7 +230,7 @@ const WaitlistInvitation = ({
     <button
       type="button"
       onClick={onOpen}
-      className="mt-5 w-full rounded-xl border bg-card px-4 py-3 text-sm transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="mt-5 w-full rounded-xl border bg-card px-4 py-3 text-sm transition-colors hover:bg-primary/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       Ne odgovara vam nijedan termin?{" "}
       <span className="font-medium">Prijavite se na listu čekanja</span>

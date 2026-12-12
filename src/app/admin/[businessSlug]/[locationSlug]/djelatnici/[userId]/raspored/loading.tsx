@@ -5,7 +5,7 @@ function DayScheduleCardSkeleton({ enabled }: { enabled: boolean }) {
   return (
     <Card
       className={
-        enabled ? "border-primary/30 shadow-sm" : "bg-muted/20 shadow-none"
+        enabled ? "border-primary/30 shadow-xs" : "bg-muted/20 shadow-none"
       }
     >
       <CardHeader className="pb-4">
@@ -82,7 +82,7 @@ export default function Loading() {
       </div>
 
       <div className="space-y-6">
-        <Card className="overflow-hidden border-primary/20 shadow-sm">
+        <Card className="overflow-hidden border-primary/20 shadow-xs">
           <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <Skeleton className="size-11 rounded-xl" />
@@ -101,14 +101,14 @@ export default function Loading() {
           ))}
         </div>
 
-        <Card className="shadow-sm">
+        <Card className="shadow-xs">
           <CardHeader>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-start gap-3">
                 <Skeleton className="size-11 shrink-0 rounded-xl" />
                 <div className="w-full space-y-2">
                   <Skeleton className="h-6 w-28" />
-                  <Skeleton className="h-4 w-[34rem] max-w-full" />
+                  <Skeleton className="h-4 w-136 max-w-full" />
                   <Skeleton className="h-4 w-4/5" />
                 </div>
               </div>
@@ -122,7 +122,7 @@ export default function Loading() {
           </CardContent>
         </Card>
 
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
+        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
           <Skeleton className="ml-2 h-4 w-48" />
           <Skeleton className="h-10 w-40" />
         </div>

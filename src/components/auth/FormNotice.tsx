@@ -18,13 +18,13 @@ const TONES = {
   error: {
     shell:
       "border-[#a8392b]/20 bg-[#a8392b]/[0.07] text-[#8c2f22] shadow-[0_12px_26px_-18px_rgba(168,57,43,0.75)]",
-    chip: "bg-[#a8392b]/[0.12] text-[#a8392b]",
+    chip: "bg-[#a8392b]/12 text-[#a8392b]",
     role: "alert",
   },
   success: {
     shell:
       "border-[#2f6b4f]/20 bg-[#2f6b4f]/[0.07] text-[#265640] shadow-[0_12px_26px_-18px_rgba(47,107,79,0.75)]",
-    chip: "bg-[#2f6b4f]/[0.12] text-[#2f6b4f]",
+    chip: "bg-[#2f6b4f]/12 text-[#2f6b4f]",
     role: "status",
   },
 } as const;

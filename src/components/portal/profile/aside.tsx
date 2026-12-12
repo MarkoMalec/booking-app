@@ -8,7 +8,7 @@ const card =
   "rounded-[1.75rem] bg-[#fffdf8] p-5 shadow-portal ring-1 ring-sloth-ink/5 sm:p-6";
 const cardTitle = "text-lg font-semibold tracking-[-0.03em] text-sloth-ink";
 const rowLink =
-  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sloth-ink transition-colors hover:bg-sloth-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay";
+  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sloth-ink transition-colors hover:bg-sloth-ink/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay";
 
 export function ProfileAside({ profile }: { profile: PortalProfile }) {
   const { catalog, contact, mapQuery, hours, closures } = profile;
@@ -36,7 +36,7 @@ export function ProfileAside({ profile }: { profile: PortalProfile }) {
             {phone && (
               <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={rowLink}>
                 <Phone className="h-4 w-4 shrink-0 text-sloth-clay" aria-hidden="true" />
-                <span className="min-w-0 break-words">{phone}</span>
+                <span className="min-w-0 wrap-break-word">{phone}</span>
               </a>
             )}
             {email && (
@@ -56,14 +56,14 @@ export function ProfileAside({ profile }: { profile: PortalProfile }) {
           </h2>
           <p className="mt-3 flex items-start gap-2 text-sm text-sloth-ink/70">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sloth-clay" aria-hidden="true" />
-            <span className="break-words">{address}</span>
+            <span className="wrap-break-word">{address}</span>
           </p>
           {mapQuery && (
             <a
               href={mapsHref(mapQuery)}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-sloth-ink/[0.06] px-4 py-2 text-sm font-semibold text-sloth-ink transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-sloth-ink/6 px-4 py-2 text-sm font-semibold text-sloth-ink transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
             >
               Otvori u kartama
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -85,9 +85,9 @@ export function ProfileAside({ profile }: { profile: PortalProfile }) {
                   className={rowLink}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words">{location.name}</span>
+                    <span className="block wrap-break-word">{location.name}</span>
                     {(location.address ?? location.city) && (
-                      <span className="block break-words text-xs font-normal text-sloth-ink/55">
+                      <span className="block wrap-break-word text-xs font-normal text-sloth-ink/55">
                         {[location.address, location.city].filter(Boolean).join(", ")}
                       </span>
                     )}

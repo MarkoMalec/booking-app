@@ -492,7 +492,7 @@ export function SlothHero({
       {!hasCustomContent && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3ecdd] via-[#f3ecdd]/20 to-transparent sm:hidden"
+          className="pointer-events-none absolute inset-0 bg-linear-to-b from-[#f3ecdd] via-[#f3ecdd]/20 to-transparent sm:hidden"
         />
       )}
       <div
@@ -528,15 +528,15 @@ export function SlothHero({
         </>
       ) : (
       <div className="container relative z-10 grid pb-16 pt-12 sm:min-h-[920px] sm:pb-0 sm:pt-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.95fr)_minmax(280px,0.72fr)] xl:gap-x-6">
-        <div className="max-w-xl sm:max-w-[34rem] xl:max-w-none xl:self-center">
-          {/* <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
+        <div className="max-w-xl sm:max-w-136 xl:max-w-none xl:self-center">
+          {/* <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#183126]/10 bg-white/55 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d86f3d] opacity-60 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d86f3d]" />
             </span>
             Rezervacije bez stresa
           </div> */}
-          <div className="mb-6 inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-sm">
+          <div className="mb-6 inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#d86f3d] opacity-60 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d86f3d]" />
@@ -552,8 +552,8 @@ export function SlothHero({
           </Title>
         </div>
 
-        <div className="mb-24 max-w-xl sm:max-w-[34rem] lg:max-w-[24rem] xl:col-start-3 xl:mt-0 xl:self-end xl:justify-self-end">
-          <p className="max-w-[170px] text-pretty text-base leading-7 sm:max-w-md sm:text-lg sm:leading-8 sm:text-[#183126]/65 xl:text-xl xl:text-[#183126]/70">
+        <div className="mb-24 max-w-xl sm:max-w-136 lg:max-w-[24rem] xl:col-start-3 xl:mt-0 xl:self-end xl:justify-self-end">
+          <p className="max-w-[170px] text-pretty text-base leading-7 sm:max-w-md sm:text-lg sm:leading-8 sm:text-[#183126]/65 xl:text-xl xl:text-[#183126]/70 xl:leading-7">
             Klijenti rezerviraju online, a vaš tim vodi usluge, raspored i
             termine na jednom mirnom mjestu.
           </p>
@@ -571,7 +571,7 @@ export function SlothHero({
             </Link>
             <Link
               href="/demo"
-              className="inline-flex items-center justify-center rounded-full border border-[#183126]/15 bg-white/50 px-6 py-3.5 font-medium backdrop-blur-sm transition-colors hover:bg-white/80"
+              className="inline-flex items-center justify-center rounded-full border border-[#183126]/15 bg-white/50 px-6 py-3.5 font-medium backdrop-blur-xs transition-colors hover:bg-white/80"
             >
               Demo
             </Link>
@@ -598,7 +598,7 @@ export function SlothHero({
       )}
 
 
-      {/* <div className="absolute bottom-8 right-8 z-20 hidden items-center gap-3 rounded-full border border-[#183126]/10 bg-white/60 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#183126]/65 shadow-sm backdrop-blur-md lg:flex">
+      {/* <div className="absolute bottom-8 right-8 z-20 hidden items-center gap-3 rounded-full border border-[#183126]/10 bg-white/60 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#183126]/65 shadow-xs backdrop-blur-md lg:flex">
         <span className="h-1.5 w-1.5 rounded-full bg-[#d86f3d]" />
         Pomakni pokazivač — gleda te
       </div> */}

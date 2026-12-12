@@ -164,12 +164,12 @@ export function ScheduleCinema() {
     >
       <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden">
         {/* Masked so the blurred glows fade in, instead of being clipped into a hard band at the top. */}
-        <div className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12rem)]" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-0 mask-[linear-gradient(to_bottom,transparent,black_12rem)]" aria-hidden="true">
           <div
-            className="absolute -left-40 top-1/3 h-[32rem] w-[32rem] rounded-full bg-[#d86f3d]/10 blur-[110px]"
+            className="absolute -left-40 top-1/3 h-128 w-lg rounded-full bg-[#d86f3d]/10 blur-[110px]"
           />
           <div
-            className="absolute -right-40 top-0 h-[38rem] w-[38rem] rounded-full bg-[#9ab9ae]/25 blur-[130px]"
+            className="absolute -right-40 top-0 h-152 w-152 rounded-full bg-[#9ab9ae]/25 blur-[130px]"
           />
         </div>
 
@@ -194,10 +194,10 @@ export function ScheduleCinema() {
           className="relative w-[min(1100px,94vw)] will-change-transform"
         >
           <div
-            className="bg-[#183126]/18 pointer-events-none absolute inset-x-[8%] bottom-[-6%] h-1/3 rounded-full blur-[70px]"
+            className="pointer-events-none absolute inset-x-[8%] bottom-[-6%] h-1/3 rounded-full blur-[70px]"
             aria-hidden="true"
           />
-          <div className="border-[#183126]/12 relative overflow-hidden rounded-[1.75rem] border bg-[#183126] p-2 shadow-[0_50px_120px_rgba(24,49,38,0.2)] sm:rounded-[3rem] sm:p-3">
+          <div className="relative overflow-hidden rounded-[1.75rem] border bg-[#183126] p-2 shadow-[0_50px_120px_rgba(24,49,38,0.2)] sm:rounded-[3rem] sm:p-3">
             <div className="overflow-hidden rounded-[1.25rem] bg-[#f3ecdd] sm:rounded-[2.25rem]">
               <AppScreenshot
                 src={appScreenshots.calendarWeek.src}

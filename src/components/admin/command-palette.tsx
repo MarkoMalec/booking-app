@@ -127,7 +127,7 @@ function CommandPalette({
         <Command
           // Names, descriptions and old names all count as a match, so both
           // "cjenik" and "usluge" find the service catalogue.
-          className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-input-wrapper]]:h-12"
+          className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-input-wrapper]]:h-12"
         >
           <CommandInput placeholder="Pretražite stranice i lokacije…" />
           <CommandList className="max-h-[60vh]">

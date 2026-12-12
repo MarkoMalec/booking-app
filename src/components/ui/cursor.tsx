@@ -574,7 +574,7 @@
 //             name={iconName}
 //             size={cursorSize * 1.5}
 //             stroke={iconColor ? iconColor : cursorInnerColor}
-//             className="c-cursor__inner-icon z-[9999]"
+//             className="c-cursor__inner-icon z-9999"
 //           />
 //         )}
 //       </div>
@@ -1073,7 +1073,7 @@ export const Cursor: FC<CursorProps> = ({
             name={iconName}
             size={cursorSize * 1.5}
             stroke={iconColor ? iconColor : cursorInnerColor}
-            className="c-cursor__inner-icon z-[9999]"
+            className="c-cursor__inner-icon z-9999"
           />
         )}
       </div>
@@ -1640,7 +1640,7 @@ export const Cursor: FC<CursorProps> = ({
 //             name={iconName}
 //             size={cursorSize * 1.5}
 //             stroke={iconColor ? iconColor : cursorInnerColor}
-//             className="c-cursor__inner-icon z-[9999]"
+//             className="c-cursor__inner-icon z-9999"
 //           />
 //         )}
 //       </div>

@@ -43,7 +43,7 @@ export function OpenStatus({
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium",
         variant === "pill" &&
-          "rounded-full bg-white/90 px-2.5 py-1 text-sloth-ink shadow-sm backdrop-blur",
+          "rounded-full bg-white/90 px-2.5 py-1 text-sloth-ink shadow-xs backdrop-blur-sm",
         variant === "plain" && "text-sloth-ink/70",
         variant === "onDark" && "text-white/85",
         className,

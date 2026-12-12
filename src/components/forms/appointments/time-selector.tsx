@@ -125,7 +125,7 @@ const TimeSelector = ({
                     ? "Preporučeni termini"
                     : "Odaberite sat"}
                 </p>
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
                   {groupedSlots.map((group) => {
                     const active = group.hour === activeHour;
                     return (
@@ -134,9 +134,9 @@ const TimeSelector = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setRequestedHour(group.hour)}
-                        className={`flex h-11 min-w-[62px] shrink-0 items-center justify-center gap-0.5 rounded-xl px-4 outline-none transition focus-visible:ring-2 focus-visible:ring-primary ${
+                        className={`flex h-11 min-w-[62px] shrink-0 items-center justify-center gap-0.5 rounded-xl px-4 outline-hidden transition focus-visible:ring-2 focus-visible:ring-primary ${
                           active
-                            ? "bg-primary text-primary-foreground shadow-sm"
+                            ? "bg-primary text-primary-foreground shadow-xs"
                             : "bg-muted/60 text-foreground hover:bg-primary/10"
                         }`}
                       >
@@ -184,10 +184,10 @@ const TimeSelector = ({
                             field.onChange(slot);
                             handleSelectTime(slot);
                           }}
-                          className={`h-11 rounded-xl px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-primary ${
+                          className={`h-11 rounded-xl px-3 text-sm outline-hidden transition focus-visible:ring-2 focus-visible:ring-primary ${
                             selected
-                              ? "bg-primary font-medium text-primary-foreground shadow-sm"
-                              : "bg-card font-normal text-foreground shadow-sm ring-1 ring-black/5 hover:bg-primary/10"
+                              ? "bg-primary font-medium text-primary-foreground shadow-xs"
+                              : "bg-card font-normal text-foreground shadow-xs ring-1 ring-black/5 hover:bg-primary/10"
                           }`}
                         >
                           {label}
@@ -202,7 +202,7 @@ const TimeSelector = ({
                 <button
                   type="button"
                   onClick={() => setShowAllSlots((current) => !current)}
-                  className="w-full rounded-xl border bg-card px-4 py-3 text-sm font-medium transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full rounded-xl border bg-card px-4 py-3 text-sm font-medium transition-colors hover:bg-primary/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {showAllSlots
                     ? "Prikaži samo preporučene termine"

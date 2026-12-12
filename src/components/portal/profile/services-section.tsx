@@ -58,7 +58,7 @@ export function ServicesSection({
 
   return (
     <div>
-      <div className="sticky top-16 z-30 -mx-4 border-b border-sloth-ink/[0.06] bg-sloth-cream/95 px-4 py-3 backdrop-blur-md sm:top-20 sm:mx-0 sm:before:absolute sm:before:-inset-x-4 sm:before:bottom-full sm:before:h-4 sm:before:bg-sloth-cream sm:rounded-[1.75rem] sm:border sm:px-3 sm:shadow-portal">
+      <div className="sticky top-16 z-30 -mx-4 border-b border-sloth-ink/6 bg-sloth-cream/95 px-4 py-3 backdrop-blur-md sm:top-20 sm:mx-0 sm:before:absolute sm:before:-inset-x-4 sm:before:bottom-full sm:before:h-4 sm:before:bg-sloth-cream sm:rounded-[1.75rem] sm:border sm:px-3 sm:shadow-portal">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative lg:w-64 lg:shrink-0">
             <Search
@@ -71,7 +71,7 @@ export function ServicesSection({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Pretraži usluge"
               aria-label="Pretraži usluge"
-              className="h-10 w-full rounded-full bg-white pl-10 pr-4 text-sm text-sloth-ink ring-1 ring-sloth-ink/10 placeholder:text-sloth-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+              className="h-10 w-full rounded-full bg-white pl-10 pr-4 text-sm text-sloth-ink ring-1 ring-sloth-ink/10 placeholder:text-sloth-ink/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
             />
           </div>
           {populated.length > 1 && (
@@ -90,7 +90,7 @@ export function ServicesSection({
                     aria-selected={selected}
                     onClick={() => setActive(category.id)}
                     className={cn(
-                      "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+                      "shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
                       selected
                         ? "bg-sloth-ink text-sloth-cream"
                         : "bg-white text-sloth-ink/70 ring-1 ring-sloth-ink/10 hover:text-sloth-ink",
@@ -115,7 +115,7 @@ export function ServicesSection({
               setQuery("");
               setActive("all");
             }}
-            className="rounded text-sm font-semibold text-sloth-clay hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+            className="rounded text-sm font-semibold text-sloth-clay hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
           >
             Očisti pretragu
           </button>
@@ -139,7 +139,7 @@ export function ServicesSection({
                     className="flex flex-col gap-3 p-4 transition-colors hover:bg-white sm:flex-row sm:items-center sm:gap-5 sm:p-5"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="break-words font-semibold tracking-[-0.02em] text-sloth-ink">
+                      <p className="wrap-break-word font-semibold tracking-[-0.02em] text-sloth-ink">
                         {service.name}
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-sloth-ink/50">
@@ -166,8 +166,8 @@ export function ServicesSection({
                         aria-pressed={selected}
                         aria-label={`${selected ? "Ukloni" : "Odaberi"} uslugu ${service.name}`}
                         className={cn(
-                          "service-pick grid h-11 grid-cols-1 shrink-0 place-items-center overflow-hidden rounded-full text-sm font-semibold text-sloth-cream transition-[width,background-color] duration-300 ease-out hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 motion-reduce:transition-none [&>*]:col-start-1 [&>*]:row-start-1",
-                          selected ? "w-11 bg-sloth-moss" : "w-[6.25rem] bg-sloth-ink",
+                          "service-pick grid h-11 grid-cols-1 shrink-0 place-items-center overflow-hidden rounded-full text-sm font-semibold text-sloth-cream transition-[width,background-color] duration-300 ease-out hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 motion-reduce:transition-none *:col-start-1 *:row-start-1",
+                          selected ? "w-11 bg-sloth-moss" : "w-25 bg-sloth-ink",
                         )}
                       >
                         <span className="service-pick__label whitespace-nowrap">Odaberi</span>

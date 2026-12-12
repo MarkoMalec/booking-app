@@ -38,7 +38,7 @@ const TerminiPage = async ({
   );
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) space-y-6 pb-12">
       <div>
         <p className="text-sm font-medium text-primary">Rezervacije</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">

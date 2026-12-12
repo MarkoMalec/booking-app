@@ -199,7 +199,7 @@ export function SchedulerClientCard({
 
   if (choosing) {
     return (
-      <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <header className="flex items-center justify-between gap-3 border-b px-3.5 py-3">
           <div>
             <p className="text-sm font-semibold">
@@ -259,7 +259,7 @@ export function SchedulerClientCard({
                     type="button"
                     key={client.id}
                     disabled={disabled}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     onClick={() => selectClient(client)}
                   >
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
@@ -366,7 +366,7 @@ export function SchedulerClientCard({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+    <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <div className="p-3.5">
         <div className="flex items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
@@ -436,7 +436,7 @@ export function SchedulerClientCard({
         <CollapsibleTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center justify-between border-t bg-muted/20 px-3.5 py-2.5 text-left text-xs font-medium transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex w-full items-center justify-between border-t bg-muted/20 px-3.5 py-2.5 text-left text-xs font-medium transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <span className="flex items-center gap-2">
               <CalendarDays className="size-3.5 text-muted-foreground" />

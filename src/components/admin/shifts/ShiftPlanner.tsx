@@ -749,7 +749,7 @@ export function ShiftPlanner({
                     className={cn(
                       "flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition",
                       activePresetId === preset.id
-                        ? "bg-foreground text-background shadow-sm"
+                        ? "bg-foreground text-background shadow-xs"
                         : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
@@ -952,7 +952,7 @@ function WorkerChip({
     >
       <span
         className={cn(
-          "flex items-center gap-1.5 rounded-full bg-background px-3 py-1.5 text-sm font-medium shadow-sm transition-[transform,box-shadow,opacity] duration-150 ease-out group-hover:shadow",
+          "flex items-center gap-1.5 rounded-full bg-background px-3 py-1.5 text-sm font-medium shadow-xs transition-[transform,box-shadow,opacity] duration-150 ease-out group-hover:shadow-sm",
           isDragging && "scale-105 opacity-90 shadow-lg ring-1 ring-primary/25",
           highlighted && "bg-primary/10 text-primary ring-1 ring-primary/25",
         )}
@@ -1002,7 +1002,7 @@ function PlannerDateCell({
       className={cn(
         className,
         isDropTarget &&
-          "relative z-[1] bg-primary/10 ring-2 ring-inset ring-primary/50",
+          "relative z-1 bg-primary/10 ring-2 ring-inset ring-primary/50",
       )}
     >
       {children}
@@ -1170,7 +1170,7 @@ function AddShiftButton({
       })}`}
       className={cn(
         "flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/30 font-medium text-muted-foreground transition-colors",
-        "hover:border-primary/50 hover:bg-primary/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "hover:border-primary/50 hover:bg-primary/6 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40",
         empty ? "px-2 py-3.5 text-[11px]" : "py-1.5 text-[10px]",
       )}
     >
@@ -1235,7 +1235,7 @@ function PlannerGrid({
                 canManage={canManage}
                 className={cn(
                   "flex gap-3 rounded-xl border bg-background p-3 transition-[background-color,box-shadow] duration-150",
-                  date === today && "border-primary/40 bg-primary/[0.045]",
+                  date === today && "border-primary/40 bg-primary/4.5",
                 )}
               >
                 <div className="w-11 shrink-0 text-center">
@@ -1305,7 +1305,7 @@ function PlannerGrid({
                 layout="grid"
                 canManage={canManage}
                 className={cn(
-                  "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/[0.025]",
+                  "min-h-44 bg-background p-2 transition-[background-color,box-shadow] duration-150 hover:bg-primary/2.5",
                   outsideMonth && "bg-muted/30 text-muted-foreground",
                   date === today && "rounded-xl bg-primary/[0.145]",
                   view === "WEEK" && "min-h-80",
@@ -1433,7 +1433,7 @@ function QuickAddDialog({
                     className={cn(
                       "flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition",
                       preset.id === presetId
-                        ? "bg-foreground text-background shadow-sm"
+                        ? "bg-foreground text-background shadow-xs"
                         : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
@@ -1476,7 +1476,7 @@ function QuickAddDialog({
                         "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm transition",
                         assigned
                           ? "cursor-default bg-muted/40 text-muted-foreground"
-                          : "hover:border-primary/50 hover:bg-primary/[0.06]",
+                          : "hover:border-primary/50 hover:bg-primary/6",
                       )}
                     >
                       <span
@@ -2130,7 +2130,7 @@ function BulkShiftDeleteDialog({
                   className={cn(
                     "rounded-lg px-3 py-2 text-sm font-medium transition",
                     workerMode === mode
-                      ? "bg-background text-foreground shadow-sm"
+                      ? "bg-background text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                   onClick={() => {
@@ -2155,7 +2155,7 @@ function BulkShiftDeleteDialog({
                         "rounded-full px-3 py-1.5 text-sm transition",
                         selected
                           ? "bg-foreground text-background"
-                          : "bg-background text-muted-foreground shadow-sm hover:text-foreground",
+                          : "bg-background text-muted-foreground shadow-xs hover:text-foreground",
                       )}
                       onClick={() => toggleWorker(worker.id)}
                     >
@@ -2632,7 +2632,7 @@ function PresetPanel({
               </div>
               <div className="min-w-0">
                 <Label className="mb-1.5 block text-xs">Status</Label>
-                <label className="flex h-10 items-center gap-2 rounded-md bg-background px-3 text-xs shadow-sm">
+                <label className="flex h-10 items-center gap-2 rounded-md bg-background px-3 text-xs shadow-xs">
                   <Switch
                     checked={draft.isActive}
                     onCheckedChange={(isActive) =>

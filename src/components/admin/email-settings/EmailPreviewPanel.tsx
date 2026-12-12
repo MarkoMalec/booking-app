@@ -110,7 +110,7 @@ export function EmailPreviewPanel() {
         </div>
         <div className="relative flex justify-center overflow-hidden rounded-xl border bg-muted/30">
           {loading && (
-            <span className="absolute right-3 top-3 z-10 rounded-full bg-background/90 p-1.5 shadow-sm">
+            <span className="absolute right-3 top-3 z-10 rounded-full bg-background/90 p-1.5 shadow-xs">
               <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
             </span>
           )}

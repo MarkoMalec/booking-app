@@ -91,11 +91,11 @@ export function FinalCall() {
       className="relative mx-2 overflow-hidden rounded-[2.5rem] bg-[#d86f3d] text-white sm:mx-4 sm:rounded-[4.5rem]"
     >
       <div
-        className="pointer-events-none absolute -right-24 top-1/2 h-[32rem] w-[32rem] -translate-y-1/2 rounded-full border border-white/15"
+        className="pointer-events-none absolute -right-24 top-1/2 h-128 w-lg -translate-y-1/2 rounded-full border border-white/15"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -right-5 top-1/2 h-[20rem] w-[20rem] -translate-y-1/2 rounded-full border border-white/15"
+        className="pointer-events-none absolute -right-5 top-1/2 h-80 w-[20rem] -translate-y-1/2 rounded-full border border-white/15"
         aria-hidden="true"
       />
 
@@ -126,7 +126,7 @@ export function FinalCall() {
           </text>
         </svg>
         <span className="absolute inset-0 grid place-items-center">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-white/15 backdrop-blur-sm transition-colors group-hover:bg-white/25 lg:h-16 lg:w-16">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-white/15 backdrop-blur-xs transition-colors group-hover:bg-white/25 lg:h-16 lg:w-16">
             <ArrowUpRight className="h-6 w-6 text-white" aria-hidden="true" />
           </span>
         </span>
@@ -135,7 +135,7 @@ export function FinalCall() {
       <div className="container relative py-20 sm:py-28 lg:py-36">
         <div className="grid items-end gap-12 lg:grid-cols-[1fr_auto]">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-white/70 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-white/70 backdrop-blur-xs">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Vaš raspored može mirnije
             </span>
@@ -162,7 +162,7 @@ export function FinalCall() {
             <Magnetic>
               <Link
                 href="/cijene"
-                className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-white/30 bg-white/10 px-6 py-3.5 font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:w-auto"
+                className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-white/30 bg-white/10 px-6 py-3.5 font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 sm:w-auto"
               >
                 Pogledaj planove
               </Link>

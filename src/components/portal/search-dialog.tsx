@@ -218,14 +218,14 @@ export function PortalSearchDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-sloth-ink/35 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-60 bg-sloth-ink/35 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             inputRef.current?.focus();
           }}
           aria-describedby={undefined}
-          className="portal-theme fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#fffdf8] text-sloth-ink shadow-[0_40px_120px_-30px_rgba(24,49,38,0.55)] duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-6 sm:inset-x-4 sm:bottom-auto sm:top-[5vh] sm:mx-auto sm:h-[min(88vh,880px)] sm:max-w-3xl sm:rounded-[2rem] sm:ring-1 sm:ring-sloth-ink/10"
+          className="portal-theme fixed inset-0 z-60 flex flex-col overflow-hidden bg-[#fffdf8] text-sloth-ink shadow-[0_40px_120px_-30px_rgba(24,49,38,0.55)] duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-6 sm:inset-x-4 sm:bottom-auto sm:top-[5vh] sm:mx-auto sm:h-[min(88vh,880px)] sm:max-w-3xl sm:rounded-4xl sm:ring-1 sm:ring-sloth-ink/10"
         >
           <DialogPrimitive.Title className="sr-only">Pretraga salona i usluga</DialogPrimitive.Title>
 
@@ -239,7 +239,7 @@ export function PortalSearchDialog({
               <div className="flex items-center gap-1">
                 <CityPicker size="sm" className="border border-sloth-ink/10 bg-white" />
                 <DialogPrimitive.Close
-                  className="grid h-9 w-9 place-items-center rounded-full text-sloth-ink/60 transition-colors hover:bg-sloth-ink/5 hover:text-sloth-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+                  className="grid h-9 w-9 place-items-center rounded-full text-sloth-ink/60 transition-colors hover:bg-sloth-ink/5 hover:text-sloth-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
                   aria-label="Zatvori pretragu"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -255,7 +255,7 @@ export function PortalSearchDialog({
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={mode === "services" ? "Npr. gel lak, fade, masaža leđa…" : "Salon, usluga ili adresa…"}
-                className="h-full min-w-0 flex-1 bg-transparent text-base text-sloth-ink placeholder:text-sloth-ink/40 focus:outline-none sm:text-lg"
+                className="h-full min-w-0 flex-1 bg-transparent text-base text-sloth-ink placeholder:text-sloth-ink/40 focus:outline-hidden sm:text-lg"
                 aria-label="Pojam pretrage"
                 role="combobox"
                 aria-expanded="true"
@@ -297,7 +297,7 @@ export function PortalSearchDialog({
                   aria-selected={mode === value}
                   onClick={() => setMode(value)}
                   className={cn(
-                    "relative z-10 rounded-full py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+                    "relative z-10 rounded-full py-2 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
                     mode === value ? "text-sloth-ink" : "text-sloth-ink/50 hover:text-sloth-ink/75",
                   )}
                 >
@@ -317,7 +317,7 @@ export function PortalSearchDialog({
                       aria-pressed={active}
                       onClick={() => setType(active ? null : value)}
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+                        "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
                         active
                           ? "border-sloth-ink bg-sloth-ink text-white"
                           : "border-sloth-ink/10 bg-white text-sloth-ink/75 hover:border-sloth-ink/25 hover:text-sloth-ink",
@@ -348,7 +348,7 @@ export function PortalSearchDialog({
                   aria-pressed={openNow}
                   onClick={() => setOpenNow((value) => !value)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
                     openNow
                       ? "border-emerald-600/30 bg-emerald-50 text-emerald-800"
                       : "border-sloth-ink/10 bg-white text-sloth-ink/70 hover:text-sloth-ink",
@@ -363,7 +363,7 @@ export function PortalSearchDialog({
                   <select
                     value={sort}
                     onChange={(event) => setSort(event.target.value as PortalSort)}
-                    className="appearance-none rounded-full border border-sloth-ink/10 bg-white py-1.5 pl-7 pr-7 text-xs font-semibold text-sloth-ink/75 focus:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+                    className="appearance-none rounded-full border border-sloth-ink/10 bg-white py-1.5 pl-7 pr-7 text-xs font-semibold text-sloth-ink/75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
                   >
                     {(Object.keys(SORT_LABELS) as PortalSort[]).map((value) => (
                       <option key={value} value={value}>
@@ -440,7 +440,7 @@ export function PortalSearchDialog({
             ) : !hasQuery ? (
               <ServicePrompt suggestions={suggestions} onPick={applyQuery} />
             ) : serviceHits.length > 0 ? (
-              <ul className="overflow-hidden rounded-3xl bg-white ring-1 ring-sloth-ink/[0.06]">
+              <ul className="overflow-hidden rounded-3xl bg-white ring-1 ring-sloth-ink/6">
                 {serviceHits.map((hit, position) => (
                   <ServiceResult
                     key={`${hit.listing.id}-${hit.service.id}`}
@@ -513,7 +513,7 @@ function SuggestionRow({
             key={item}
             type="button"
             onClick={() => onPick(item)}
-            className="rounded-full border border-sloth-ink/10 bg-white px-3 py-1.5 text-sm text-sloth-ink/80 transition-colors hover:border-sloth-clay/40 hover:text-sloth-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+            className="rounded-full border border-sloth-ink/10 bg-white px-3 py-1.5 text-sm text-sloth-ink/80 transition-colors hover:border-sloth-clay/40 hover:text-sloth-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
           >
             {item}
           </button>
@@ -549,10 +549,10 @@ function ListingResult({
         "group overflow-hidden rounded-3xl bg-white ring-1 transition-all",
         active
           ? "shadow-[0_18px_40px_-24px_rgba(24,49,38,0.45)] ring-sloth-clay/60"
-          : "ring-sloth-ink/[0.06] hover:shadow-[0_18px_40px_-28px_rgba(24,49,38,0.45)] hover:ring-sloth-ink/15",
+          : "ring-sloth-ink/6 hover:shadow-[0_18px_40px_-28px_rgba(24,49,38,0.45)] hover:ring-sloth-ink/15",
       )}
     >
-      <Link href={portalHref(listing)} onClick={onNavigate} className="flex gap-4 p-3 focus-visible:outline-none sm:p-4">
+      <Link href={portalHref(listing)} onClick={onNavigate} className="flex gap-4 p-3 focus-visible:outline-hidden sm:p-4">
         <ListingCover
           name={listing.name}
           type={listing.type}
@@ -609,7 +609,7 @@ function ListingResult({
               <Link
                 href={bookHref({ listing, service })}
                 onClick={onNavigate}
-                className="rounded-full bg-sloth-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+                className="rounded-full bg-sloth-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
               >
                 Rezerviraj
               </Link>
@@ -619,7 +619,7 @@ function ListingResult({
       )}
 
       {matchedServices.length === 0 && listing.services.length > 0 && (
-        <div className="flex items-center justify-between border-t border-sloth-ink/[0.06] px-3 py-2 sm:px-4">
+        <div className="flex items-center justify-between border-t border-sloth-ink/6 px-3 py-2 sm:px-4">
           <p className="truncate text-xs text-sloth-ink/45">
             {listing.categories.slice(0, 3).join(" · ") || `${listing.serviceCount} usluga`}
           </p>
@@ -638,7 +638,7 @@ function ListingResult({
         <Link
           href={portalHref(listing)}
           onClick={onNavigate}
-          className="flex items-center justify-center gap-1 border-t border-sloth-ink/[0.06] py-2 text-xs font-semibold text-sloth-ink/60 hover:text-sloth-ink"
+          className="flex items-center justify-center gap-1 border-t border-sloth-ink/6 py-2 text-xs font-semibold text-sloth-ink/60 hover:text-sloth-ink"
         >
           Još {matchedServices.length - 3} {pluralHr(matchedServices.length - 3, "usluga", "usluge", "usluga")}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -667,14 +667,14 @@ function ServiceResult({
       aria-selected={active}
       data-search-index={position}
       className={cn(
-        "border-b border-sloth-ink/[0.06] last:border-0",
+        "border-b border-sloth-ink/6 last:border-0",
         active && "bg-sloth-sand/60",
       )}
     >
       <Link
         href={bookHref(hit)}
         onClick={onNavigate}
-        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sloth-sand/40 focus-visible:outline-none"
+        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sloth-sand/40 focus-visible:outline-hidden"
       >
         <ListingCover
           name={listing.name}
@@ -710,7 +710,7 @@ function ServicePrompt({
 }) {
   return (
     <div className="mx-auto max-w-sm py-8 text-center">
-      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-sloth-clay ring-1 ring-sloth-ink/[0.06]">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-sloth-clay ring-1 ring-sloth-ink/6">
         <Search className="h-6 w-6" aria-hidden="true" />
       </span>
       <p className="mt-4 text-lg font-semibold tracking-[-0.02em]">Koju uslugu tražite?</p>

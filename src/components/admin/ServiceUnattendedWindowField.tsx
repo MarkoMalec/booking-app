@@ -208,7 +208,7 @@ export function ServiceUnattendedWindowField({
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="absolute inset-0 -z-0 h-full w-full"
+                  className="absolute inset-0 z-0 h-full w-full"
                 >
                   <defs>
                     <pattern

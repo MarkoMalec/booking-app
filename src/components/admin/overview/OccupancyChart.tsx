@@ -81,7 +81,7 @@ export function OccupancyChart({
           content={
             <ChartTooltipContent
               hideIndicator
-              className="min-w-[11rem]"
+              className="min-w-44"
               labelFormatter={(_label, payload) =>
                 (payload?.[0]?.payload as LoadRow | undefined)?.titleLabel ?? ""
               }

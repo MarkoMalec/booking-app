@@ -79,18 +79,18 @@ export function ListingCover({
     >
       <span
         aria-hidden="true"
-        className="absolute -right-[18%] -top-[30%] aspect-square w-[85%] rounded-full border"
+        className="absolute right-[-18%] top-[-30%] aspect-square w-[85%] rounded-full border"
         style={{ borderColor: tone.ring }}
       />
       <span
         aria-hidden="true"
-        className="absolute -right-[4%] -top-[10%] aspect-square w-[50%] rounded-full border"
+        className="absolute right-[-4%] top-[-10%] aspect-square w-[50%] rounded-full border"
         style={{ borderColor: tone.ring }}
       />
       <Icon
         aria-hidden="true"
         strokeWidth={1}
-        className="absolute -bottom-[14%] -left-[6%] h-[78%] w-auto -rotate-12 opacity-[0.16]"
+        className="absolute bottom-[-14%] left-[-6%] h-[78%] w-auto -rotate-12 opacity-[0.16]"
         style={{ color: tone.ink }}
       />
       <div className="absolute inset-0 grid place-items-center">

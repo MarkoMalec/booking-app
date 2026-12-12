@@ -146,7 +146,7 @@ function ReliabilityCard({
   children?: React.ReactNode;
 }) {
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-xs">
       <CardHeader className={children ? "pb-3" : undefined}>
         <CardTitle className="flex items-center gap-2 text-lg">
           <CalendarX2 className="size-4" />

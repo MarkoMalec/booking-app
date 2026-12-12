@@ -95,7 +95,7 @@ export function NotificationFailureList({
           {failures.map((failure) => (
             <li
               key={failure.id}
-              className="rounded-2xl border border-destructive/30 bg-destructive/[0.03] p-4"
+              className="rounded-2xl border border-destructive/30 bg-destructive/3 p-4"
             >
               <div className="flex flex-wrap items-start gap-3">
                 <MailWarning className="mt-0.5 size-5 shrink-0 text-destructive" />
@@ -135,7 +135,7 @@ export function NotificationFailureList({
                     Pošalji ponovno
                   </Button>
                 ) : (
-                  <p className="max-w-[15rem] text-xs text-muted-foreground">
+                  <p className="max-w-60 text-xs text-muted-foreground">
                     Ovu poruku treba poslati ručno — sadržaj se ne može
                     rekonstruirati iz spremljenih podataka.
                   </p>

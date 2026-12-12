@@ -57,7 +57,7 @@ export function LocationSwitcher({
         {variant === "chip" ? (
           <Button variant="outline" size="sm" className="shrink-0 bg-card">
             <MapPin className="size-3.5" />
-            <span className="max-w-[10rem] truncate">
+            <span className="max-w-40 truncate">
               {active?.name ?? "Sve lokacije"}
             </span>
             <ChevronDown className="size-3.5 text-muted-foreground" />

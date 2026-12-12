@@ -25,7 +25,7 @@ import {
 } from "~/lib/portal/types";
 
 const iconButton =
-  "grid h-12 w-12 place-items-center rounded-full bg-white text-sloth-ink ring-1 ring-sloth-ink/10 transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay";
+  "grid h-12 w-12 place-items-center rounded-full bg-white text-sloth-ink ring-1 ring-sloth-ink/10 transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay";
 
 export function mapsHref(mapQuery: string) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
@@ -46,7 +46,7 @@ export function ProfileHero({ profile }: { profile: PortalProfile }) {
           <li>
             <Link
               href="/istrazi"
-              className="rounded font-medium transition-colors hover:text-sloth-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+              className="rounded font-medium transition-colors hover:text-sloth-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
             >
               Istraži
             </Link>
@@ -66,18 +66,18 @@ export function ProfileHero({ profile }: { profile: PortalProfile }) {
         </ol>
       </nav>
 
-      <div className="grid gap-3 rounded-[2rem] bg-[#fffdf8] p-3 shadow-portal ring-1 ring-sloth-ink/5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+      <div className="grid gap-3 rounded-4xl bg-[#fffdf8] p-3 shadow-portal ring-1 ring-sloth-ink/5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
         <ListingCover
           name={business.name}
           type={type}
           logoUrl={logoUrl}
-          className="h-48 rounded-[1.5rem] sm:h-60 lg:h-auto lg:min-h-[340px]"
+          className="h-48 rounded-3xl sm:h-60 lg:h-auto lg:min-h-[340px]"
           logoClassName="h-24 w-24 rounded-[1.75rem] text-3xl sm:h-32 sm:w-32 sm:text-4xl"
         />
 
         <div className="flex min-w-0 flex-col justify-center gap-5 px-2 pb-3 pt-2 sm:px-4 lg:py-6 lg:pr-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sloth-ink/[0.06] px-3 py-1.5 text-xs font-semibold text-sloth-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sloth-ink/6 px-3 py-1.5 text-xs font-semibold text-sloth-ink">
               <BusinessTypeIcon type={type} className="h-3.5 w-3.5" />
               {PORTAL_TYPE_META[type].label}
             </span>
@@ -93,7 +93,7 @@ export function ProfileHero({ profile }: { profile: PortalProfile }) {
           <div className="min-w-0">
             <h1
               id="salon-naslov"
-              className="break-words text-4xl font-semibold leading-[1.05] tracking-[-0.04em] text-sloth-ink sm:text-5xl"
+              className="wrap-break-word text-4xl font-semibold leading-[1.05] tracking-[-0.04em] text-sloth-ink sm:text-5xl sm:leading-none"
             >
               {business.name}
             </h1>
@@ -108,14 +108,14 @@ export function ProfileHero({ profile }: { profile: PortalProfile }) {
             <p className="flex flex-wrap items-start gap-x-3 gap-y-1 text-sm text-sloth-ink/70">
               <span className="flex min-w-0 items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sloth-clay" aria-hidden="true" />
-                <span className="break-words">{address}</span>
+                <span className="wrap-break-word">{address}</span>
               </span>
               {mapQuery && (
                 <a
                   href={mapsHref(mapQuery)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded font-semibold text-sloth-ink underline decoration-sloth-clay decoration-2 underline-offset-4 transition-colors hover:text-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+                  className="inline-flex items-center gap-1 rounded font-semibold text-sloth-ink underline decoration-sloth-clay decoration-2 underline-offset-4 transition-colors hover:text-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
                 >
                   Otvori u kartama
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function ProfileHero({ profile }: { profile: PortalProfile }) {
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <BookButton className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-sloth-ink px-5 text-sm sm:px-8 font-semibold text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 max-sm:flex-1" />
+            <BookButton className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-sloth-ink px-5 text-sm sm:px-8 font-semibold text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 max-sm:flex-1" />
             {phoneHref && (
               <a href={phoneHref} aria-label={`Nazovi ${business.name}`} className={iconButton}>
                 <Phone className="h-5 w-5" aria-hidden="true" />

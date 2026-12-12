@@ -92,10 +92,10 @@ export function Manifesto() {
     <section
       ref={rootRef}
       aria-labelledby="manifesto-title"
-      className="sm:pt-22 relative overflow-hidden pb-2 pt-16"
+      className="relative overflow-hidden pb-2 pt-16"
     >
       {/* <div
-        className="pointer-events-none absolute -left-48 bottom-0 h-[34rem] w-[34rem] rounded-full bg-[#9ab9ae]/25 blur-[130px]"
+        className="pointer-events-none absolute -left-48 bottom-0 h-136 w-136 rounded-full bg-[#9ab9ae]/25 blur-[130px]"
         aria-hidden="true"
       /> */}
 

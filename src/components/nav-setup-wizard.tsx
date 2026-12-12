@@ -72,10 +72,10 @@ export function NavSetupWizard({
             isActive={isActive}
             className={cn(
               "h-auto gap-3 rounded-xl border py-2.5 transition-colors",
-              "bg-[hsl(var(--sidebar-accent))]/12 border-[hsl(var(--sidebar-accent))]/40",
+              "border-[hsl(var(--sidebar-accent))]/40",
               "hover:bg-[hsl(var(--sidebar-accent))]/20 hover:text-sidebar-foreground",
               "data-[active=true]:bg-[hsl(var(--sidebar-accent))] data-[active=true]:text-[hsl(var(--sidebar-accent-foreground))]",
-              "group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-1.5",
+              "group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-1.5!",
             )}
           >
             <Link href={href}>
@@ -85,7 +85,7 @@ export function NavSetupWizard({
                 aria-hidden
                 width={80}
                 height={80}
-                className="!size-7 shrink-0 select-none object-contain"
+                className="size-7! shrink-0 select-none object-contain"
               />
               <span className="flex min-w-0 flex-1 flex-col gap-1 whitespace-normal group-data-[collapsible=icon]:hidden">
                 <span className="flex items-center gap-2">
@@ -103,7 +103,7 @@ export function NavSetupWizard({
                     </span>
                   ) : (
                     <Check
-                      className="ml-auto !size-4 shrink-0 group-data-[collapsible=icon]:hidden"
+                      className="ml-auto size-4! shrink-0 group-data-[collapsible=icon]:hidden"
                       strokeWidth={3}
                     />
                   )}

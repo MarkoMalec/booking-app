@@ -131,7 +131,7 @@ function TemplateForm({
               aria-pressed={draft.color.toLowerCase() === color.toLowerCase()}
               onClick={() => update({ color })}
               className={cn(
-                "size-8 rounded-full border-2 border-background ring-offset-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "size-8 rounded-full border-2 border-background ring-offset-2 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 draft.color.toLowerCase() === color.toLowerCase() && "ring-2 ring-foreground",
               )}
               style={{ background: color }}
@@ -180,7 +180,7 @@ function TemplateRow({
         className="h-9 w-1.5 shrink-0 rounded-full"
         style={{ background: template.color }}
       />
-      <div className="min-w-[10rem] flex-1">
+      <div className="min-w-40 flex-1">
         <p className="truncate font-medium">{template.name}</p>
         <p className="text-sm text-muted-foreground">
           {timeRange(template)} · {hours.format(minutes / 60)} h

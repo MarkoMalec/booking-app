@@ -26,7 +26,7 @@ export function CityPicker({
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         className={cn(
-          "inline-flex max-w-[11rem] items-center gap-1.5 rounded-full font-semibold text-sloth-ink transition-colors hover:bg-sloth-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+          "inline-flex max-w-44 items-center gap-1.5 rounded-full font-semibold text-sloth-ink transition-colors hover:bg-sloth-ink/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
           size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
           className,
         )}
@@ -43,7 +43,7 @@ export function CityPicker({
         <PopoverPrimitive.Content
           align="end"
           sideOffset={8}
-          className="z-[70] w-64 rounded-2xl border border-sloth-ink/10 bg-[#fffdf8] p-1.5 text-sloth-ink shadow-[0_24px_60px_-20px_rgba(24,49,38,0.35)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-70 w-64 rounded-2xl border border-sloth-ink/10 bg-[#fffdf8] p-1.5 text-sloth-ink shadow-[0_24px_60px_-20px_rgba(24,49,38,0.35)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-sloth-ink/45">
             Gdje tražite?

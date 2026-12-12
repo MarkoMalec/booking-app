@@ -80,7 +80,7 @@ export function PortalListingRail({
               <button
                 type="button"
                 onClick={() => openSearch({ type: type ?? null })}
-                className="group inline-flex items-center gap-1 text-sm font-semibold text-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+                className="group inline-flex items-center gap-1 text-sm font-semibold text-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
               >
                 Prikaži sve
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

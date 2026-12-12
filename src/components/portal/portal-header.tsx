@@ -19,8 +19,8 @@ export function PortalHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 w-full border-b border-transparent bg-sloth-cream/80 backdrop-blur-md supports-[backdrop-filter]:bg-sloth-cream/70",
-        withSearch && "border-sloth-ink/[0.06]",
+        "sticky top-0 z-40 w-full border-b border-transparent bg-sloth-cream/80 backdrop-blur-md supports-backdrop-filter:bg-sloth-cream/70",
+        withSearch && "border-sloth-ink/6",
         className,
       )}
     >

@@ -90,7 +90,7 @@ export function UserFields({
                 onChange={field.onChange}
               />
               <FormMessage />
-              <FormDescription className="mt-[0] text-left">
+              <FormDescription className="mt-0 text-left">
                 Broj mobitela potreban je u slučaju promjene termina ili
                 dodatnih informacija i neće se dijeliti s trećim stranama.
               </FormDescription>

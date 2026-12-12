@@ -37,7 +37,7 @@ export function SectionTabs({
     <nav
       aria-label={ariaLabel ?? "Odjeljci"}
       className={cn(
-        "flex gap-1 overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "flex gap-1 overflow-x-auto border-b scrollbar-none [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >

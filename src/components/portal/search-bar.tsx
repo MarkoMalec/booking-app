@@ -44,14 +44,14 @@ export function PortalSearchBar({
     return (
       <div
         className={cn(
-          "flex h-11 items-center rounded-full border border-sloth-ink/10 bg-white/80 pl-1 pr-1 shadow-[0_6px_20px_-14px_rgba(24,49,38,0.5)] backdrop-blur",
+          "flex h-11 items-center rounded-full border border-sloth-ink/10 bg-white/80 pl-1 pr-1 shadow-[0_6px_20px_-14px_rgba(24,49,38,0.5)] backdrop-blur-sm",
           className,
         )}
       >
         <button
           type="button"
           onClick={() => openSearch()}
-          className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full pl-3 pr-2 text-left text-sm text-sloth-ink/50 transition-colors hover:text-sloth-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+          className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full pl-3 pr-2 text-left text-sm text-sloth-ink/50 transition-colors hover:text-sloth-ink/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
           aria-label="Pretraži salone i usluge"
         >
           <Search className="h-4 w-4 shrink-0 text-sloth-ink" aria-hidden="true" />
@@ -69,14 +69,14 @@ export function PortalSearchBar({
   return (
     <div
       className={cn(
-        "group relative flex h-16 w-full items-center rounded-full bg-white p-1.5 shadow-[0_24px_60px_-24px_rgba(24,49,38,0.45),0_0_0_1px_rgba(24,49,38,0.06)] transition-shadow hover:shadow-[0_30px_70px_-24px_rgba(24,49,38,0.5),0_0_0_1px_rgba(216,111,61,0.35)] sm:h-[4.5rem]",
+        "group relative flex h-16 w-full items-center rounded-full bg-white p-1.5 shadow-[0_24px_60px_-24px_rgba(24,49,38,0.45),0_0_0_1px_rgba(24,49,38,0.06)] transition-shadow hover:shadow-[0_30px_70px_-24px_rgba(24,49,38,0.5),0_0_0_1px_rgba(216,111,61,0.35)] sm:h-18",
         className,
       )}
     >
       <button
         type="button"
         onClick={() => openSearch()}
-        className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-full pl-4 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay sm:pl-5"
+        className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-full pl-4 pr-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay sm:pl-5"
         aria-label="Pretraži salone i usluge"
       >
         <Search className="h-5 w-5 shrink-0 text-sloth-ink" aria-hidden="true" />
@@ -99,7 +99,7 @@ export function PortalSearchBar({
       <button
         type="button"
         onClick={() => openSearch()}
-        className="ml-1 inline-flex h-full shrink-0 items-center gap-2 rounded-full bg-sloth-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 sm:px-6"
+        className="ml-1 inline-flex h-full shrink-0 items-center gap-2 rounded-full bg-sloth-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 sm:px-6"
         aria-label="Otvori pretragu"
       >
         <span className="hidden sm:inline">Pronađi termin</span>

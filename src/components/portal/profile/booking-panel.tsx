@@ -48,11 +48,11 @@ export function BookingPanel() {
       className={cn(
         "scroll-mt-20 sm:scroll-mt-24",
         sheetOpen &&
-          "max-md:fixed max-md:inset-0 max-md:z-[60] max-md:overflow-y-auto max-md:overscroll-contain max-md:bg-sloth-cream max-md:px-4 max-md:pb-32 max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-8 max-md:duration-300 motion-reduce:animate-none",
+          "max-md:fixed max-md:inset-0 max-md:z-60 max-md:overflow-y-auto max-md:overscroll-contain max-md:bg-sloth-cream max-md:px-4 max-md:pb-32 max-md:animate-in max-md:fade-in-0 max-md:slide-in-from-bottom-8 max-md:duration-300 motion-reduce:animate-none",
       )}
     >
       {sheetOpen && (
-        <div className="sticky top-0 z-40 -mx-4 flex h-16 items-center gap-3 border-b border-sloth-ink/[0.06] bg-sloth-cream/95 px-4 backdrop-blur-md md:hidden">
+        <div className="sticky top-0 z-40 -mx-4 flex h-16 items-center gap-3 border-b border-sloth-ink/6 bg-sloth-cream/95 px-4 backdrop-blur-md md:hidden">
           <p className="min-w-0 flex-1 truncate text-base font-semibold tracking-[-0.03em] text-sloth-ink">
             {catalog.business.name}
           </p>
@@ -60,7 +60,7 @@ export function BookingPanel() {
             type="button"
             onClick={flow.closeBooking}
             aria-label="Zatvori rezervaciju"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sloth-ink text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sloth-ink text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -104,7 +104,7 @@ export function BookingIsland() {
   const { step, selectedServices, selectedTime, catalog, isMutating } = flow;
   const [first] = selectedServices;
   const shell =
-    "pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-6";
+    "pointer-events-none fixed inset-x-0 bottom-0 z-70 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-6";
   const bar =
     "pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-[1.75rem] bg-sloth-ink p-2 text-sloth-cream shadow-[0_18px_40px_-14px_rgba(24,49,38,0.6)] animate-in fade-in-0 slide-in-from-bottom-4 duration-500 motion-reduce:animate-none";
 
@@ -117,7 +117,7 @@ export function BookingIsland() {
         <button
           type="button"
           onClick={() => flow.openBooking()}
-          className={cn(bar, "group text-left transition-colors hover:bg-sloth-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2")}
+          className={cn(bar, "group text-left transition-colors hover:bg-sloth-moss focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2")}
         >
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sloth-clay">
             <CalendarCheck className="h-5 w-5" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function BookingIsland() {
             type="button"
             onClick={flow.goToPreviousStep}
             aria-label="Natrag"
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -204,7 +204,7 @@ export function BookingIsland() {
                 : undefined
             }
             disabled={primary.disabled}
-            className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-sloth-cream px-5 text-sm font-semibold text-sloth-ink transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay disabled:opacity-40"
+            className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-sloth-cream px-5 text-sm font-semibold text-sloth-ink transition-colors hover:bg-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay disabled:opacity-40"
           >
             {isMutating && step === 4 ? (
               <LoaderCircle className="h-4 w-4 animate-spin" aria-label="Spremanje" />

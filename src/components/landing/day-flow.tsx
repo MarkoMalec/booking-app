@@ -98,7 +98,7 @@ export function DayFlow() {
       className="relative overflow-hidden py-28 sm:py-36 lg:py-44"
     >
       <div
-        className="pointer-events-none absolute left-1/2 top-24 h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-[#9ab9ae]/20 blur-[120px]"
+        className="pointer-events-none absolute left-1/2 top-24 h-144 w-xl -translate-x-1/2 rounded-full bg-[#9ab9ae]/20 blur-[120px]"
         aria-hidden="true"
       />
 
@@ -140,7 +140,7 @@ export function DayFlow() {
                   className="relative grid grid-cols-[3rem_1fr] items-center gap-4 sm:grid-cols-2 sm:gap-0"
                 >
                   <span
-                    className="absolute left-[1.15rem] top-1/2 z-10 h-4 w-4 -translate-x-[0.33rem] -translate-y-1/2 rounded-full border-[3px] border-[#f3ecdd] bg-[#d86f3d] sm:left-1/2 sm:-translate-x-1/2"
+                    className="absolute left-[1.15rem] top-1/2 z-10 h-4 w-4 translate-x-[-0.33rem] -translate-y-1/2 rounded-full border-[3px] border-[#f3ecdd] bg-[#d86f3d] sm:left-1/2 sm:-translate-x-1/2"
                     aria-hidden="true"
                   />
                   <div
@@ -151,7 +151,7 @@ export function DayFlow() {
                     }`}
                   >
                     <div
-                      className={`inline-block w-full max-w-md rounded-3xl border p-5 backdrop-blur-sm sm:p-6 ${event.tone} ${
+                      className={`inline-block w-full max-w-md rounded-3xl border p-5 backdrop-blur-xs sm:p-6 ${event.tone} ${
                         onLeft ? "sm:text-right" : ""
                       }`}
                     >

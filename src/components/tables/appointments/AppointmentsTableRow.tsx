@@ -41,7 +41,7 @@ export const AppointmentsTableRow = ({
               fill="grey"
               strokeWidth={0}
               size={36}
-              className="-mb-[6px]"
+              className="mb-[-6px]"
             />
           </div>
           <span className="truncate">{appointment.name}</span>

@@ -234,7 +234,7 @@ export function WidgetInstallationBuilder({
       : "88% 88%";
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl space-y-7 pb-12">
+    <div className="mx-auto w-full max-w-(--breakpoint-2xl) space-y-7 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-medium text-primary">Online rezervacije</p>
@@ -591,7 +591,7 @@ export function WidgetInstallationBuilder({
           </CardHeader>
           <CardContent className="bg-muted/40 p-3 sm:p-6">
             <div
-              className="relative mx-auto overflow-hidden border bg-background shadow-sm transition-[max-width,height] duration-200"
+              className="relative mx-auto overflow-hidden border bg-background shadow-xs transition-[max-width,height] duration-200"
               style={{
                 maxWidth:
                   previewMode === "mobile"
@@ -615,7 +615,7 @@ export function WidgetInstallationBuilder({
                   />
                 ) : (
                   <>
-                    <div className="absolute inset-0 bg-gradient-to-br from-stone-50 to-zinc-100 p-6 sm:p-8">
+                    <div className="absolute inset-0 bg-linear-to-br from-stone-50 to-zinc-100 p-6 sm:p-8">
                       <div className="flex items-center justify-between">
                         <div className="h-5 w-28 rounded bg-zinc-900/85" />
                         <div className="h-3 w-36 rounded bg-zinc-300" />
@@ -627,7 +627,7 @@ export function WidgetInstallationBuilder({
                         {widgetMode === "custom" && (
                           <button
                             type="button"
-                            className="mx-auto mt-7 rounded-md bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow"
+                            className="mx-auto mt-7 rounded-md bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-sm"
                             onClick={() => setPreviewOpen(true)}
                           >
                             Rezerviraj termin

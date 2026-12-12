@@ -32,7 +32,7 @@ export default function VerticalTabs({
       onValueChange={handleTabChange}
       className="flex w-full shrink-0 flex-col gap-3 md:min-h-[400px] md:flex-row md:gap-5"
     >
-      <TabsList className="sticky top-0 z-30 -mx-1 h-auto w-auto shrink-0 justify-start gap-2 overflow-x-auto border-b border-border bg-card/95 px-1 py-3 backdrop-blur md:static md:mx-0 md:w-44 md:flex-col md:items-stretch md:overflow-visible md:border-b-0 md:bg-transparent md:p-0">
+      <TabsList className="sticky top-0 z-30 -mx-1 h-auto w-auto shrink-0 justify-start gap-2 overflow-x-auto border-b border-border bg-card/95 px-1 py-3 backdrop-blur-sm md:static md:mx-0 md:w-44 md:flex-col md:items-stretch md:overflow-visible md:border-b-0 md:bg-transparent md:p-0">
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.id}

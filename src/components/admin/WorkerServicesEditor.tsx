@@ -122,7 +122,7 @@ export function WorkerServicesEditor({
               key={service.id}
               className={
                 service.enabled
-                  ? "border-primary/30 shadow-sm"
+                  ? "border-primary/30 shadow-xs"
                   : "bg-muted/20 shadow-none"
               }
             >

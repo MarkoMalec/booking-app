@@ -33,11 +33,11 @@ export default async function PortalHomePage() {
   return (
     <>
       {/* Transparent here: the hero glow runs up behind the header instead of stopping at its edge. */}
-      <PortalHeader className="bg-transparent supports-[backdrop-filter]:bg-transparent" />
+      <PortalHeader className="bg-transparent supports-backdrop-filter:bg-transparent" />
       <main>
         {/* ------------------------------ Hero ------------------------------ */}
         {/* -mt-16 pulls the hero under the h-16 sticky header; padding adds it back. */}
-        <section className="relative isolate -mt-16 overflow-hidden pb-16 pt-[6.5rem] sm:pb-24 sm:pt-32">
+        <section className="relative isolate -mt-16 overflow-hidden pb-16 pt-26 sm:pb-24 sm:pt-32">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
             {/* Radial gradients instead of blurred blobs: blur filters show hard edges where they get clipped. */}
             <div
@@ -47,15 +47,15 @@ export default async function PortalHomePage() {
                   "radial-gradient(ellipse 38rem 30rem at 36% 12%, rgb(216 111 61 / 0.18), transparent 70%), radial-gradient(ellipse 36rem 30rem at 62% 18%, rgb(154 185 174 / 0.32), transparent 70%)",
               }}
             />
-            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-sloth-cream" />
+            <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-b from-transparent to-sloth-cream" />
           </div>
 
           <div className="container flex flex-col items-center text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-sloth-ink/10 bg-white/40 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-sloth-ink/55 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-2 rounded-full border border-sloth-ink/10 bg-white/40 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-sloth-ink/55 backdrop-blur-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-sloth-clay" aria-hidden="true" />
               Rezervacije bez žurbe
             </span>
-            <h1 className="mt-6 max-w-4xl text-balance text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.05em] text-sloth-ink sm:text-6xl lg:text-7xl">
+            <h1 className="mt-6 max-w-4xl text-balance text-[2.6rem] font-semibold leading-[1.02] tracking-tighter text-sloth-ink sm:text-6xl lg:text-7xl sm:leading-none lg:leading-none">
               Vaš sljedeći termin,{" "}
               <span className="relative whitespace-nowrap text-sloth-clay">
                 bez ijednog poziva
@@ -70,7 +70,7 @@ export default async function PortalHomePage() {
               </span>
               .
             </h1>
-            <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-sloth-ink/60 sm:text-lg">
+            <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-sloth-ink/60 sm:text-lg sm:leading-7">
               Pronađite salon, barbera ili studio u svom gradu, usporedite usluge i cijene
               i odaberite slobodan termin — u bilo koje doba dana.
             </p>
@@ -79,7 +79,7 @@ export default async function PortalHomePage() {
             <PortalCategoryTiles className="mt-5 max-w-3xl" />
 
             {total > 0 && (
-              <dl className="mt-10 grid grid-cols-3 divide-x divide-sloth-ink/10 rounded-3xl border border-sloth-ink/[0.07] bg-white/40 px-2 py-4 backdrop-blur-sm sm:px-6">
+              <dl className="mt-10 grid grid-cols-3 divide-x divide-sloth-ink/10 rounded-3xl border border-sloth-ink/[0.07] bg-white/40 px-2 py-4 backdrop-blur-xs sm:px-6">
                 {[
                   { value: total, label: pluralHr(total, "salon", "salona", "salona") },
                   { value: serviceTotal, label: pluralHr(serviceTotal, "usluga", "usluge", "usluga") },
@@ -103,7 +103,7 @@ export default async function PortalHomePage() {
 
         {total === 0 ? (
           <section className="container">
-            <div className="mx-auto flex max-w-lg flex-col items-center rounded-[2rem] bg-white/60 px-6 py-12 text-center ring-1 ring-sloth-ink/[0.06]">
+            <div className="mx-auto flex max-w-lg flex-col items-center rounded-4xl bg-white/60 px-6 py-12 text-center ring-1 ring-sloth-ink/6">
               <Image src="/assets/sloth-poses/sloth-waving.png" alt="" width={144} height={144} className="h-36 w-36 object-contain" />
               <h2 className="mt-4 text-2xl font-semibold tracking-[-0.04em]">Prvi saloni stižu uskoro</h2>
               <p className="mt-2 text-sm text-sloth-ink/55">
@@ -164,7 +164,7 @@ export default async function PortalHomePage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-sloth-clay" aria-hidden="true" />
                 Kako funkcionira
               </p>
-              <h2 id="portal-how-title" className="text-balance text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl">
+              <h2 id="portal-how-title" className="text-balance text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl sm:leading-none">
                 Od ideje do termina za manje od minute.
               </h2>
             </div>
@@ -193,9 +193,9 @@ export default async function PortalHomePage() {
             ].map((step, position) => (
               <li
                 key={step.title}
-                className="relative overflow-hidden rounded-[1.75rem] bg-white/70 p-6 ring-1 ring-sloth-ink/[0.06]"
+                className="relative overflow-hidden rounded-[1.75rem] bg-white/70 p-6 ring-1 ring-sloth-ink/6"
               >
-                <span className="absolute right-5 top-4 text-6xl font-semibold tracking-[-0.06em] text-sloth-ink/[0.06]">
+                <span className="absolute right-5 top-4 text-6xl font-semibold tracking-[-0.06em] text-sloth-ink/6">
                   0{position + 1}
                 </span>
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sloth-sand text-sloth-clay">
@@ -215,15 +215,15 @@ export default async function PortalHomePage() {
         {/* ---------------------------- For salons ---------------------------- */}
         <section className="mt-24 px-2 sm:mt-32 sm:px-4" aria-labelledby="portal-business-title">
           <div className="relative isolate overflow-hidden rounded-[2.5rem] bg-sloth-ink text-sloth-sand sm:rounded-[3.5rem]">
-            <div aria-hidden="true" className="absolute -right-24 top-1/2 -z-10 h-[30rem] w-[30rem] -translate-y-1/2 rounded-full border border-sloth-sand/10" />
-            <div aria-hidden="true" className="absolute -right-4 top-1/2 -z-10 h-[18rem] w-[18rem] -translate-y-1/2 rounded-full border border-sloth-sand/10" />
+            <div aria-hidden="true" className="absolute -right-24 top-1/2 -z-10 h-120 w-120 -translate-y-1/2 rounded-full border border-sloth-sand/10" />
+            <div aria-hidden="true" className="absolute -right-4 top-1/2 -z-10 h-72 w-[18rem] -translate-y-1/2 rounded-full border border-sloth-sand/10" />
             <div className="container grid items-center gap-10 py-16 sm:py-20 lg:grid-cols-[1fr_auto]">
               <div className="max-w-2xl">
                 <span className="inline-flex items-center gap-2 rounded-full border border-sloth-sand/15 bg-sloth-sand/5 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-sloth-sand/60">
                   <span className="h-1.5 w-1.5 rounded-full bg-sloth-clay" aria-hidden="true" />
                   Za salone
                 </span>
-                <h2 id="portal-business-title" className="mt-6 text-balance text-3xl font-semibold leading-tight tracking-[-0.04em] text-white sm:text-5xl">
+                <h2 id="portal-business-title" className="mt-6 text-balance text-3xl font-semibold leading-tight tracking-[-0.04em] text-white sm:text-5xl sm:leading-none">
                   Neka vas novi klijenti pronađu dok vi radite.
                 </h2>
                 <p className="mt-4 max-w-xl text-pretty text-sloth-sand/65">

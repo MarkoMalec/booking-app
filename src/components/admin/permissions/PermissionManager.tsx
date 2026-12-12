@@ -289,7 +289,7 @@ function MemberRow({
           )}
         </div>
         {role !== "OWNER" && (
-          <CollapsibleContent className="space-y-4 bg-muted/30 px-5 pb-5 pt-2 sm:pl-[4.25rem]">
+          <CollapsibleContent className="space-y-4 bg-muted/30 px-5 pb-5 pt-2 sm:pl-17">
             <p className="text-xs text-muted-foreground">
               Iznimke vrijede samo za lokaciju {location.name}.
               {member.workerLocations.length > 0 &&

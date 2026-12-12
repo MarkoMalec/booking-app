@@ -95,7 +95,7 @@ export function WorkerLocationAssignments({
     }
   };
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-xs">
       <CardHeader>
         <CardTitle className="text-lg">Redovne lokacije djelatnika</CardTitle>
         <CardDescription>

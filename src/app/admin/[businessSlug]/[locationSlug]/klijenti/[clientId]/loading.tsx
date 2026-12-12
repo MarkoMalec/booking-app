@@ -3,7 +3,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 function AppointmentCardSkeleton() {
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-xs">
       <CardHeader className="space-y-2">
         <Skeleton className="h-5 w-36" />
         <Skeleton className="h-4 w-52" />
@@ -34,13 +34,13 @@ function AppointmentCardSkeleton() {
 export default function Loading() {
   return (
     <div
-      className="mx-auto w-full max-w-screen-2xl space-y-6 pb-12"
+      className="mx-auto w-full max-w-(--breakpoint-2xl) space-y-6 pb-12"
       aria-label="Učitavanje profila klijenta"
       aria-busy="true"
     >
       <Skeleton className="h-9 w-28" />
 
-      <div className="flex flex-col gap-5 rounded-2xl border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-5 rounded-2xl border bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <Skeleton className="size-14 shrink-0 rounded-2xl" />
           <div className="space-y-2">
@@ -58,7 +58,7 @@ export default function Loading() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.75fr)_minmax(0,2fr)]">
         <div className="space-y-6">
-          <Card className="shadow-sm">
+          <Card className="shadow-xs">
             <CardHeader>
               <Skeleton className="h-5 w-20" />
             </CardHeader>
@@ -75,7 +75,7 @@ export default function Loading() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-sm">
+          <Card className="shadow-xs">
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Skeleton className="size-4" />

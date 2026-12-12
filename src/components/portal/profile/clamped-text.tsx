@@ -35,7 +35,7 @@ export function ClampedText({
       <p
         ref={ref}
         className={cn(
-          "whitespace-pre-line break-words",
+          "whitespace-pre-line wrap-break-word",
           !expanded && (lines === 2 ? "line-clamp-2" : "line-clamp-3"),
         )}
       >
@@ -46,7 +46,7 @@ export function ClampedText({
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
-          className="mt-1 rounded text-xs font-semibold text-sloth-clay underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+          className="mt-1 rounded text-xs font-semibold text-sloth-clay underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
         >
           {expanded ? "Manje" : "Više"}
         </button>

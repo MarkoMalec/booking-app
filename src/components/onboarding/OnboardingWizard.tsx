@@ -82,7 +82,7 @@ const onboardingInputClass = cn(
 
 const primaryActionClass = cn(
   authSubmitClass,
-  "mt-0 ml-auto w-auto min-w-[10.5rem] px-6",
+  "mt-0 ml-auto w-auto min-w-42 px-6",
 );
 
 export function OnboardingWizard({ ownerName }: { ownerName: string }) {
@@ -189,7 +189,7 @@ export function OnboardingWizard({ ownerName }: { ownerName: string }) {
       <div className="mt-7 flex items-start gap-3">
         <span
           aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#d86f3d]/[0.12] text-[#d86f3d]"
+          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#d86f3d]/12 text-[#d86f3d]"
         >
           <StepIcon className="size-[18px]" />
         </span>

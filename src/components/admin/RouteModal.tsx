@@ -45,7 +45,7 @@ export function RouteModal({
       }}
     >
       <DialogContent className="max-h-[90svh] w-[min(56rem,calc(100vw-2rem))] max-w-none overflow-y-auto p-0 sm:max-w-none [&>button]:hidden">
-        <div className="sticky top-0 z-10 flex items-start gap-3 border-b bg-background/95 p-5 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="sticky top-0 z-10 flex items-start gap-3 border-b bg-background/95 p-5 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
           <div className="min-w-0 flex-1">
             <DialogTitle className="text-xl font-semibold">{title}</DialogTitle>
             {description && (
@@ -61,7 +61,7 @@ export function RouteModal({
             <ExternalLink className="size-4" />
             Cijela stranica
           </Link>
-          <DialogClose className="mt-0.5 shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <DialogClose className="mt-0.5 shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-5" />
             <span className="sr-only">Zatvori</span>
           </DialogClose>

@@ -46,7 +46,7 @@ const AppointmentForm = ({
     <div
       className={`booking-form container mt-0 ${
         appearance.density === "COMPACT" ? "max-w-[1040px]" : "max-w-[1220px]"
-      } ${embedded ? "booking-form--embedded h-dvh min-h-0 !px-0 md:h-auto md:min-h-[620px] md:pt-0" : "min-h-[620px] md:mt-8"}`}
+      } ${embedded ? "booking-form--embedded h-dvh min-h-0 px-0! md:h-auto md:min-h-[620px] md:pt-0" : "min-h-[620px] md:mt-8"}`}
       style={bookingStyle}
     >
       <div

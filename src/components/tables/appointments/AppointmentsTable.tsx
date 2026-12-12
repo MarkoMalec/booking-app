@@ -43,7 +43,7 @@ const AppointmentsTable = ({
                 fill="grey"
                 strokeWidth={0}
                 size={40}
-                className="-mb-[7px]"
+                className="mb-[-7px]"
               />
             </div>
             <div className="min-w-0 flex-1">

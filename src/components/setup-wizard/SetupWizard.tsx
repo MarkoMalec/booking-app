@@ -232,7 +232,7 @@ export function SetupWizard({
 
         <div
           ref={panelRef}
-          className="min-w-0 scroll-mt-24 rounded-2xl border bg-card shadow-sm"
+          className="min-w-0 scroll-mt-24 rounded-2xl border bg-card shadow-xs"
         >
           <div className="border-b px-5 py-6 sm:px-8 sm:py-7">
             <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +356,7 @@ function WizardHeader({
   onClose: (() => void) | null;
 }) {
   return (
-    <header className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/95 via-primary to-primary/85 px-5 py-6 text-primary-foreground shadow-sm sm:px-8 sm:py-7">
+    <header className="relative overflow-hidden rounded-2xl border bg-linear-to-br from-primary/95 via-primary to-primary/85 px-5 py-6 text-primary-foreground shadow-xs sm:px-8 sm:py-7">
       <div
         aria-hidden
         className="pointer-events-none absolute -right-10 -top-16 size-64 rounded-full bg-[hsl(var(--sidebar-accent))]/20 blur-3xl"
@@ -434,7 +434,7 @@ function StepRail({
   return (
     <nav
       aria-label="Koraci vodiča"
-      className="min-w-0 max-w-full overflow-hidden rounded-2xl border bg-card p-2 shadow-sm lg:sticky lg:top-4 lg:overflow-visible"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border bg-card p-2 shadow-xs lg:sticky lg:top-4 lg:overflow-visible"
     >
       {/* Horizontal on phones, vertical from lg up: the same list either way,
           so the reader never has to relearn where they are. */}
@@ -458,7 +458,7 @@ function StepRail({
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
                   isCurrent
-                    ? "bg-primary text-primary-foreground shadow-sm"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-foreground/80 hover:bg-muted",
                 )}
               >

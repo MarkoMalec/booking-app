@@ -163,7 +163,7 @@ export function BookingAppearanceForm({
   };
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl space-y-7 pb-24">
+    <div className="mx-auto w-full max-w-(--breakpoint-2xl) space-y-7 pb-24">
       <div>
         <p className="text-sm font-medium text-primary">Javne rezervacije</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
@@ -340,8 +340,8 @@ export function BookingAppearanceForm({
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex max-w-screen-2xl items-center justify-end gap-2">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
+        <div className="mx-auto flex max-w-(--breakpoint-2xl) items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

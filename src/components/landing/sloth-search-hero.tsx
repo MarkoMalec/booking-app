@@ -22,19 +22,19 @@ export function SlothSearchHero() {
         // In the 4K frame the fur starts at 10.4% and the feet end at ~94%.
         className={[
           "overflow-hidden pt-0 sm:overflow-hidden lg:max-h-none",
-          "min-h-[var(--hero-h)] sm:min-h-[var(--hero-h)] lg:min-h-[var(--hero-h)]",
+          "min-h-(--hero-h) sm:min-h-(--hero-h) lg:min-h-(--hero-h)",
           "[--fs:clamp(2.75rem,11vw,5rem)] lg:[--fs:clamp(3.5rem,5.4vw,6rem)]",
-          "[--hero-h:max(36rem,calc(100svh_-_7rem))] sm:[--hero-h:max(40rem,calc(100svh_-_10rem))]",
+          "[--hero-h:max(36rem,calc(100svh-7rem))] sm:[--hero-h:max(40rem,calc(100svh-10rem))]",
           // 3 headline lines on phones, 2 from sm.
-          "[--head-top:calc(5.5rem_+_2.55_*_var(--fs))] sm:[--head-top:calc(6rem_+_1.6_*_var(--fs))]",
-          "[--frame-h:calc((var(--hero-h)_-_var(--head-top))_/_0.85)]",
+          "[--head-top:calc(5.5rem+2.55*var(--fs))] sm:[--head-top:calc(6rem+1.6*var(--fs))]",
+          "[--frame-h:calc((var(--hero-h)-var(--head-top))/0.85)]",
         ].join(" ")}
-        frameClassName="h-[var(--frame-h)] w-auto max-w-none shrink-0 self-start mt-[calc(var(--head-top)_-_0.104_*_var(--frame-h))]"
+        frameClassName="h-(--frame-h) w-auto max-w-none shrink-0 self-start mt-[calc(var(--head-top)-0.104*var(--frame-h))]"
         behind={
           <>
             <div
               aria-hidden="true"
-              className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+              className="absolute inset-0 mask-[linear-gradient(to_bottom,black_70%,transparent)]"
               style={{
                 backgroundImage:
                   "radial-gradient(ellipse 34rem 30rem at 50% 68%, rgb(255 255 255 / 0.75), transparent 70%), radial-gradient(ellipse 34rem 24rem at 30% 18%, rgb(216 111 61 / 0.12), transparent 70%), radial-gradient(ellipse 34rem 24rem at 70% 22%, rgb(154 185 174 / 0.28), transparent 70%)",
@@ -48,8 +48,8 @@ export function SlothSearchHero() {
             />
 
             {/* Under the sloth: if a short screen pushes the head up, fur overlaps the type, not the reverse. */}
-            <div className="absolute inset-x-0 top-[5.5rem] flex flex-col items-center px-6 text-center sm:top-24">
-              <h1 className="text-balance text-[length:var(--fs)] font-semibold leading-[0.95] tracking-[-0.06em] text-[#183126]">
+            <div className="absolute inset-x-0 top-22 flex flex-col items-center px-6 text-center sm:top-24">
+              <h1 className="text-balance text-(length:--fs) font-semibold leading-[0.95] tracking-[-0.06em] text-[#183126]">
                 Vaš sljedeći termin,
                 <span className="relative mx-auto block w-fit font-normal italic text-[#d86f3d]">
                   bez žurbe.
@@ -69,7 +69,7 @@ export function SlothSearchHero() {
         belly={
           <div className="flex w-[min(92vw,48rem)] flex-col items-center">
             <PortalSearchBar className="pointer-events-auto" />
-            <PortalCategoryTiles className="pointer-events-auto mt-4 hidden sm:flex [&>button]:bg-white/75 [&>button]:shadow-sm" />
+            <PortalCategoryTiles className="pointer-events-auto mt-4 hidden sm:flex [&>button]:bg-white/75 [&>button]:shadow-xs" />
           </div>
         }
       >

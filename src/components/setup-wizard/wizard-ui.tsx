@@ -152,7 +152,7 @@ export function SaveButton({
       size="lg"
       onClick={onClick}
       disabled={saving || disabled}
-      className={cn("min-w-[9rem]", className)}
+      className={cn("min-w-36", className)}
     >
       {saving && <LoaderCircle className="size-4 animate-spin" />}
       {children}

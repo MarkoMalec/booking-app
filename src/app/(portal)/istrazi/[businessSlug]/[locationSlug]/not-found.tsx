@@ -26,7 +26,7 @@ export default function ProfileNotFound() {
         </p>
         <Link
           href="/istrazi"
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-sloth-ink px-8 text-sm font-semibold text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2"
+          className="mt-8 inline-flex h-12 items-center rounded-full bg-sloth-ink px-8 text-sm font-semibold text-sloth-cream transition-colors hover:bg-sloth-clay focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2"
         >
           Natrag na istraživanje
         </Link>

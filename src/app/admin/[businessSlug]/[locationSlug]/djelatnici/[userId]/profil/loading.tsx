@@ -29,7 +29,7 @@ export default function Loading() {
       aria-label="Učitavanje profila djelatnika"
       aria-busy="true"
     >
-      <Card className="shadow-sm">
+      <Card className="shadow-xs">
         <CardHeader>
           <CardHeadingSkeleton />
         </CardHeader>
@@ -48,7 +48,7 @@ export default function Loading() {
         </CardContent>
       </Card>
 
-      <Card className="h-fit shadow-sm">
+      <Card className="h-fit shadow-xs">
         <CardHeader>
           <CardHeadingSkeleton />
         </CardHeader>

@@ -4,7 +4,7 @@ import Link from "next/link";
 
 export const Header = () => {
   return (
-    <header className="fixed inset-x-0 top-0 z-20 w-full py-3 backdrop-blur-sm">
+    <header className="fixed inset-x-0 top-0 z-20 w-full py-3 backdrop-blur-xs">
       <nav className="container flex items-center justify-between gap-4">
         <Link
           href="/"

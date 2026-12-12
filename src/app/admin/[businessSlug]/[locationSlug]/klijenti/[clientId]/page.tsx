@@ -313,7 +313,7 @@ export default async function ClientProfilePage({
           Svi klijenti
         </Link>
       </Button>
-      <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <UserRound className="size-7" />
@@ -357,7 +357,7 @@ export default async function ClientProfilePage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.75fr)_minmax(0,2fr)]">
         <div className="space-y-6">
-          <Card className="shadow-sm">
+          <Card className="shadow-xs">
             <CardHeader>
               <CardTitle className="text-lg">Kontakt</CardTitle>
             </CardHeader>
@@ -396,7 +396,7 @@ export default async function ClientProfilePage({
             </CardContent>
           </Card>
           {waitlistEntries.length > 0 && (
-            <Card className="shadow-sm">
+            <Card className="shadow-xs">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Hourglass className="size-4" />
@@ -445,7 +445,7 @@ export default async function ClientProfilePage({
               </CardContent>
             </Card>
           )}
-          <Card className="shadow-sm">
+          <Card className="shadow-xs">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <StickyNote className="size-4" />
@@ -606,7 +606,7 @@ function AppointmentSection({
   };
 }) {
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-xs">
       <CardHeader>
         <CardTitle className="text-lg">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

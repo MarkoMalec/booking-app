@@ -336,7 +336,7 @@ export function BookingGrid() {
               {Array.from({ length: 10 }).map((_, index) => (
                 <span
                   key={index}
-                  className="border-r border-[#183126]/[0.16]"
+                  className="border-r border-[#183126]/16"
                 />
               ))}
             </div>
@@ -362,7 +362,7 @@ export function BookingGrid() {
                   </span>
                 </TitleH2>
 
-                <p className="mt-6 max-w-[40ch] text-[15px] leading-[1.75] text-[#183126]/60 lg:text-base">
+                <p className="mt-6 max-w-[40ch] text-[15px] leading-[1.75] text-[#183126]/60 lg:text-base lg:leading-6">
                   Svaki termin ima svoje mjesto i svoje trajanje. Slobodni se
                   popunjavaju dok vi radite — nikad dva u isto vrijeme.
                 </p>
@@ -384,7 +384,7 @@ export function BookingGrid() {
                 data-window
                 className={cn(
                   "relative overflow-hidden lg:col-span-6",
-                  scrubbed ? "min-h-0 flex-1" : "h-[26rem] sm:h-[32rem]",
+                  scrubbed ? "min-h-0 flex-1" : "h-104 sm:h-128",
                 )}
                 aria-hidden="true"
               >
@@ -395,7 +395,7 @@ export function BookingGrid() {
                       className={cn(
                         /* Below lg the standing grid is not drawn behind the
                            field, so the columns carry their own rules. */
-                        "relative border-r border-[#183126]/[0.16] px-2 lg:border-0 lg:px-3",
+                        "relative border-r border-[#183126]/16 px-2 lg:border-0 lg:px-3",
                         column === 0 && "border-l",
                         column > 2 && "hidden lg:block",
                       )}

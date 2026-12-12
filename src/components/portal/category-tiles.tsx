@@ -35,7 +35,7 @@ export function PortalCategoryTiles({
             key={type}
             type="button"
             onClick={() => openSearch({ type })}
-            className="inline-flex items-center gap-2 rounded-full border border-sloth-ink/10 bg-white/60 px-4 py-2 text-sm font-medium text-sloth-ink/75 backdrop-blur transition-all hover:-translate-y-0.5 hover:border-sloth-ink/20 hover:bg-white hover:text-sloth-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay"
+            className="inline-flex items-center gap-2 rounded-full border border-sloth-ink/10 bg-white/60 px-4 py-2 text-sm font-medium text-sloth-ink/75 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-sloth-ink/20 hover:bg-white hover:text-sloth-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay"
           >
             <BusinessTypeIcon type={type} className="h-4 w-4 text-sloth-clay" />
             {PORTAL_TYPE_META[type].label}
@@ -54,7 +54,7 @@ export function PortalCategoryTiles({
             key={type}
             type="button"
             onClick={() => openSearch({ type })}
-            className="group relative flex min-h-[9.5rem] flex-col justify-between overflow-hidden rounded-[1.75rem] p-4 text-left transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0"
+            className="group relative flex min-h-38 flex-col justify-between overflow-hidden rounded-[1.75rem] p-4 text-left transition-transform hover:-translate-y-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0"
             style={{ background: `linear-gradient(150deg, ${tone.to}, ${tone.from})`, color: tone.ink }}
           >
             <span
@@ -62,7 +62,7 @@ export function PortalCategoryTiles({
               className="absolute -right-8 -top-8 h-28 w-28 rounded-full border transition-transform duration-500 group-hover:scale-125"
               style={{ borderColor: tone.ring }}
             />
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/20 backdrop-blur-sm">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/20 backdrop-blur-xs">
               <BusinessTypeIcon type={type} className="h-5 w-5" />
             </span>
             <span>

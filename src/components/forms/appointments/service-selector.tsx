@@ -78,12 +78,12 @@ const ServiceSelector = ({
                     key={service.id}
                     type="button"
                     disabled={incompatible}
-                    className={`w-full rounded-lg border bg-card px-4 py-3 text-left text-card-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`w-full rounded-lg border bg-card px-4 py-3 text-left text-card-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
                       selected
                         ? "border-primary bg-primary/5 ring-1 ring-primary/20"
                         : incompatible
                           ? "cursor-not-allowed border-border opacity-45"
-                          : "cursor-pointer border-border hover:border-primary/60 hover:bg-primary/[0.03]"
+                          : "cursor-pointer border-border hover:border-primary/60 hover:bg-primary/3"
                     }`}
                     onClick={() => {
                       const next =

@@ -7,7 +7,7 @@ export function WorkflowUSP() {
       className="relative"
     >
       <div
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[40rem] w-[40rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#9ab9ae]/20 blur-[110px]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-160 w-160 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#9ab9ae]/20 blur-[110px]"
         aria-hidden="true"
       />
 

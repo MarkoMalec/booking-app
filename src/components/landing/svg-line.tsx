@@ -667,8 +667,8 @@ const SvgLine = () => {
                   className={cn(
                     "relative",
                     side === "center"
-                      ? "max-w-[46rem] text-center"
-                      : "max-w-[34rem]",
+                      ? "max-w-184 text-center"
+                      : "max-w-136",
                     side === "right" && "text-right",
                   )}
                 >
@@ -683,9 +683,9 @@ const SvgLine = () => {
                   <span
                     data-mark
                     className={cn(
-                      "pointer-events-none absolute -top-[0.34em] select-none text-[clamp(8rem,20vw,17rem)] font-semibold leading-none tracking-[-0.06em] text-transparent",
-                      side === "left" && "-left-[0.08em]",
-                      side === "right" && "-right-[0.08em]",
+                      "pointer-events-none absolute top-[-0.34em] select-none text-[clamp(8rem,20vw,17rem)] font-semibold leading-none tracking-[-0.06em] text-transparent",
+                      side === "left" && "left-[-0.08em]",
+                      side === "right" && "right-[-0.08em]",
                       side === "center" && "left-1/2 -translate-x-1/2",
                     )}
                     style={{ WebkitTextStroke: "1.5px rgba(24,49,38,0.12)" }}
@@ -722,12 +722,12 @@ const SvgLine = () => {
                     </div>
 
                     <h3 className="mt-8 text-[clamp(2.9rem,7.2vw,6.6rem)] font-semibold leading-[0.94] tracking-[-0.062em] text-[#183126]">
-                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
                         <span data-roll className="block">
                           {title}
                         </span>
                       </span>
-                      <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
                         <span
                           data-roll
                           className="block font-normal italic text-[#d86f3d]"
@@ -740,7 +740,7 @@ const SvgLine = () => {
                     <p
                       data-soft
                       className={cn(
-                        "mt-8 max-w-[44ch] text-[15px] leading-[1.8] text-[#183126]/55 sm:text-base",
+                        "mt-8 max-w-[44ch] text-[15px] leading-[1.8] text-[#183126]/55 sm:text-base sm:leading-6",
                         side === "right" && "ml-auto",
                         side === "center" && "mx-auto",
                       )}
@@ -759,7 +759,7 @@ const SvgLine = () => {
                       {meta.map((item) => (
                         <li
                           key={item}
-                          className="border-[#183126]/12 rounded-full border bg-white/50 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[#183126]/50 backdrop-blur-sm"
+                          className="rounded-full border bg-white/50 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[#183126]/50 backdrop-blur-xs"
                         >
                           {item}
                         </li>

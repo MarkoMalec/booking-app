@@ -132,7 +132,7 @@ export function TeamStep({ data, done, onSaved }: WizardStepProps) {
       )}
 
       {data.canAddSelf && (
-        <div className="flex flex-col gap-4 rounded-xl border border-primary/25 bg-primary/[0.04] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-xl border border-primary/25 bg-primary/4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-base font-semibold">Radite sami?</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">

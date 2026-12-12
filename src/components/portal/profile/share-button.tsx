@@ -47,7 +47,7 @@ export function ShareButton({
         onClick={share}
         aria-label="Podijeli profil"
         className={cn(
-          "grid h-12 w-12 place-items-center rounded-full bg-white text-sloth-ink ring-1 ring-sloth-ink/10 transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay",
+          "grid h-12 w-12 place-items-center rounded-full bg-white text-sloth-ink ring-1 ring-sloth-ink/10 transition-colors hover:bg-sloth-ink hover:text-sloth-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay",
           className,
         )}
       >

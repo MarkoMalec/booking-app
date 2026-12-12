@@ -3,7 +3,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 function WorkerServiceCardSkeleton() {
   return (
-    <Card className="border-primary/30 shadow-sm">
+    <Card className="border-primary/30 shadow-xs">
       <CardHeader className="pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-2">

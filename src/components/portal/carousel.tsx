@@ -72,7 +72,7 @@ export function Carousel({
                   onClick={() => page(direction)}
                   disabled={disabled}
                   aria-label={direction === -1 ? "Prethodno" : "Sljedeće"}
-                  className="grid h-11 w-11 place-items-center rounded-full border border-sloth-ink/15 bg-white/70 text-sloth-ink transition-all hover:-translate-y-0.5 hover:border-sloth-ink hover:bg-sloth-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay disabled:pointer-events-none disabled:opacity-30"
+                  className="grid h-11 w-11 place-items-center rounded-full border border-sloth-ink/15 bg-white/70 text-sloth-ink transition-all hover:-translate-y-0.5 hover:border-sloth-ink hover:bg-sloth-ink hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay disabled:pointer-events-none disabled:opacity-30"
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </button>

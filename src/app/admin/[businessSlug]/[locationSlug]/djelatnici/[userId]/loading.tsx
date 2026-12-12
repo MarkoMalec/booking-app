@@ -29,7 +29,7 @@ export default function Loading() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-        <Card className="shadow-sm">
+        <Card className="shadow-xs">
           <CardHeader className="space-y-2">
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-4 w-56 max-w-full" />
@@ -46,7 +46,7 @@ export default function Loading() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
+        <Card className="shadow-xs">
           <CardHeader className="space-y-2">
             <Skeleton className="h-5 w-40" />
             <Skeleton className="h-4 w-64 max-w-full" />
@@ -70,11 +70,11 @@ export default function Loading() {
         </Card>
       </div>
 
-      <Card className="shadow-sm">
+      <Card className="shadow-xs">
         <CardHeader className="space-y-2">
           <Skeleton className="h-5 w-56" />
-          <Skeleton className="h-4 w-[38rem] max-w-full" />
-          <Skeleton className="h-4 w-[30rem] max-w-full" />
+          <Skeleton className="h-4 w-152 max-w-full" />
+          <Skeleton className="h-4 w-120 max-w-full" />
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">

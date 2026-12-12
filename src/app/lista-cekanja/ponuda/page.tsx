@@ -16,7 +16,7 @@ export default async function WaitlistOfferPage({
   if (!offer || !query.token) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
-        <div className="max-w-lg rounded-xl bg-white p-8 text-center shadow-sm">
+        <div className="max-w-lg rounded-xl bg-white p-8 text-center shadow-xs">
           <h1 className="text-2xl font-semibold">Poveznica nije valjana</h1>
           <p className="mt-3 text-muted-foreground">
             Ponuda je istekla ili poveznica nije potpuna. Obratite se salonu i
@@ -45,7 +45,7 @@ export default async function WaitlistOfferPage({
   return (
     <PublicBrandTheme appearance={business.appearance}>
       <main className="flex min-h-screen items-center justify-center p-6">
-        <div className="w-full max-w-2xl rounded-xl bg-card p-8 shadow-sm">
+        <div className="w-full max-w-2xl rounded-xl bg-card p-8 shadow-xs">
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">
             Lista čekanja
           </p>

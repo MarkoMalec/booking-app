@@ -86,7 +86,7 @@ export function AutomationTimeline() {
             <li key={step.title} className="relative py-2">
               <span
                 className={cn(
-                  "absolute -left-[1.6rem] flex size-6 items-center justify-center rounded-full border bg-background",
+                  "absolute left-[-1.6rem] flex size-6 items-center justify-center rounded-full border bg-background",
                   step.on
                     ? "border-primary/40 text-primary"
                     : "text-muted-foreground/50",

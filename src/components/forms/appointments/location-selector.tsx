@@ -35,7 +35,7 @@ export function LocationSelector({
               type="button"
               disabled={isLoading}
               onClick={() => onSelect(location.slug)}
-              className={`group relative flex min-h-36 flex-col rounded-xl border bg-card p-5 text-left text-card-foreground transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`group relative flex min-h-36 flex-col rounded-xl border bg-card p-5 text-left text-card-foreground transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
                 selected ? "border-primary ring-1 ring-primary/20" : ""
               }`}
             >

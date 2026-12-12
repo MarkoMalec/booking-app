@@ -12,7 +12,7 @@ export function PageContainer({
   return (
     <div
       className={cn(
-        "mx-auto w-full min-w-0 max-w-screen-2xl space-y-6 pb-12",
+        "mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) space-y-6 pb-12",
         className,
       )}
     >

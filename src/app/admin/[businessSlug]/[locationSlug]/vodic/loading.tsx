@@ -3,11 +3,11 @@ import { Skeleton } from "~/components/ui/skeleton";
 export default function Loading() {
   return (
     <div
-      className="mx-auto w-full max-w-screen-2xl pb-16"
+      className="mx-auto w-full max-w-(--breakpoint-2xl) pb-16"
       aria-label="Učitavanje vodiča za postavljanje"
       aria-busy="true"
     >
-      <Skeleton className="h-[11.5rem] w-full rounded-2xl sm:h-[10.5rem]" />
+      <Skeleton className="h-46 w-full rounded-2xl sm:h-42" />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <div className="space-y-2 rounded-2xl border p-3">

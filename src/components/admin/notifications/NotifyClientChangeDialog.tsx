@@ -159,8 +159,8 @@ export function NotifyClientChangeDialog({
       {/* Opens from inside the scheduler's event editor, which renders on a
           fixed layer at z-index 2147483000. */}
       <DialogContent
-        className="z-[2147483001] max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl"
-        overlayClassName="z-[2147483001]"
+        className="z-2147483001 max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl"
+        overlayClassName="z-2147483001"
       >
         <DialogHeader>
           <DialogTitle>Obavijesti klijenta o promjeni</DialogTitle>

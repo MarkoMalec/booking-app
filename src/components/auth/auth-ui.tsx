@@ -14,23 +14,23 @@ import type { ReactNode } from "react";
 /* Card surface is #fffdf8 — the floating labels sit on the border and reuse it. */
 
 export const authInputClass =
-  "peer h-12 rounded-xl border-[#183126]/15 bg-transparent px-3.5 text-[15px] text-[#183126] shadow-none transition-colors placeholder:text-transparent hover:border-[#183126]/30 focus-visible:border-[#d86f3d] focus-visible:ring-4 focus-visible:ring-[#d86f3d]/15 disabled:opacity-60 aria-[invalid=true]:border-destructive/50 aria-[invalid=true]:focus-visible:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/15";
+  "peer h-12 rounded-xl border-[#183126]/15 bg-transparent px-3.5 text-[15px] text-[#183126] shadow-none transition-colors placeholder:text-transparent hover:border-[#183126]/30 focus-visible:border-[#d86f3d] focus-visible:ring-4 focus-visible:ring-[#d86f3d]/15 disabled:opacity-60 aria-invalid:border-destructive/50 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/15";
 
 export const authFloatingLabelClass =
-  "pointer-events-none absolute start-2.5 top-0 z-10 origin-[0] -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55 duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:scale-100 peer-placeholder-shown:font-normal peer-placeholder-shown:text-[#183126]/40 peer-focus:top-0 peer-focus:scale-[0.8] peer-focus:font-medium peer-focus:text-[#d86f3d]";
+  "pointer-events-none absolute inset-s-2.5 top-0 z-10 origin-left -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55 duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:scale-100 peer-placeholder-shown:font-normal peer-placeholder-shown:text-[#183126]/40 peer-focus:top-0 peer-focus:scale-[0.8] peer-focus:font-medium peer-focus:text-[#d86f3d]";
 
 /* A Select trigger has no placeholder, so the floating-label trick has nothing
    to key off. These two pair up instead: the trigger matches the inputs, and
    the label simply starts life in the floated position. */
 export const authSelectClass =
-  "h-12 w-full rounded-xl border-[#183126]/15 bg-transparent px-3.5 text-[15px] text-[#183126] shadow-none transition-colors hover:border-[#183126]/30 focus:border-[#d86f3d] focus:outline-none focus:ring-4 focus:ring-[#d86f3d]/15 disabled:opacity-60";
+  "h-12 w-full rounded-xl border-[#183126]/15 bg-transparent px-3.5 text-[15px] text-[#183126] shadow-none transition-colors hover:border-[#183126]/30 focus:border-[#d86f3d] focus:outline-hidden focus:ring-4 focus:ring-[#d86f3d]/15 disabled:opacity-60";
 
 export const authStaticLabelClass =
-  "pointer-events-none absolute start-2.5 top-0 z-10 origin-[0] -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55";
+  "pointer-events-none absolute inset-s-2.5 top-0 z-10 origin-left -translate-y-1/2 scale-[0.8] transform bg-[#fffdf8] px-1.5 text-[15px] font-medium text-[#183126]/55";
 
 /* Secondary action for screens that pair one with the ember submit button. */
 export const authGhostClass =
-  "h-12 rounded-xl px-4 text-[15px] font-medium text-[#183126]/60 transition-colors hover:bg-[#183126]/[0.06] hover:text-[#183126] disabled:opacity-40";
+  "h-12 rounded-xl px-4 text-[15px] font-medium text-[#183126]/60 transition-colors hover:bg-[#183126]/6 hover:text-[#183126] disabled:opacity-40";
 
 export const authSubmitClass =
   "group mt-6 h-12 w-full rounded-xl bg-[#d86f3d] text-[15px] font-medium tracking-[-0.01em] text-[#fffdf8] shadow-[0_16px_32px_-14px_rgba(216,111,61,0.85)] transition-all hover:-translate-y-0.5 hover:bg-[#c96032] hover:text-[#fffdf8] hover:shadow-[0_20px_38px_-14px_rgba(201,96,50,0.9)] focus-visible:ring-2 focus-visible:ring-[#183126]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] active:translate-y-0 disabled:translate-y-0 disabled:shadow-none";
@@ -57,7 +57,7 @@ export const PasswordToggle = ({
       disabled={disabled}
       tabIndex={-1}
       aria-label={revealed ? "Sakrij lozinku" : "Prikaži lozinku"}
-      className="absolute end-1.5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#183126]/40 transition-colors hover:bg-[#183126]/5 hover:text-[#183126]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d86f3d]/40 disabled:opacity-40"
+      className="absolute inset-e-1.5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#183126]/40 transition-colors hover:bg-[#183126]/5 hover:text-[#183126]/75 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#d86f3d]/40 disabled:opacity-40"
     >
       <Icon className="h-[18px] w-[18px]" />
     </button>
@@ -73,7 +73,7 @@ const SlothMascot = () => (
     priority
     width={600}
     height={350}
-    className="pointer-events-none absolute -top-[108px] right-0 z-10 h-[170px] select-none object-contain drop-shadow-[0_24px_36px_rgba(24,49,38,0.22)] sm:-right-[30px] sm:-top-[220px] sm:h-[350px]"
+    className="pointer-events-none absolute top-[-108px] right-0 z-10 h-[170px] select-none object-contain drop-shadow-[0_24px_36px_rgba(24,49,38,0.22)] sm:right-[-30px] sm:top-[-220px] sm:h-[350px]"
   />
 );
 
@@ -99,7 +99,7 @@ export const AuthShell = ({
     {/* Ambient brand glows */}
     <div
       aria-hidden
-      className="pointer-events-none absolute left-1/2 top-0 h-[44rem] w-[44rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#9ab9ae]/30 blur-[130px]"
+      className="pointer-events-none absolute left-1/2 top-0 h-176 w-176 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#9ab9ae]/30 blur-[130px]"
     />
 
     {/* `m-auto` centres on tall viewports but degrades to top-aligned when the
@@ -122,7 +122,7 @@ export const AuthShell = ({
 
         {/* Brand panel — the mascot's arms drape over its top, so copy sits low. */}
         <div className="hidden w-1/2 p-3 md:block">
-          <div className="relative flex h-full min-h-[440px] flex-col justify-center overflow-hidden rounded-[1.4rem] bg-[#183126] p-7 pt-[9.5rem]">
+          <div className="relative flex h-full min-h-[440px] flex-col justify-center overflow-hidden rounded-[1.4rem] bg-[#183126] p-7 pt-38">
             <div
               aria-hidden
               className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#d86f3d]/40 blur-[70px]"

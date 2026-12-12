@@ -26,7 +26,7 @@ function MarqueeRow({ outlined }: { outlined: boolean }) {
           {marqueeWords.map((word) => (
             <span key={word} className="flex items-center">
               <span
-                className={`px-5 text-[clamp(3.4rem,8vw,7.5rem)] font-semibold leading-none tracking-[-0.05em] sm:px-8 ${
+                className={`px-5 text-[clamp(3.4rem,8vw,7.5rem)] font-semibold leading-none tracking-tighter sm:px-8 ${
                   outlined ? "text-transparent" : "text-[#183126]"
                 }`}
                 style={

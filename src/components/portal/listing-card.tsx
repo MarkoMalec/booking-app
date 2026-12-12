@@ -25,7 +25,7 @@ export function ListingCard({
     <Link
       href={portalHref(listing)}
       className={cn(
-        "group flex flex-col rounded-[1.75rem] bg-white p-2 ring-1 ring-sloth-ink/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(24,49,38,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sloth-clay motion-reduce:hover:translate-y-0",
+        "group flex flex-col rounded-[1.75rem] bg-white p-2 ring-1 ring-sloth-ink/6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(24,49,38,0.45)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sloth-clay motion-reduce:hover:translate-y-0",
         className,
       )}
     >
@@ -33,10 +33,10 @@ export function ListingCard({
         name={listing.name}
         type={listing.type}
         logoUrl={listing.logoUrl}
-        className="aspect-[4/3] rounded-[1.35rem]"
+        className="aspect-4/3 rounded-[1.35rem]"
         logoClassName="h-20 w-20 rounded-3xl text-2xl transition-transform duration-500 group-hover:scale-105 motion-reduce:group-hover:scale-100"
       >
-        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-sloth-ink shadow-sm backdrop-blur">
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-sloth-ink shadow-xs backdrop-blur-sm">
           <BusinessTypeIcon type={listing.type} className="h-3.5 w-3.5 text-sloth-clay" />
           {meta.label}
         </span>

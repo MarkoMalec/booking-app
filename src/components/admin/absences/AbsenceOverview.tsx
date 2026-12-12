@@ -468,7 +468,7 @@ export function AbsenceOverview({
     : [];
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) space-y-6 pb-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-medium text-primary">Tim i dostupnost</p>
@@ -502,7 +502,7 @@ export function AbsenceOverview({
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((stat) => (
-          <Card key={stat.label} className="shadow-sm">
+          <Card key={stat.label} className="shadow-xs">
             <CardContent className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
               <div className="shrink-0 rounded-xl bg-primary/10 p-2 text-primary sm:p-2.5">
                 <stat.icon className="size-5" />
@@ -518,7 +518,7 @@ export function AbsenceOverview({
         ))}
       </div>
 
-      <Card className="shadow-sm">
+      <Card className="shadow-xs">
         <CardHeader className="pb-4">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
@@ -564,7 +564,7 @@ export function AbsenceOverview({
               </Select>
             </div>
           </div>
-          <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((filter) => (
               <button
                 key={filter.value}
@@ -573,7 +573,7 @@ export function AbsenceOverview({
                 className={cn(
                   "min-w-fit shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground",
                   typeFilter === filter.value &&
-                    "bg-background text-foreground shadow-sm",
+                    "bg-background text-foreground shadow-xs",
                 )}
               >
                 {filter.label}

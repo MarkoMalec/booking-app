@@ -268,7 +268,7 @@ export function WaitlistPanel({
                 onClick={() => setPreset(entry.id)}
                 className={`h-10 rounded-xl px-4 text-sm transition ${
                   preset === entry.id
-                    ? "bg-primary font-medium text-primary-foreground shadow-sm"
+                    ? "bg-primary font-medium text-primary-foreground shadow-xs"
                     : "bg-muted/60 text-foreground hover:bg-primary/10"
                 }`}
               >
@@ -318,7 +318,7 @@ export function WaitlistPanel({
                   onClick={() => toggleDay(day.value)}
                   className={`h-10 min-w-[54px] rounded-xl px-3 text-sm transition ${
                     active
-                      ? "bg-primary font-medium text-primary-foreground shadow-sm"
+                      ? "bg-primary font-medium text-primary-foreground shadow-xs"
                       : "bg-muted/60 text-foreground hover:bg-primary/10"
                   }`}
                 >

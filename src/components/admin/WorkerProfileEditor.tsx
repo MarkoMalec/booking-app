@@ -92,7 +92,7 @@ export function WorkerProfileEditor({
   };
   return (
     <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <Card className="shadow-sm">
+      <Card className="shadow-xs">
         <CardHeader>
           <div className="flex gap-3">
             <div className="rounded-lg bg-primary/10 p-2 text-primary">
@@ -167,7 +167,7 @@ export function WorkerProfileEditor({
         </CardContent>
       </Card>
       {canManageAccount && (
-        <Card className="h-fit shadow-sm">
+        <Card className="h-fit shadow-xs">
           <CardHeader>
             <div className="flex gap-3">
               <div className="rounded-lg bg-primary/10 p-2 text-primary">

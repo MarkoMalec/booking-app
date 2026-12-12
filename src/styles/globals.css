@@ -1,6 +1,130 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* `.dark` on an ancestor switches every `dark:` utility (was darkMode: ["class"]). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Theme tokens. Colours stay as HSL triples in the custom properties below
+  (`--primary: 153.6 34.2% 14.3%`), so plain CSS that reads them with
+  `hsl(var(--x))` keeps working; Tailwind wraps them in hsl() here.
+*/
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-roboto: var(--font-roboto), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-poppins: var(--font-poppins), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+
+  /* Sloth brand palette, shared by the landing page and the portal. */
+  --color-sloth-ink: #183126;
+  --color-sloth-moss: #315744;
+  --color-sloth-clay: #d86f3d;
+  --color-sloth-cream: #f7eee2;
+  --color-sloth-sand: #f3ecdd;
+  --color-sloth-sage: #9ab9ae;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-info: hsl(var(--info));
+  --color-info-foreground: hsl(var(--info-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  /* One soft lift for every portal card. */
+  --shadow-portal: 0 1px 2px rgba(24, 49, 38, 0.04), 0 12px 32px -16px rgba(24, 49, 38, 0.16);
+
+  --animate-marquee: marquee 15s linear infinite;
+  /* Indeterminate fill bar: the work has no measurable progress, so the bar
+     reports "still running" rather than pretending to know how far. */
+  --animate-task-progress: task-progress 1.2s ease-in-out infinite;
+  @keyframes marquee {
+    from { transform: translateX(0%); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes task-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
+}
+
+/*
+  v3 line-heights: fixed lengths, not v4's ratios, so a child with its own
+  font size (`text-[10px]` inside `text-sm`) inherits the same line box as before.
+*/
+@theme {
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+}
+
+/* Centered container with the same gutters as before. */
+@utility container {
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @variant sm { padding-inline: 2rem; }
+  @variant lg { padding-inline: 4rem; }
+  @variant xl { padding-inline: 5rem; }
+  @variant 2xl { padding-inline: 6rem; }
+}
+
+/*
+  Tailwind v4 preflight changed three defaults; these keep the v3 behaviour:
+  borders without a colour utility are gray-200 (elements get the theme border
+  colour further down), placeholders are gray-400, and buttons show a pointer.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 @layer base {
   :root {
@@ -160,25 +284,27 @@
   }
 }
 
-html:has(.booking-embed-root),
-body:has(.booking-embed-root) {
-  background: transparent !important;
-}
-
-@media (max-width: 767px) {
+@layer utilities {
   html:has(.booking-embed-root),
   body:has(.booking-embed-root) {
-    height: 100%;
-    overflow: hidden;
+    background: transparent !important;
   }
 
-  .booking-form--embedded .booking-form__panel {
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
+  @media (max-width: 767px) {
+    html:has(.booking-embed-root),
+    body:has(.booking-embed-root) {
+      height: 100%;
+      overflow: hidden;
+    }
 
-  .booking-form--embedded .appointment-form__left {
-    -webkit-overflow-scrolling: touch;
+    .booking-form--embedded .booking-form__panel {
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .booking-form--embedded .appointment-form__left {
+      -webkit-overflow-scrolling: touch;
+    }
   }
 }
 
@@ -191,119 +317,133 @@ body:has(.booking-embed-root) {
   }
 }
 
-body:has(.landing-page) {
-  background-color: #F7EEE2;
-}
+@layer utilities {
+  body:has(.landing-page) {
+    background-color: #f7eee2;
+  }
 
-/*
+  /*
   Public portal (/istrazi). Same light palette as the dashboard so shared
   primitives — and Radix surfaces portalled to <body> — look like one product.
   The portal has no dark variant, like the landing page it sits next to.
 */
-.portal-theme,
-body:has(.portal-theme) {
-  --background: 34.7 61.5% 92.9%;
-  --foreground: 153.6 34.2% 14.3%;
-  --card: 40 100% 98.8%;
-  --card-foreground: 153.6 34.2% 14.3%;
-  --popover: 40 100% 98.8%;
-  --popover-foreground: 153.6 34.2% 14.3%;
-  --primary: 153.6 34.2% 14.3%;
-  --primary-foreground: 40 100% 98.8%;
-  --secondary: 156 18.5% 89.4%;
-  --secondary-foreground: 153.6 34.2% 14.3%;
-  --muted: 40 29% 87.8%;
-  --muted-foreground: 152.7 11.8% 36.5%;
-  --accent: 21.3 54.4% 88.8%;
-  --accent-foreground: 153.6 34.2% 14.3%;
-  --border: 35.6 24.3% 82%;
-  --input: 35.6 24.3% 78.2%;
-  --ring: 18.3 60.2% 49.2%;
-}
+  .portal-theme,
+  body:has(.portal-theme) {
+    --background: 34.7 61.5% 92.9%;
+    --foreground: 153.6 34.2% 14.3%;
+    --card: 40 100% 98.8%;
+    --card-foreground: 153.6 34.2% 14.3%;
+    --popover: 40 100% 98.8%;
+    --popover-foreground: 153.6 34.2% 14.3%;
+    --primary: 153.6 34.2% 14.3%;
+    --primary-foreground: 40 100% 98.8%;
+    --secondary: 156 18.5% 89.4%;
+    --secondary-foreground: 153.6 34.2% 14.3%;
+    --muted: 40 29% 87.8%;
+    --muted-foreground: 152.7 11.8% 36.5%;
+    --accent: 21.3 54.4% 88.8%;
+    --accent-foreground: 153.6 34.2% 14.3%;
+    --border: 35.6 24.3% 82%;
+    --input: 35.6 24.3% 78.2%;
+    --ring: 18.3 60.2% 49.2%;
+  }
 
-body:has(.portal-theme) {
-  background-color: #F7EEE2;
-  color: #183126;
-}
+  body:has(.portal-theme) {
+    background-color: #f7eee2;
+    color: #183126;
+  }
 
-.portal-scroller {
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-}
+  .portal-scroller {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
 
-.portal-scroller::-webkit-scrollbar {
-  display: none;
-}
-
-/* Phones: once booking starts, the step screen stands alone, like an app. */
-@media (max-width: 1023px) {
-  main:has([data-booking-step]) .hide-while-booking {
+  .portal-scroller::-webkit-scrollbar {
     display: none;
   }
-}
 
-/* Portal "Odaberi" toggle: label -> drawn checkmark -> trash on hover. */
-.service-pick > * {
-  transition: opacity 200ms ease, transform 200ms ease;
-}
-.service-pick__check,
-.service-pick__trash,
-.service-pick[aria-pressed="true"] .service-pick__label {
-  opacity: 0;
-  transform: scale(0.5);
-}
-.service-pick[aria-pressed="true"] .service-pick__check {
-  opacity: 1;
-  transform: none;
-}
-.service-pick__check path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
-  transition: stroke-dashoffset 350ms ease 120ms;
-}
-.service-pick[aria-pressed="true"] .service-pick__check path {
-  stroke-dashoffset: 0;
-}
-/* Hover only where it exists: a tap must not leave the trash showing. */
-@media (hover: hover) {
-  .service-pick[aria-pressed="true"]:hover .service-pick__check {
+  /* Phones: once booking starts, the step screen stands alone, like an app. */
+  @media (max-width: 1023px) {
+    main:has([data-booking-step]) .hide-while-booking {
+      display: none;
+    }
+  }
+
+  /* Portal "Odaberi" toggle: label -> drawn checkmark -> trash on hover. */
+  .service-pick > * {
+    transition:
+      opacity 200ms ease,
+      transform 200ms ease;
+  }
+  .service-pick__check,
+  .service-pick__trash,
+  .service-pick[aria-pressed='true'] .service-pick__label {
     opacity: 0;
     transform: scale(0.5);
   }
-  .service-pick[aria-pressed="true"]:hover .service-pick__trash {
+  .service-pick[aria-pressed='true'] .service-pick__check {
     opacity: 1;
     transform: none;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .service-pick > *,
   .service-pick__check path {
-    transition: none;
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    transition: stroke-dashoffset 350ms ease 120ms;
   }
-}
+  .service-pick[aria-pressed='true'] .service-pick__check path {
+    stroke-dashoffset: 0;
+  }
+  /* Hover only where it exists: a tap must not leave the trash showing. */
+  @media (hover: hover) {
+    .service-pick[aria-pressed='true']:hover .service-pick__check {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    .service-pick[aria-pressed='true']:hover .service-pick__trash {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .service-pick > *,
+    .service-pick__check path {
+      transition: none;
+    }
+  }
 
-/* A full-bleed scroller whose first item lines up with `.container` content
+  /* A full-bleed scroller whose first item lines up with `.container` content
    (same max-widths and paddings as `theme.container` in tailwind.config). */
-.portal-bleed {
-  --portal-gutter: 1rem;
-  padding-inline: var(--portal-gutter);
-  scroll-padding-inline: var(--portal-gutter);
-}
-@media (min-width: 640px) {
-  .portal-bleed { --portal-gutter: calc((100% - 640px) / 2 + 2rem); }
-}
-@media (min-width: 768px) {
-  .portal-bleed { --portal-gutter: calc((100% - 768px) / 2 + 2rem); }
-}
-@media (min-width: 1024px) {
-  .portal-bleed { --portal-gutter: calc((100% - 1024px) / 2 + 4rem); }
-}
-@media (min-width: 1280px) {
-  .portal-bleed { --portal-gutter: calc((100% - 1280px) / 2 + 5rem); }
-}
-@media (min-width: 1536px) {
-  .portal-bleed { --portal-gutter: calc((100% - 1536px) / 2 + 6rem); }
+  .portal-bleed {
+    --portal-gutter: 1rem;
+    padding-inline: var(--portal-gutter);
+    scroll-padding-inline: var(--portal-gutter);
+  }
+  @media (min-width: 640px) {
+    .portal-bleed {
+      --portal-gutter: calc((100% - 640px) / 2 + 2rem);
+    }
+  }
+  @media (min-width: 768px) {
+    .portal-bleed {
+      --portal-gutter: calc((100% - 768px) / 2 + 2rem);
+    }
+  }
+  @media (min-width: 1024px) {
+    .portal-bleed {
+      --portal-gutter: calc((100% - 1024px) / 2 + 4rem);
+    }
+  }
+  @media (min-width: 1280px) {
+    .portal-bleed {
+      --portal-gutter: calc((100% - 1280px) / 2 + 5rem);
+    }
+  }
+  @media (min-width: 1536px) {
+    .portal-bleed {
+      --portal-gutter: calc((100% - 1536px) / 2 + 6rem);
+    }
+  }
 }
 
 @layer base {
@@ -315,167 +455,169 @@ body:has(.portal-theme) {
   }
 }
 
-.wave-pattern {
-  text-align: center;
-  height: 20px;
-  position: absolute;
-  width: 100%;
-  left: 0;
-  bottom: -15px;
-  margin-top: -8px;
-  overflow: hidden;
-  background: transparent;
-}
+@layer utilities {
+  .wave-pattern {
+    text-align: center;
+    height: 20px;
+    position: absolute;
+    width: 100%;
+    left: 0;
+    bottom: -15px;
+    margin-top: -8px;
+    overflow: hidden;
+    background: transparent;
+  }
 
-.wave-pattern::before {
-  content: "";
-  position: absolute;
-  left: 5px;
-  bottom: 0;
-  right: 0;
-  height: 10px;
-  background-size: 40px 23px;
-  background-repeat: repeat-x;
-  background-image: radial-gradient(
-    circle at 10px -5px,
-    var(--booking-summary, #f4f4ff) 12px,
-    rgba(255, 255, 255, 0) 13px
-  );
-}
+  .wave-pattern::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    bottom: 0;
+    right: 0;
+    height: 10px;
+    background-size: 40px 23px;
+    background-repeat: repeat-x;
+    background-image: radial-gradient(
+      circle at 10px -5px,
+      var(--booking-summary, #f4f4ff) 12px,
+      rgba(255, 255, 255, 0) 13px
+    );
+  }
 
-.wave-pattern::after {
-  content: "";
-  position: absolute;
-  left: -15px;
-  bottom: 0;
-  right: 0;
-  height: 15px;
-  background-size: 40px 8px;
-  background-image: radial-gradient(
-    circle at 10px 17px,
-    rgba(255, 255, 255, 0) 13px,
-    var(--booking-summary, #f4f4ff) 14px
-  );
-  background-repeat: repeat-x;
-}
+  .wave-pattern::after {
+    content: "";
+    position: absolute;
+    left: -15px;
+    bottom: 0;
+    right: 0;
+    height: 15px;
+    background-size: 40px 8px;
+    background-image: radial-gradient(
+      circle at 10px 17px,
+      rgba(255, 255, 255, 0) 13px,
+      var(--booking-summary, #f4f4ff) 14px
+    );
+    background-repeat: repeat-x;
+  }
 
-/* "Notify client" action rendered as a custom field inside the scheduler's
-   event editor (@sloth-scheduler/react). */
-.rrs-notify-client-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  justify-content: center;
-  padding: 8px 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: calc(var(--radius) - 2px);
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-foreground));
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.rrs-notify-client-action:hover {
-  background: hsl(var(--accent));
-  border-color: hsl(var(--ring) / 0.4);
-}
-
-/* ---------------------------------------------------------------------------
-   Dashboard (/admin) responsive hardening.
-
-   These rules deliberately live in CSS rather than in the shadcn/ui primitives
-   under components/ui, which are kept as-shipped. `.dashboard-theme` sits on the
-   SidebarProvider wrapper, but Radix portals dialogs, selects and dropdowns to
-   <body> — outside that wrapper — so anything that must also cover portalled
-   surfaces is written against the portal roots as well.
-   --------------------------------------------------------------------------- */
-
-/* Long unbroken strings (e-mails, URLs, slugs, IDs) are the most common cause of
-   a page that scrolls sideways on a 320px phone. */
-.dashboard-theme,
-[role="dialog"] {
-  overflow-wrap: anywhere;
-}
-
-/* …but not inside controls, code samples, or anything that scrolls on purpose. */
-.dashboard-theme :is(input, textarea, select, pre, code),
-[role="dialog"] :is(input, textarea, select, pre, code) {
-  overflow-wrap: normal;
-}
-
-/* Media never breaks the layout. */
-.dashboard-theme :is(img, svg, video, canvas, iframe),
-[role="dialog"] :is(img, svg, video, canvas, iframe) {
-  max-width: 100%;
-}
-
-/* Safari gives date/time inputs an intrinsic min-width wider than a narrow grid
-   column, which pushes the whole row past the edge of the viewport. */
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"],
-input[type="month"],
-input[type="week"] {
-  min-width: 0;
-  max-width: 100%;
-}
-
-/* iOS renders these controls with extra internal padding and top-aligned text. */
-@supports (-webkit-touch-callout: none) {
-  .dashboard-theme :is(input[type="date"], input[type="time"], input[type="datetime-local"]),
-  [role="dialog"] :is(input[type="date"], input[type="time"], input[type="datetime-local"]) {
-    display: flex;
+  /* "Notify client" action rendered as a custom field inside the scheduler's
+     event editor (@sloth-scheduler/react). */
+  .rrs-notify-client-action {
+    display: inline-flex;
     align-items: center;
-    min-height: 2.25rem;
-  }
-}
-
-/* --- Radix popper surfaces (select, dropdown, popover, tooltip) ------------- */
-[data-radix-popper-content-wrapper] {
-  max-width: 100vw;
-}
-
-[data-radix-popper-content-wrapper] > * {
-  max-width: calc(100vw - 1.5rem);
-}
-
-[role="menu"],
-[role="listbox"] {
-  overscroll-behavior: contain;
-}
-
-/* --- Mobile sidebar drawer -------------------------------------------------
-   The drawer is 18rem wide; on a 320px phone that leaves almost no visible page
-   behind it to tap away on. */
-[data-sidebar="sidebar"][data-mobile="true"] {
-  max-width: calc(100vw - 3rem);
-}
-
-/* --- Touch targets ---------------------------------------------------------
-   Comfortable hit areas on phones and tablets without changing the pointer UI.
-   The scheduler ships its own dense touch layout, so it opts out. */
-@media (pointer: coarse) {
-  .dashboard-theme :is(button, [role="button"], a[href], [role="menuitem"], [role="option"], summary),
-  [role="dialog"] :is(button, [role="button"], a[href], [role="menuitem"], [role="option"]),
-  [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
-    touch-action: manipulation;
+    gap: 6px;
+    width: 100%;
+    justify-content: center;
+    padding: 8px 12px;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) - 2px);
+    background: hsl(var(--secondary));
+    color: hsl(var(--secondary-foreground));
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
   }
 
-  .dashboard-theme button:not(.rrs-scheduler button),
-  .dashboard-theme :is([role="menuitem"], [role="option"]),
-  [role="dialog"] :is(button, [role="menuitem"], [role="option"]),
-  [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
-    min-height: 2.25rem;
+  .rrs-notify-client-action:hover {
+    background: hsl(var(--accent));
+    border-color: hsl(var(--ring) / 0.4);
   }
-}
 
-/* Horizontal scrollers (tab strips, wide grids) should not drag the page with
-   them, and should feel native when they do scroll. */
-.dashboard-theme :is(.overflow-x-auto, .overflow-auto),
-[role="dialog"] :is(.overflow-x-auto, .overflow-auto) {
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
+  /* ---------------------------------------------------------------------------
+     Dashboard (/admin) responsive hardening.
+
+     These rules deliberately live in CSS rather than in the shadcn/ui primitives
+     under components/ui, which are kept as-shipped. `.dashboard-theme` sits on the
+     SidebarProvider wrapper, but Radix portals dialogs, selects and dropdowns to
+     <body> — outside that wrapper — so anything that must also cover portalled
+     surfaces is written against the portal roots as well.
+     --------------------------------------------------------------------------- */
+
+  /* Long unbroken strings (e-mails, URLs, slugs, IDs) are the most common cause of
+     a page that scrolls sideways on a 320px phone. */
+  .dashboard-theme,
+  [role="dialog"] {
+    overflow-wrap: anywhere;
+  }
+
+  /* …but not inside controls, code samples, or anything that scrolls on purpose. */
+  .dashboard-theme :is(input, textarea, select, pre, code),
+  [role="dialog"] :is(input, textarea, select, pre, code) {
+    overflow-wrap: normal;
+  }
+
+  /* Media never breaks the layout. */
+  .dashboard-theme :is(img, svg, video, canvas, iframe),
+  [role="dialog"] :is(img, svg, video, canvas, iframe) {
+    max-width: 100%;
+  }
+
+  /* Safari gives date/time inputs an intrinsic min-width wider than a narrow grid
+     column, which pushes the whole row past the edge of the viewport. */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* iOS renders these controls with extra internal padding and top-aligned text. */
+  @supports (-webkit-touch-callout: none) {
+    .dashboard-theme :is(input[type="date"], input[type="time"], input[type="datetime-local"]),
+    [role="dialog"] :is(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+      display: flex;
+      align-items: center;
+      min-height: 2.25rem;
+    }
+  }
+
+  /* --- Radix popper surfaces (select, dropdown, popover, tooltip) ------------- */
+  [data-radix-popper-content-wrapper] {
+    max-width: 100vw;
+  }
+
+  [data-radix-popper-content-wrapper] > * {
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  [role="menu"],
+  [role="listbox"] {
+    overscroll-behavior: contain;
+  }
+
+  /* --- Mobile sidebar drawer -------------------------------------------------
+     The drawer is 18rem wide; on a 320px phone that leaves almost no visible page
+     behind it to tap away on. */
+  [data-sidebar="sidebar"][data-mobile="true"] {
+    max-width: calc(100vw - 3rem);
+  }
+
+  /* --- Touch targets ---------------------------------------------------------
+     Comfortable hit areas on phones and tablets without changing the pointer UI.
+     The scheduler ships its own dense touch layout, so it opts out. */
+  @media (pointer: coarse) {
+    .dashboard-theme :is(button, [role="button"], a[href], [role="menuitem"], [role="option"], summary),
+    [role="dialog"] :is(button, [role="button"], a[href], [role="menuitem"], [role="option"]),
+    [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
+      touch-action: manipulation;
+    }
+
+    .dashboard-theme button:not(.rrs-scheduler button),
+    .dashboard-theme :is([role="menuitem"], [role="option"]),
+    [role="dialog"] :is(button, [role="menuitem"], [role="option"]),
+    [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
+      min-height: 2.25rem;
+    }
+  }
+
+  /* Horizontal scrollers (tab strips, wide grids) should not drag the page with
+     them, and should feel native when they do scroll. */
+  .dashboard-theme :is(.overflow-x-auto, .overflow-auto),
+  [role="dialog"] :is(.overflow-x-auto, .overflow-auto) {
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }

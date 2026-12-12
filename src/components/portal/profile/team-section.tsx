@@ -56,7 +56,7 @@ export function TeamSection({ team }: { team: PortalProfile["team"] }) {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <h3 className="break-words font-semibold tracking-[-0.02em] text-sloth-ink">
+              <h3 className="wrap-break-word font-semibold tracking-[-0.02em] text-sloth-ink">
                 {worker.name}
               </h3>
               {worker.bio ? (
