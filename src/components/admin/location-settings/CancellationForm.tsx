@@ -1,7 +1,10 @@
 "use client";
 
 import { Switch } from "~/components/ui/switch";
-import { SettingsCard, SettingsForm } from "./SettingsForm";
+import {
+  SettingsCard,
+  SettingsForm,
+} from "~/components/admin/settings/SettingsForm";
 
 const CUTOFFS = [
   { value: 0, label: "Do samog početka" },

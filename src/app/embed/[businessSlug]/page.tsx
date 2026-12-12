@@ -1,9 +1,12 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { EmbedMessenger } from "~/components/booking/EmbedMessenger";
 import AppointmentForm from "~/components/forms/appointments/AppointmentForm";
 import { getPublicBookingCatalog } from "~/lib/public-booking/catalog";
 import { DemoRibbon } from "~/components/public-booking/DemoRibbon";
 import { resolvePublicEmbedParentOrigin } from "~/lib/public-booking/origins";
+import { recordWidgetSeen } from "~/lib/public-booking/widgetSeen";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +24,16 @@ export default async function EmbeddedBookingPage({
   );
   if (!catalog) notFound();
   const parentOrigin = resolvePublicEmbedParentOrigin(query.parentOrigin);
+  const requestHeaders = await headers();
+  // After the response: the booking form never waits on this bookkeeping.
+  after(() =>
+    recordWidgetSeen({
+      businessSlug,
+      parentOrigin,
+      referer: requestHeaders.get("referer"),
+      appHost: requestHeaders.get("host"),
+    }),
+  );
 
   return (
     <EmbedMessenger parentOrigin={parentOrigin}>

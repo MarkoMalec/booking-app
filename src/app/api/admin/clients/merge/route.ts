@@ -1,16 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { subscriptionWriteBlock } from "~/lib/api/authorization";
-import { hasPermission } from "~/lib/authorization/check";
-import { PERMISSIONS } from "~/lib/authorization/permissions";
-import {
-  clientIdListSchema,
-  clientMergeSchema,
-} from "~/lib/clients/contracts";
+import { clientIdListSchema, clientMergeSchema } from "~/lib/clients/contracts";
 import { mergeClients, suggestSurvivorId } from "~/lib/clients/merge";
+import { requireMergeAccess } from "~/lib/clients/mergeAccess";
 import { loadMergeCandidates } from "~/lib/clients/mergePreview";
-import { getDashboardApiContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
 
 /**
@@ -21,45 +15,6 @@ import { prisma } from "~/lib/prisma";
  * profiles, and letting it through a weaker gate would be a way around that
  * rule rather than a separate capability.
  */
-
-type Access =
-  | { ok: true; businessId: string }
-  | { ok: false; response: NextResponse };
-
-async function requireMergeAccess(write: boolean): Promise<Access> {
-  const dashboard = await getDashboardApiContext();
-  if (!dashboard) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Authentication required." },
-        { status: 401 },
-      ),
-    };
-  }
-  if (write) {
-    const blocked = await subscriptionWriteBlock(dashboard);
-    if (blocked) return { ok: false, response: blocked };
-  }
-  const permitted = hasPermission(
-    dashboard.actor,
-    write ? PERMISSIONS.CLIENTS_MANAGE : PERMISSIONS.CLIENTS_VIEW,
-    {
-      businessId: dashboard.business.id,
-      locationId: dashboard.activeLocation?.id,
-    },
-  );
-  if (!permitted || dashboard.actor.businessRole !== "OWNER") {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Samo vlasnik može spajati klijente." },
-        { status: 403 },
-      ),
-    };
-  }
-  return { ok: true, businessId: dashboard.business.id };
-}
 
 function notFoundResponse() {
   return NextResponse.json(

@@ -1,3 +1,4 @@
+import { fromZonedTime } from "date-fns-tz";
 import { prisma } from "~/lib/prisma";
 import {
   formatScheduleDate,
@@ -61,7 +62,7 @@ export async function getShiftPlannerData({
   const now = new Date();
   const fromDate = databaseDate(from);
   const toDate = databaseDate(to);
-  const [workers, shiftRows, presets, openingHours] = await Promise.all([
+  const [workers, shiftRows, presets, openingHours, location, exceptions, closures] = await Promise.all([
     prisma.worker.findMany({
       relationLoadStrategy: "join",
       where: {
@@ -142,7 +143,71 @@ export async function getShiftPlannerData({
         isClosed: true,
       },
     }),
+    prisma.location.findUniqueOrThrow({
+      where: { id: locationId },
+      select: { timezone: true },
+    }),
+    // An absence without a location keeps the worker away everywhere.
+    prisma.workerScheduleException.findMany({
+      where: {
+        businessId,
+        OR: [{ locationId }, { locationId: null }],
+        startsAt: { lt: databaseDate(addDays(to, 2)) },
+        endsAt: { gt: databaseDate(addDays(from, -1)) },
+      },
+      select: { id: true, workerId: true, type: true, startsAt: true, endsAt: true, reason: true },
+    }),
+    prisma.locationClosure.findMany({
+      where: {
+        locationId,
+        startsAt: { lt: databaseDate(addDays(to, 2)) },
+        endsAt: { gt: databaseDate(addDays(from, -1)) },
+      },
+      select: { startsAt: true, endsAt: true, reason: true },
+    }),
   ]);
+
+  // A day counts only when the range covers its whole opening window (the
+  // whole day when closed). shortcut: partial-day absences and closures are
+  // left out of the planner; booking availability still honours them.
+  const hoursByDay = new Map(openingHours.map((hour) => [hour.dayOfWeek, hour]));
+  const dayWindow = (date: string) => {
+    const hours = hoursByDay.get(weekdayForScheduleDate(date));
+    const open = hours && !hours.isClosed;
+    return {
+      start: fromZonedTime(`${date}T${open ? hours.opensAt : "00:00"}`, location.timezone),
+      end: open
+        ? fromZonedTime(`${date}T${hours.closesAt}`, location.timezone)
+        : fromZonedTime(`${addDays(date, 1)}T00:00`, location.timezone),
+    };
+  };
+  const coveredDates = (range: { startsAt: Date; endsAt: Date }) => {
+    const dates: string[] = [];
+    for (let date = from; date <= to; date = addDays(date, 1)) {
+      const window = dayWindow(date);
+      if (range.startsAt <= window.start && range.endsAt >= window.end) dates.push(date);
+    }
+    return dates;
+  };
+  const absences = exceptions.flatMap((exception) => {
+    // Consecutive covered days become one entry, so the grid draws one block.
+    const runs: { startDate: string; endDate: string }[] = [];
+    for (const date of coveredDates(exception)) {
+      const last = runs.at(-1);
+      if (last && addDays(last.endDate, 1) === date) last.endDate = date;
+      else runs.push({ startDate: date, endDate: date });
+    }
+    return runs.map((run) => ({
+      id: `${exception.id}:${run.startDate}`,
+      workerId: exception.workerId,
+      type: exception.type,
+      reason: exception.reason,
+      ...run,
+    }));
+  });
+  const closedDates = closures.flatMap((closure) =>
+    coveredDates(closure).map((date) => ({ date, reason: closure.reason })),
+  );
 
   const shifts = shiftRows.map((shift) => ({
     ...shift,
@@ -152,7 +217,17 @@ export async function getShiftPlannerData({
     createdAt: shift.createdAt.toISOString(),
   }));
 
-  return { from, to, workers, shifts, presets, openingHours };
+  return {
+    from,
+    to,
+    timezone: location.timezone,
+    workers,
+    shifts,
+    presets,
+    openingHours,
+    absences,
+    closedDates,
+  };
 }
 
 export type ShiftPlannerData = Awaited<ReturnType<typeof getShiftPlannerData>>;

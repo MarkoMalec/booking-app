@@ -216,3 +216,54 @@ export function rosterMinutesForDates({
 
   return minutes;
 }
+
+/**
+ * Each worker's day and week: today's working intervals and the minutes they
+ * work from Monday to Sunday of today's week, for the team list.
+ */
+export function workerWeek({
+  today,
+  timezone,
+  workerIds,
+  shifts,
+  breaks,
+  absences,
+  closures,
+  openingHours,
+}: {
+  today: string;
+  timezone: string;
+  workerIds: number[];
+  shifts: RosterShift[];
+  breaks: RosterBreak[];
+  absences: RosterAbsence[];
+  closures: RosterClosure[];
+  openingHours: Map<number, RosterOpeningHour>;
+}) {
+  const monday = addCalendarDays(
+    today,
+    -((weekdayForScheduleDate(today) + 6) % 7),
+  );
+  const result = new Map(
+    workerIds.map((id) => [id, { today: [] as Interval[], weekMinutes: 0 }]),
+  );
+  for (let offset = 0; offset < 7; offset += 1) {
+    const date = addCalendarDays(monday, offset);
+    const roster = rosterForDate({
+      date,
+      timezone,
+      workerIds,
+      shifts,
+      breaks,
+      absences,
+      closures,
+      openingHour: openingHours.get(weekdayForScheduleDate(date)) ?? null,
+    });
+    for (const [workerId, intervals] of roster) {
+      const entry = result.get(workerId)!;
+      entry.weekMinutes += minutesIn(intervals);
+      if (date === today) entry.today = intervals;
+    }
+  }
+  return result;
+}

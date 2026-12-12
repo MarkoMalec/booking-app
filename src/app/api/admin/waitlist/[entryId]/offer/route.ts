@@ -52,7 +52,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
   try {
     // Re-resolved, never trusted from the client: the slot must still be
     // bookable for this exact request at the moment it is offered.
-    const { slots } = await findOfferableSlots({ businessId, entryId });
+    const { slots } = await findOfferableSlots({
+      businessId,
+      entryId,
+      at: parsed.data,
+    });
     const slot = slots.find(
       (candidate) =>
         new Date(candidate.startTime).getTime() ===

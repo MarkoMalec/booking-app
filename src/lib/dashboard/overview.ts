@@ -15,6 +15,11 @@ import {
 } from "~/lib/dashboard/capacity";
 import { timeLabel } from "~/lib/dashboard/labels";
 import {
+  ABSENCE_LABELS,
+  SHIFT_BREAK_SELECT,
+  SHIFT_RULE_SELECT,
+} from "~/lib/dashboard/roster";
+import {
   buildLoadDays,
   buildTrendPoints,
   occupancyOverDates,
@@ -76,13 +81,6 @@ const LOAD_HORIZON_DAYS = 14;
 /** The stretch behind today that the sparklines and the occupancy baseline read. */
 const HISTORY_DAYS = 7;
 
-const ABSENCE_LABELS: Record<string, string> = {
-  VACATION: "Godišnji odmor",
-  SICKNESS: "Bolovanje",
-  TIME_OFF: "Slobodan dan",
-  TRAINING: "Edukacija",
-};
-
 type SegmentRow = {
   id: string;
   bookingId: string | null;
@@ -94,8 +92,9 @@ type SegmentRow = {
   status: AppointmentStatus;
   price: number | null;
   locationId: string;
+  clientId: string | null;
   service: { name: string };
-  worker: { id: number; user: { name: string | null } };
+  worker: { id: number; color: string | null; user: { name: string | null } };
   location: { name: string };
 };
 
@@ -110,8 +109,11 @@ const SEGMENT_SELECT = {
   status: true,
   price: true,
   locationId: true,
+  clientId: true,
   service: { select: { name: true } },
-  worker: { select: { id: true, user: { select: { name: true } } } },
+  worker: {
+    select: { id: true, color: true, user: { select: { name: true } } },
+  },
   location: { select: { name: true } },
 } satisfies Prisma.AppointmentSelect;
 
@@ -139,6 +141,9 @@ function groupVisits(segments: SegmentRow[], now: Date): OverviewVisit[] {
         hasEmail: Boolean(segment.email),
         serviceNames: [segment.service.name],
         workerNames: [workerName],
+        workerColor: segment.worker.color,
+        clientId: segment.clientId,
+        isNewClient: false,
         startTime: segment.startTime.toISOString(),
         endTime: segment.endTime.toISOString(),
         status: segment.status,
@@ -486,21 +491,7 @@ export async function getDashboardOverview(
             locationId: activeLocation.id,
             worker: workerWhere,
           },
-          select: {
-            id: true,
-            workerId: true,
-            dayOfWeek: true,
-            startsAt: true,
-            endsAt: true,
-            effectiveFrom: true,
-            effectiveTo: true,
-            recurrenceKind: true,
-            recurrenceInterval: true,
-            recurrenceAnchor: true,
-            isPlannerOverride: true,
-            breakMode: true,
-            createdAt: true,
-          },
+          select: SHIFT_RULE_SELECT,
         })
       : Promise.resolve([]),
     activeLocation && can.viewSchedules
@@ -510,13 +501,7 @@ export async function getDashboardOverview(
             locationId: activeLocation.id,
             worker: workerWhere,
           },
-          select: {
-            workerId: true,
-            workerShiftId: true,
-            dayOfWeek: true,
-            startsAt: true,
-            endsAt: true,
-          },
+          select: SHIFT_BREAK_SELECT,
         })
       : Promise.resolve([]),
   ]);
@@ -707,6 +692,32 @@ export async function getDashboardOverview(
     ? waitlistSettingsFrom(locationSettings)
     : null;
   const upcomingVisits = groupVisits(upcomingSegments, now);
+  const agenda = remaining.length
+    ? remaining.slice(0, 6)
+    : upcomingVisits.slice(0, 6);
+  // "Nova klijentica": nothing booked before this visit that was not cancelled.
+  const agendaClientIds = [
+    ...new Set(agenda.flatMap((visit) => visit.clientId ?? [])),
+  ];
+  const firstVisits = agendaClientIds.length
+    ? await prisma.appointment.groupBy({
+        by: ["clientId"],
+        where: {
+          businessId,
+          clientId: { in: agendaClientIds },
+          status: { in: LIVE_STATUSES },
+        },
+        _min: { startTime: true },
+      })
+    : [];
+  const firstVisit = new Map(
+    firstVisits.map((row) => [row.clientId, row._min.startTime?.getTime()]),
+  );
+  for (const visit of agenda) {
+    const first = visit.clientId ? firstVisit.get(visit.clientId) : undefined;
+    visit.isNewClient =
+      first !== undefined && first >= new Date(visit.startTime).getTime();
+  }
 
   return {
     timezone,
@@ -749,9 +760,7 @@ export async function getDashboardOverview(
           ? `${openingHour.opensAt}–${openingHour.closesAt}`
           : null,
     },
-    agenda: remaining.length
-      ? remaining.slice(0, 6)
-      : upcomingVisits.slice(0, 6),
+    agenda,
     agendaIsToday: remaining.length > 0,
     attention,
     automation: {

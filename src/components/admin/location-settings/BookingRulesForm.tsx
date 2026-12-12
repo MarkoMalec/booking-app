@@ -1,8 +1,12 @@
 "use client";
 
+import { Badge } from "~/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { plural } from "~/lib/dashboard/labels";
-import { SettingsCard, SettingsForm } from "./SettingsForm";
+import {
+  SettingsCard,
+  SettingsForm,
+} from "~/components/admin/settings/SettingsForm";
 import { LabeledInput } from "./fields";
 
 const MULTI_SERVICE_OPTIONS = [
@@ -98,7 +102,7 @@ export function BookingRulesForm({
             </div>
             {unattendedServiceCount > 0 && (
               <p
-                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                className="rounded-lg bg-accent px-3 py-2.5 text-xs leading-5 text-accent-foreground"
                 role="status"
               >
                 Razmak početaka vrijedi i na oba ruba mjesta za međutermin, pa
@@ -137,9 +141,7 @@ export function BookingRulesForm({
                     <span className="flex items-center gap-2 font-medium">
                       {option.title}
                       {option.recommended && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
-                          Preporučeno
-                        </span>
+                        <Badge variant="info">Preporučeno</Badge>
                       )}
                     </span>
                     <span className="mt-1 block text-sm leading-5 text-muted-foreground">

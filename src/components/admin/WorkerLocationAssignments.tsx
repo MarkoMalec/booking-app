@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "~/components/admin/page/ConfirmDialog";
 import { Home, LoaderCircle, MapPin, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -39,6 +40,7 @@ export function WorkerLocationAssignments({
   const [locationId, setLocationId] = useState("");
   const [kind, setKind] = useState<"HOME" | "REGULAR">("REGULAR");
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<Assignment | null>(null);
   const router = useRouter();
   const save = async () => {
     setSaving(true);
@@ -69,10 +71,6 @@ export function WorkerLocationAssignments({
     }
   };
   const remove = async (assignment: Assignment) => {
-    if (
-      !window.confirm(`Ukloniti redovnu dodjelu za ${assignment.locationName}?`)
-    )
-      return;
     setSaving(true);
     try {
       const response = await fetch(
@@ -129,7 +127,7 @@ export function WorkerLocationAssignments({
                   variant="ghost"
                   disabled={saving}
                   aria-label="Ukloni dodjelu"
-                  onClick={() => void remove(assignment)}
+                  onClick={() => setRemoving(assignment)}
                 >
                   <X className="size-4" />
                 </Button>
@@ -172,6 +170,15 @@ export function WorkerLocationAssignments({
           </Button>
         </div>
       </CardContent>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={`Ukloniti dodjelu za ${removing?.locationName ?? ""}?`}
+        description="Djelatnik više neće redovno raditi na toj lokaciji. Matična lokacija se ne mijenja."
+        confirmLabel="Ukloni dodjelu"
+        destructive
+        onConfirm={() => (removing ? remove(removing) : undefined)}
+      />
     </Card>
   );
 }

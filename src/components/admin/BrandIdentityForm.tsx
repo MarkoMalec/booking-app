@@ -1,20 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  LoaderCircle,
-  Plus,
-  RotateCcw,
-  Save,
-  Trash2,
-  UploadCloud,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, UploadCloud } from "lucide-react";
 import toast from "react-hot-toast";
+import { PageHeader } from "~/components/admin/page/PageHeader";
+import { SettingsCard } from "~/components/admin/settings/SettingsForm";
+import { SettingsSaveBar } from "~/components/admin/settings/SettingsSaveBar";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
@@ -24,7 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { countChanges } from "~/lib/admin/unsaved-changes";
 import {
+  BRAND_FONT_FAMILIES,
+  BRAND_FONT_LABELS,
   brandIdentitySchema,
   DEFAULT_BRAND_IDENTITY,
   MAX_BRAND_COLORS,
@@ -36,10 +31,14 @@ import { emailFontStack, readableForeground } from "~/lib/email/design";
 import { ImageUploadDialog } from "../ui/image-upload-dialog";
 
 /**
- * The first three colours have a defined job in the e-mail templates, so their
- * order is meaningful and editable.
+ * The first three colours have a defined job in the e-mail templates, so they
+ * are named for it; further colours are free.
  */
-const COLOR_ROLES = ["Zaglavlje i gumbi", "Naglasak", "Podloga"] as const;
+const COLOR_ROLES = [
+  { name: "Glavna boja", use: "Zaglavlje, gumbi i naslovi" },
+  { name: "Naglasak", use: "Poveznice i oznake" },
+  { name: "Pozadina", use: "Podloga poruka" },
+] as const;
 
 export function BrandIdentityForm({
   businessName,
@@ -51,7 +50,6 @@ export function BrandIdentityForm({
   const [value, setValue] = useState(initialValue);
   const [savedValue, setSavedValue] = useState(initialValue);
   const [saving, setSaving] = useState(false);
-  const hasChanges = JSON.stringify(value) !== JSON.stringify(savedValue);
   const validation = useMemo(
     () => brandIdentitySchema.safeParse(value),
     [value],
@@ -91,10 +89,10 @@ export function BrandIdentityForm({
         error?: string;
       };
       if (!response.ok)
-        throw new Error(body.error ?? "Spremanje identiteta nije uspjelo.");
+        throw new Error(body.error ?? "Spremanje brenda nije uspjelo.");
       setValue(body);
       setSavedValue(body);
-      toast.success("Identitet brenda je spremljen.");
+      toast.success("Brend je spremljen.");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Spremanje nije uspjelo.",
@@ -105,29 +103,50 @@ export function BrandIdentityForm({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-7 pb-24">
-      <div>
-        <p className="text-sm font-medium text-primary">Postavke poslovanja</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-          Identitet
-        </h1>
-        <p className="mt-2 max-w-3xl text-muted-foreground">
-          Boje, tipografija i logotip vašeg brenda. Zasad se koriste u e-mail
-          predlošcima — nove poruke automatski preuzimaju ove vrijednosti dok ih
-          u uređivaču predložaka ne promijenite.
-        </p>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.7fr)]">
-        <div className="space-y-5">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0">
-              <div>
-                <CardTitle className="text-lg">Boje brenda</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Redoslijed određuje ulogu prve tri boje.
-                </p>
-              </div>
+    <>
+      <PageHeader
+        destination="brand"
+        description="Logotip, boje i font. Jednom postavljeno, vrijedi za e-mail poruke i online formu."
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+        <div className="space-y-6">
+          <SettingsCard title="Logotip">
+            <ImageUploadDialog
+              kind="businessLogo"
+              targetId={businessName}
+              currentUrl={value.logoUrl}
+              title="Logotip brenda"
+            >
+              <button
+                type="button"
+                className="flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground hover:bg-muted"
+              >
+                {value.logoUrl ? (
+                  <img
+                    src={value.logoUrl}
+                    alt="Logotip brenda"
+                    className="max-h-20 object-contain"
+                  />
+                ) : (
+                  <>
+                    <UploadCloud className="size-6" aria-hidden="true" />
+                    <span>
+                      Povucite logotip ovdje ili{" "}
+                      <span className="font-medium text-foreground underline">
+                        odaberite datoteku
+                      </span>
+                    </span>
+                    <span className="text-xs">
+                      PNG ili SVG, najbolje vodoravan
+                    </span>
+                  </>
+                )}
+              </button>
+            </ImageUploadDialog>
+          </SettingsCard>
+          <SettingsCard
+            title="Boje"
+            action={
               <Button
                 type="button"
                 variant="outline"
@@ -144,65 +163,65 @@ export function BrandIdentityForm({
                   ])
                 }
               >
-                <Plus className="mr-2 size-4" />
+                <Plus className="size-4" />
                 Dodaj boju
               </Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            }
+          >
+            <div className="divide-y">
               {value.colors.map((color, index) => (
                 <div
                   key={color.id}
-                  className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[auto_minmax(0,1fr)_140px_auto] sm:items-end"
+                  className="grid items-center gap-3 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_8rem_auto]"
                 >
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Boja</Label>
-                    <Input
-                      aria-label={`${color.label} birač`}
-                      type="color"
-                      value={
-                        /^#[0-9A-Fa-f]{6}$/.test(color.value)
-                          ? color.value
-                          : "#000000"
-                      }
-                      className="h-10 w-14 cursor-pointer p-1"
-                      onChange={(event) =>
-                        updateColor(index, {
-                          value: event.target.value.toUpperCase(),
-                        })
-                      }
-                    />
+                  <Input
+                    aria-label={`${color.label} birač`}
+                    type="color"
+                    value={
+                      /^#[0-9A-Fa-f]{6}$/.test(color.value)
+                        ? color.value
+                        : "#000000"
+                    }
+                    className="h-10 w-12 cursor-pointer p-1"
+                    onChange={(event) =>
+                      updateColor(index, {
+                        value: event.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                  <div className="min-w-0">
+                    {COLOR_ROLES[index] ? (
+                      <>
+                        <p className="text-sm font-medium">
+                          {COLOR_ROLES[index].name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {COLOR_ROLES[index].use}
+                        </p>
+                      </>
+                    ) : (
+                      <Input
+                        aria-label="Naziv boje"
+                        value={color.label}
+                        maxLength={40}
+                        onChange={(event) =>
+                          updateColor(index, { label: event.target.value })
+                        }
+                      />
+                    )}
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-2 text-xs">
-                      Naziv
-                      {COLOR_ROLES[index] ? (
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {COLOR_ROLES[index]}
-                        </span>
-                      ) : null}
-                    </Label>
-                    <Input
-                      value={color.label}
-                      maxLength={40}
-                      onChange={(event) =>
-                        updateColor(index, { label: event.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">HEX</Label>
-                    <Input
-                      value={color.value}
-                      maxLength={7}
-                      spellCheck={false}
-                      className="font-mono uppercase"
-                      onChange={(event) =>
-                        updateColor(index, {
-                          value: event.target.value.toUpperCase(),
-                        })
-                      }
-                    />
-                  </div>
+                  <Input
+                    aria-label={`${COLOR_ROLES[index]?.name ?? color.label}, HEX`}
+                    value={color.value}
+                    maxLength={7}
+                    spellCheck={false}
+                    className="font-mono uppercase"
+                    onChange={(event) =>
+                      updateColor(index, {
+                        value: event.target.value.toUpperCase(),
+                      })
+                    }
+                  />
                   <div className="flex gap-1">
                     <Button
                       type="button"
@@ -243,69 +262,36 @@ export function BrandIdentityForm({
                   </div>
                 </div>
               ))}
-              {!validation.success && (
-                <p className="text-sm text-destructive">
-                  {validation.error.issues[0]?.message}
-                </p>
-              )}
-            </CardContent>
-          </Card>
+            </div>
+            {!validation.success && (
+              <p className="text-sm text-destructive">
+                {validation.error.issues[0]?.message}
+              </p>
+            )}
+          </SettingsCard>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Tipografija i logotip</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Font brenda</Label>
-                <Select
-                  value={value.fontFamily}
-                  onValueChange={(fontFamily: BrandIdentity["fontFamily"]) =>
-                    setValue({ ...value, fontFamily })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="POPPINS">Poppins</SelectItem>
-                    <SelectItem value="SYSTEM">Sistemski font</SelectItem>
-                    <SelectItem value="SERIF">Elegantni serif</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="brand-logo">Logotip</Label>
-                {/* <Input
-                  id="brand-logo"
-                  value={value.logoUrl}
-                  placeholder="https://…/logo.png"
-                  spellCheck={false}
-                  onChange={(event) =>
-                    setValue({ ...value, logoUrl: event.target.value.trim() })
-                  }
-                /> */}
-                <ImageUploadDialog
-                  kind="businessLogo"
-                  targetId={businessName}
-                  currentUrl={value.logoUrl}
-                  title="Logotip brenda"
-                >
-                  <div className="flex size-32 items-center justify-center overflow-hidden rounded-md bg-muted cursor-pointer">
-                    {value.logoUrl ? (
-                      <img
-                        src={value.logoUrl ?? undefined}
-                        alt="Logotip brenda"
-                        className="border object-contain"
-                      />
-                    ) : (
-                      <UploadCloud size={34} className="text-primary" />
-                    )}
-                  </div>
-                </ImageUploadDialog>
-              </div>
-            </CardContent>
-          </Card>
+          <SettingsCard title="Font">
+            <div className="space-y-1.5">
+              <Label htmlFor="brand-font">Font za naslove i tekst</Label>
+              <Select
+                value={value.fontFamily}
+                onValueChange={(fontFamily: BrandIdentity["fontFamily"]) =>
+                  setValue({ ...value, fontFamily })
+                }
+              >
+                <SelectTrigger id="brand-font">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BRAND_FONT_FAMILIES.map((font) => (
+                    <SelectItem key={font} value={font}>
+                      {BRAND_FONT_LABELS[font]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </SettingsCard>
         </div>
 
         <div className="lg:sticky lg:top-6 lg:self-start">
@@ -313,34 +299,23 @@ export function BrandIdentityForm({
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex max-w-6xl items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() => setValue(DEFAULT_BRAND_IDENTITY)}
-          >
-            <RotateCcw className="mr-2 size-4" />
-            Sloth zadano
-          </Button>
-          <Button
-            type="button"
-            disabled={!hasChanges || saving || !validation.success}
-            onClick={() => void save()}
-          >
-            {saving ? (
-              <LoaderCircle className="mr-2 size-4 animate-spin" />
-            ) : hasChanges ? (
-              <Save className="mr-2 size-4" />
-            ) : (
-              <Check className="mr-2 size-4" />
-            )}
-            {hasChanges ? "Spremi identitet" : "Spremljeno"}
-          </Button>
-        </div>
-      </div>
-    </div>
+      <SettingsSaveBar
+        changes={countChanges(savedValue, value)}
+        saving={saving}
+        error={validation.success ? null : validation.error.issues[0]?.message}
+        onSave={() => void save()}
+        onReset={() => setValue(savedValue)}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={saving}
+          onClick={() => setValue(DEFAULT_BRAND_IDENTITY)}
+        >
+          Sloth zadano
+        </Button>
+      </SettingsSaveBar>
+    </>
   );
 }
 
@@ -356,74 +331,55 @@ function IdentityPreview({
   const pageBackground = surface?.value ?? "#F3ECDD";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Pregled</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          {identity.colors.map((color) => (
-            <div key={color.id} className="rounded-lg border p-2">
-              <div
-                className="h-10 w-full rounded"
-                style={{ background: color.value }}
-              />
-              <p className="mt-2 truncate text-xs font-medium">{color.label}</p>
-              <p className="font-mono text-[10px] uppercase text-muted-foreground">
-                {color.value}
-              </p>
+    <SettingsCard title="Pregled">
+      <div
+        className="overflow-hidden rounded-xl border"
+        style={{
+          background: pageBackground,
+          fontFamily: emailFontStack(identity.fontFamily),
+        }}
+      >
+        <div className="p-3">
+          <div className="overflow-hidden rounded-lg bg-white">
+            <div
+              className="px-4 py-3 text-[11px] font-semibold uppercase tracking-widest"
+              style={{
+                background: headerBackground,
+                color: readableForeground(headerBackground),
+              }}
+            >
+              {businessName}
             </div>
-          ))}
-        </div>
-
-        <div
-          className="overflow-hidden rounded-xl border"
-          style={{
-            background: pageBackground,
-            fontFamily: emailFontStack(identity.fontFamily),
-          }}
-        >
-          <div className="p-3">
-            <div className="overflow-hidden rounded-lg bg-white">
-              <div
-                className="px-4 py-3 text-[11px] font-semibold uppercase tracking-widest"
+            <div className="p-4">
+              <p
+                className="text-[10px] font-semibold uppercase tracking-widest"
+                style={{ color: accent?.value ?? "#D86F3D" }}
+              >
+                Rezervacija potvrđena
+              </p>
+              <p
+                className="mt-1 text-lg font-bold leading-tight"
+                style={{ color: headerBackground }}
+              >
+                Vidimo se u petak!
+              </p>
+              <span
+                className="mt-3 inline-block rounded px-3 py-1.5 text-xs font-semibold"
                 style={{
                   background: headerBackground,
                   color: readableForeground(headerBackground),
                 }}
               >
-                {businessName}
-              </div>
-              <div className="p-4">
-                <p
-                  className="text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: accent?.value ?? "#D86F3D" }}
-                >
-                  Rezervacija potvrđena
-                </p>
-                <p
-                  className="mt-1 text-lg font-bold leading-tight"
-                  style={{ color: headerBackground }}
-                >
-                  Vidimo se u petak!
-                </p>
-                <span
-                  className="mt-3 inline-block rounded px-3 py-1.5 text-xs font-semibold"
-                  style={{
-                    background: headerBackground,
-                    color: readableForeground(headerBackground),
-                  }}
-                >
-                  Dodaj u kalendar
-                </span>
-              </div>
+                Dodaj u kalendar
+              </span>
             </div>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Ovako izgleda početak e-mail poruke s trenutačnim identitetom.
-        </p>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Ovako izgleda početak e-mail poruke. Poruke mogu imati vlastite boje u
+        E-mail porukama › Izgled.
+      </p>
+    </SettingsCard>
   );
 }

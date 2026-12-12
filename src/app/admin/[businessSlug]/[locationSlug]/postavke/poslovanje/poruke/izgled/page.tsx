@@ -26,7 +26,7 @@ export default async function EmailAppearancePage({
       identityHref={adminPath(
         businessSlug,
         locationSlug,
-        "postavke/poslovanje/identitet",
+        "postavke/poslovanje/brend",
       )}
     />
   );

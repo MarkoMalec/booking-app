@@ -1,14 +1,19 @@
 import { z } from "zod";
 
 /**
- * Brand identity is the single source of truth for the colours and typography a
- * business uses in its own communication. Today it only feeds the e-mail
- * templates; the public booking form keeps its own safe theme in
- * `~/lib/public-booking/appearance`.
+ * Brand identity ("Brend") is the single source of truth for the colours and
+ * typography a business uses in its own communication. The e-mail templates
+ * and the public booking form inherit it until they override a value.
  */
 
 export const BRAND_FONT_FAMILIES = ["POPPINS", "SYSTEM", "SERIF"] as const;
 export type BrandFontFamily = (typeof BRAND_FONT_FAMILIES)[number];
+
+export const BRAND_FONT_LABELS: Record<BrandFontFamily, string> = {
+  POPPINS: "Poppins",
+  SYSTEM: "Sistemski font",
+  SERIF: "Elegantni serif",
+};
 
 export const MAX_BRAND_COLORS = 8;
 

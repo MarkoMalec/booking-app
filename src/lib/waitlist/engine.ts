@@ -5,6 +5,7 @@ import { canUseWaitlist } from "../billing/publicAccess.ts";
 import { prisma } from "../prisma.ts";
 import type { PublicGeneratedSlot } from "../scheduling/slotGenerator.ts";
 import { windowDates } from "./contracts.ts";
+import { narrowToFreedWindow } from "./freedWindow.ts";
 import {
   calendarDateString,
   issueWaitlistToken,
@@ -142,7 +143,9 @@ export async function runWaitlist(input: {
   if (context.settings.waitlistMode === "MANUAL") return EMPTY_RUN;
 
   const today = locationToday(context.timezone, now);
-  const dates = [...new Set(input.dates)].filter((date) => date >= today).sort();
+  const dates = [...new Set(input.dates)]
+    .filter((date) => date >= today)
+    .sort();
   if (dates.length === 0) return EMPTY_RUN;
 
   const entries = await prisma.waitlistEntry.findMany({
@@ -150,7 +153,9 @@ export async function runWaitlist(input: {
       locationId: context.locationId,
       businessId: context.businessId,
       status: "ACTIVE",
-      earliestDate: { lte: new Date(`${dates[dates.length - 1]!}T00:00:00.000Z`) },
+      earliestDate: {
+        lte: new Date(`${dates[dates.length - 1]!}T00:00:00.000Z`),
+      },
       latestDate: { gte: new Date(`${dates[0]!}T00:00:00.000Z`) },
     },
     select: WAITLIST_CANDIDATE_SELECT,
@@ -180,7 +185,9 @@ async function dispatchMatches(input: {
   const { context, matches, now } = input;
   const entryIds = [...new Set(matches.map((match) => match.entry.id))];
   const startTimes = [
-    ...new Set(matches.map((match) => new Date(match.slot.startTime).getTime())),
+    ...new Set(
+      matches.map((match) => new Date(match.slot.startTime).getTime()),
+    ),
   ].map((value) => new Date(value));
 
   const [history, live] = await Promise.all([
@@ -204,7 +211,11 @@ async function dispatchMatches(input: {
   ]);
   const alreadyOffered = new Set(
     history.map((offer) =>
-      offerHistoryKey(offer.entryId, offer.workerId, offer.startTime.toISOString()),
+      offerHistoryKey(
+        offer.entryId,
+        offer.workerId,
+        offer.startTime.toISOString(),
+      ),
     ),
   );
   const pendingPerSlot = new Map<string, number>();
@@ -344,7 +355,10 @@ export async function offerSlotToEntry(input: {
     select: { id: true, locationId: true, status: true },
   });
   if (!entry) {
-    throw new WaitlistError("NOT_FOUND", "Prijava na listu čekanja nije nađena.");
+    throw new WaitlistError(
+      "NOT_FOUND",
+      "Prijava na listu čekanja nije nađena.",
+    );
   }
   const context = await loadLocationContext(entry.locationId, input.businessId);
   if (!context) {
@@ -522,6 +536,11 @@ export async function findOfferableSlots(input: {
   entryId: string;
   limit?: number;
   now?: Date;
+  /**
+   * Check one exact start instead of listing. The listing keeps the first
+   * slot per day, so a later slot that day must be asked for by name.
+   */
+  at?: { startTime: string; workerId: number };
 }): Promise<{
   slots: PublicGeneratedSlot[];
   locationId: string;
@@ -540,6 +559,30 @@ export async function findOfferableSlots(input: {
     throw new WaitlistError("NOT_FOUND", "Prijava nije pronađena.");
   }
   const timezone = entry.location.timezone;
+  if (input.at) {
+    const start = new Date(input.at.startTime);
+    const time = formatInTimeZone(start, timezone, "HH:mm");
+    const narrowed = narrowToFreedWindow(entry, {
+      firstStart: time,
+      lastStart: time,
+      workerId: input.at.workerId,
+    });
+    const matches = narrowed
+      ? await findWaitlistMatches({
+          businessId: input.businessId,
+          locationId: entry.locationId,
+          entries: [narrowed],
+          dates: [formatInTimeZone(start, timezone, "yyyy-MM-dd")],
+          now,
+          maxSlotLookups: 1,
+        })
+      : [];
+    return {
+      slots: matches.map((match) => match.slot),
+      locationId: entry.locationId,
+      timezone,
+    };
+  }
   const today = locationToday(timezone, now);
   const dates = windowDates(
     {

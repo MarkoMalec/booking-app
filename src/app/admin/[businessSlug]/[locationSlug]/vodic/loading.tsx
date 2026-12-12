@@ -3,7 +3,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 export default function Loading() {
   return (
     <div
-      className="mx-auto w-full max-w-6xl pb-16"
+      className="mx-auto w-full max-w-screen-2xl pb-16"
       aria-label="Učitavanje vodiča za postavljanje"
       aria-busy="true"
     >

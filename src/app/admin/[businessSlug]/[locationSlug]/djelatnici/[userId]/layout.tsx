@@ -1,12 +1,16 @@
 import { notFound } from "next/navigation";
-import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
+import Link from "next/link";
+import { PageContainer } from "~/components/admin/page/PageContainer";
+import { PersonAvatar } from "~/components/admin/page/PersonAvatar";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { adminPath } from "~/lib/admin/routes";
 import { WorkerDetailNav } from "~/components/admin/WorkerDetailNav";
 import { getWorkerSummary } from "~/lib/admin/getWorkerDetail";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { ImageUploadDialog } from "~/components/ui/image-upload-dialog";
-import { EditIcon } from "lucide-react";
 
 const UserLayout = async ({
   children,
@@ -50,16 +54,9 @@ const UserLayout = async ({
     !!context.activeLocation &&
     hasPermission(context.actor, PERMISSIONS.WORKERS_MANAGE, resource) &&
     (context.actor.businessRole === "OWNER" || !targetIsElevated);
-  const initials = (worker.name ?? "Djelatnik")
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12">
-      <header className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+    <PageContainer>
+      <header className="flex flex-wrap items-center gap-4">
         {canManageProfile ? (
           <ImageUploadDialog
             kind="workerAvatar"
@@ -68,38 +65,62 @@ const UserLayout = async ({
             title="Fotografija djelatnika"
             previewClassName="rounded-full"
           >
-            <Avatar className="group size-14 shrink-0 border-2 border-background shadow hover:cursor-pointer sm:size-16">
-              <div className="absolute left-0 top-0 flex h-full w-full items-center justify-center opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
-                <EditIcon className="h-6 w-6" stroke="white" />
-              </div>
-              <AvatarImage
-                src={worker.image ?? undefined}
-                alt={worker.name ?? "Djelatnik"}
+            <button
+              type="button"
+              className="rounded-full"
+              aria-label="Promijeni fotografiju"
+            >
+              <PersonAvatar
+                name={worker.name}
+                image={worker.image}
+                color={worker.workerProfile.color}
+                className="size-14 text-lg"
               />
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
+            </button>
           </ImageUploadDialog>
         ) : (
-          <Avatar className="size-14 shrink-0 border-2 border-background shadow sm:size-16">
-            <AvatarImage
-              src={worker.image ?? undefined}
-              alt={worker.name ?? "Djelatnik"}
-            />
-            <AvatarFallback>{initials}</AvatarFallback>
-          </Avatar>
+          <PersonAvatar
+            name={worker.name}
+            image={worker.image}
+            color={worker.workerProfile.color}
+            className="size-14 text-lg"
+          />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-primary">Djelatnik</p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Tim › Djelatnici
+          </p>
+          <h1 className="mt-0.5 truncate text-2xl font-semibold tracking-tight">
             {worker.name ?? "Neimenovani djelatnik"}
           </h1>
-          <p className="truncate text-sm text-muted-foreground">
-            {worker.email ?? "E-mail nije unesen"}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <Badge variant="neutral">{roleLabel}</Badge>
+            {worker.workerProfile.color && (
+              <>
+                · Boja u kalendaru
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: worker.workerProfile.color }}
+                />
+              </>
+            )}
+            · {worker.email ?? "E-mail nije unesen"}
           </p>
         </div>
-        <div className="w-fit shrink-0 rounded-full border px-3 py-1 text-xs font-medium">
-          {roleLabel}
-        </div>
+        {canManageProfile && (
+          <Button asChild variant="outline">
+            <Link
+              href={adminPath(
+                context.business.slug,
+                context.activeLocation!.slug,
+                `djelatnici/${userId}/profil`,
+              )}
+            >
+              Uredi profil
+            </Link>
+          </Button>
+        )}
       </header>
       <WorkerDetailNav
         userId={userId}
@@ -110,7 +131,7 @@ const UserLayout = async ({
         }
       />
       <main className="min-w-0">{children}</main>
-    </div>
+    </PageContainer>
   );
 };
 

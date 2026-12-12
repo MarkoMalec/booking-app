@@ -1,3 +1,4 @@
+import { PageContainer } from "~/components/admin/page/PageContainer";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
@@ -278,7 +279,7 @@ export default async function ClientProfilePage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 pb-12">
+    <PageContainer>
       <Button variant="ghost" size="sm" asChild className="-ml-2">
         <Link href={`${adminBase}/klijenti`}>
           <ArrowLeft />
@@ -421,7 +422,9 @@ export default async function ClientProfilePage({
                   Ukupna potrošnja
                 </div>
                 <p className="text-xs font-light text-muted-foreground">
-                  Na temelju <strong className="font-bold">{historyCount}</strong> prethodnih termina
+                  Na temelju{" "}
+                  <strong className="font-bold">{historyCount}</strong>{" "}
+                  prethodnih termina
                 </p>
               </CardTitle>
             </CardHeader>
@@ -476,7 +479,7 @@ export default async function ClientProfilePage({
           />
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

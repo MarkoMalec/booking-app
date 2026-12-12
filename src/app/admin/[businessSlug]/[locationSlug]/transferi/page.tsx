@@ -1,3 +1,6 @@
+import { LocationRequired } from "~/components/admin/page/LocationRequired";
+import { PageContainer } from "~/components/admin/page/PageContainer";
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import { TransferManager } from "~/components/admin/transfers/TransferManager";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -9,13 +12,13 @@ export default async function TransfersPage() {
   const location = context.activeLocation;
   if (!location) {
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
-        <h1 className="text-2xl font-semibold">Odaberite lokaciju</h1>
-        <p className="mt-2 text-muted-foreground">
-          Transfer se pokreće iz perspektive jedne izvorne ili odredišne
-          lokacije.
-        </p>
-      </div>
+      <LocationRequired
+        destination="transfers"
+        reason="Transfer se pokreće iz perspektive jedne izvorne ili odredišne lokacije."
+        businessSlug={context.business.slug}
+        path="transferi"
+        locations={context.locations}
+      />
     );
   }
   const canCreate = hasPermission(context.actor, PERMISSIONS.TRANSFERS_CREATE, {
@@ -32,13 +35,12 @@ export default async function TransfersPage() {
   );
   if (!canCreate && !canApproveAtLocation) {
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
-        <h1 className="text-2xl font-semibold">Nemate pristup transferima</h1>
-        <p className="mt-2 text-muted-foreground">
-          Transfere mogu pregledavati i obrađivati vlasnici i ovlašteni
-          voditelji.
-        </p>
-      </div>
+      <PageContainer>
+        <PageHeader
+          destination="transfers"
+          description="Transfere mogu pregledavati i obrađivati vlasnici i ovlašteni voditelji."
+        />
+      </PageContainer>
     );
   }
   const [workers, transfers] = await Promise.all([
@@ -77,7 +79,7 @@ export default async function TransfersPage() {
   const isOwner = context.actor.businessRole === "OWNER";
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-12">
+    <PageContainer>
       <TransferManager
         activeLocation={location}
         locations={context.locations.map(({ id, name }) => ({ id, name }))}
@@ -134,6 +136,6 @@ export default async function TransfersPage() {
           };
         })}
       />
-    </div>
+    </PageContainer>
   );
 }

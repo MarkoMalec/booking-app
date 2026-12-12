@@ -64,7 +64,7 @@ export default async function BookingAppearancePage() {
       identityPath={adminPath(
         context.business.slug,
         context.activeLocation?.slug ?? context.locations[0]?.slug ?? "",
-        "postavke/poslovanje/identitet",
+        "postavke/poslovanje/brend",
       )}
     />
   );

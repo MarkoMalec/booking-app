@@ -700,6 +700,10 @@ model BusinessSettings {
   setupWizard                Json?
   openingHours               BusinessOpeningHour[]
   closures                   BusinessClosure[]
+  /// The last time the booking widget loaded on the business's own website,
+  /// and that site's origin. Null until the widget is installed somewhere.
+  widgetSeenAt               DateTime?
+  widgetSeenOrigin           String?
   updatedAt                  DateTime              @updatedAt
 }
 

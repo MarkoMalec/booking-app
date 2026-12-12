@@ -2,17 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import { resolveActiveNavUrl } from "~/lib/admin/routes";
 import { cn } from "~/lib/utils";
 
-export type SectionTab = {
-  label: string;
-  href: string;
-  icon?: LucideIcon;
-  /** Small count on the right, e.g. how many rules are still unset. */
-  badge?: number;
-};
+export type SectionTab = { label: string; href: string };
 
 /**
  * The row of real pages that sits under a section header.
@@ -44,7 +37,7 @@ export function SectionTabs({
     <nav
       aria-label={ariaLabel ?? "Odjeljci"}
       className={cn(
-        "flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "flex gap-1 overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >
@@ -56,17 +49,11 @@ export function SectionTabs({
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-background hover:text-foreground",
-              active && "bg-background text-foreground shadow-sm",
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground",
+              active && "border-primary font-medium text-foreground",
             )}
           >
-            {tab.icon && <tab.icon className="size-4 shrink-0" />}
             {tab.label}
-            {tab.badge ? (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
-                {tab.badge}
-              </span>
-            ) : null}
           </Link>
         );
       })}

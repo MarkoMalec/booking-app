@@ -468,7 +468,7 @@ export function AbsenceOverview({
     : [];
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6 pb-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-medium text-primary">Tim i dostupnost</p>

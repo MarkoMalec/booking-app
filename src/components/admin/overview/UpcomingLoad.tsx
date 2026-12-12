@@ -1,4 +1,3 @@
-import { BarChart3 } from "lucide-react";
 import {
   appointmentsLabel,
   durationLabel,
@@ -25,34 +24,24 @@ export function UpcomingLoad({ overview }: { overview: DashboardOverview }) {
   const total = load.reduce((sum, day) => sum + day.visits, 0);
 
   return (
-    <SectionCard
-      title="Sljedeća dva tjedna"
-      description={
-        average === null
-          ? countSummary(load, total)
-          : `Prosječna popunjenost ${average}% · ${appointmentsLabel(total)} u rasporedu`
-      }
-      icon={BarChart3}
-      action={{ label: "Kalendar", href: `${overview.base}/termini/kalendar` }}
-      contentClassName="pt-0"
-    >
+    <SectionCard title="Sljedeća dva tjedna" meta={appointmentsLabel(total)}>
       <OccupancyChart days={load} hasCapacity={average !== null} />
-      <p className="mt-3 text-xs text-muted-foreground">
-        {average === null ? emptyDaysNote(load) : capacityNote(load)}
+      <p className="mt-3 text-sm text-muted-foreground">
+        {average === null
+          ? `${countSummary(load)}. ${emptyDaysNote(load)}`
+          : capacityNote(load)}
       </p>
     </SectionCard>
   );
 }
 
-function countSummary(load: OverviewLoadDay[], total: number) {
+function countSummary(load: OverviewLoadDay[]) {
   const busiest = load.reduce((best, day) =>
     day.visits > best.visits ? day : best,
   );
-  return `${appointmentsLabel(total)} u rasporedu${
-    busiest.visits > 0
-      ? ` · najviše ${busiest.dayLabel} (${busiest.visits})`
-      : ""
-  }`;
+  return busiest.visits > 0
+    ? `Najviše termina ${busiest.weekday} ${busiest.dayLabel} (${busiest.visits})`
+    : "Još nema rezervacija";
 }
 
 function emptyDaysNote(load: OverviewLoadDay[]) {

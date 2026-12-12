@@ -34,20 +34,6 @@ export function daysLabel(count: number) {
   return `${count} ${plural(count, "dan", "dana", "dana")}`;
 }
 
-/** Greeted by the location's own clock, not the browser's. */
-export function greetingFor(hour: number) {
-  if (hour < 5) return "Dobra noć";
-  if (hour < 11) return "Dobro jutro";
-  if (hour < 18) return "Dobar dan";
-  return "Dobra večer";
-}
-
-export function firstName(name?: string | null) {
-  const trimmed = name?.trim();
-  if (!trimmed) return null;
-  return trimmed.split(/\s+/)[0] ?? null;
-}
-
 /** "nedjelja, 30. kolovoza 2026." */
 export function longDateLabel(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("hr-HR", {

@@ -4,7 +4,10 @@ import { CalendarOff, Copy } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
-import { SettingsCard, SettingsForm } from "./SettingsForm";
+import {
+  SettingsCard,
+  SettingsForm,
+} from "~/components/admin/settings/SettingsForm";
 import { DateRanges, LabeledInput, toInstant, type DateRange } from "./fields";
 
 const DAYS = [
@@ -46,14 +49,19 @@ export function OpeningHoursForm({ initial }: { initial: OpeningHoursValue }) {
       })}
     >
       {(value, patch) => {
-        const firstOpen = value.openingHours.find((hours) => !hours.isClosed);
+        const monday = value.openingHours.find(
+          (hours) => hours.dayOfWeek === 1 && !hours.isClosed,
+        );
+        // Monday first, the way the week reads; the stored order stays as is.
+        const week = [...value.openingHours.entries()].sort(
+          ([, a], [, b]) => ((a.dayOfWeek + 6) % 7) - ((b.dayOfWeek + 6) % 7),
+        );
         return (
           <>
             <SettingsCard
-              title="Tjedno radno vrijeme"
-              description="Online se nude samo termini unutar ovih sati. Smjene, pauze i odsutnosti djelatnika uređuju se zasebno."
+              title="Tjedni raspored"
               action={
-                firstOpen && (
+                monday && (
                   <Button
                     type="button"
                     variant="outline"
@@ -65,24 +73,24 @@ export function OpeningHoursForm({ initial }: { initial: OpeningHoursValue }) {
                             ? hours
                             : {
                                 ...hours,
-                                opensAt: firstOpen.opensAt,
-                                closesAt: firstOpen.closesAt,
+                                opensAt: monday.opensAt,
+                                closesAt: monday.closesAt,
                               },
                         ),
                       })
                     }
                   >
-                    <Copy className="mr-2 size-4" />
-                    Primijeni na sve otvorene dane
+                    <Copy className="size-4" />
+                    Kopiraj ponedjeljak na sve radne dane
                   </Button>
                 )
               }
             >
-              <div className="space-y-2">
-                {value.openingHours.map((hours, index) => (
+              <div className="divide-y">
+                {week.map(([index, hours]) => (
                   <div
                     key={hours.dayOfWeek}
-                    className="grid grid-cols-2 items-center gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,140px)_minmax(0,120px)_minmax(0,1fr)_minmax(0,1fr)]"
+                    className="grid grid-cols-2 items-center gap-3 py-2.5 sm:grid-cols-[9rem_9rem_minmax(0,1fr)]"
                   >
                     <span className="font-medium">{DAYS[hours.dayOfWeek]}</span>
                     <label className="flex items-center justify-end gap-2 text-sm sm:justify-start">
@@ -99,50 +107,57 @@ export function OpeningHoursForm({ initial }: { initial: OpeningHoursValue }) {
                           })
                         }
                       />
-                      <span className="text-muted-foreground">
-                        {hours.isClosed ? "Zatvoreno" : "Otvoreno"}
-                      </span>
+                      <span className="text-muted-foreground">Otvoreno</span>
                     </label>
-                    <Input
-                      type="time"
-                      aria-label={`${DAYS[hours.dayOfWeek]} — otvaranje`}
-                      disabled={hours.isClosed}
-                      value={hours.opensAt}
-                      onChange={(event) =>
-                        patch({
-                          openingHours: value.openingHours.map(
-                            (entry, entryIndex) =>
-                              entryIndex === index
-                                ? { ...entry, opensAt: event.target.value }
-                                : entry,
-                          ),
-                        })
-                      }
-                    />
-                    <Input
-                      type="time"
-                      aria-label={`${DAYS[hours.dayOfWeek]} — zatvaranje`}
-                      disabled={hours.isClosed}
-                      value={hours.closesAt}
-                      onChange={(event) =>
-                        patch({
-                          openingHours: value.openingHours.map(
-                            (entry, entryIndex) =>
-                              entryIndex === index
-                                ? { ...entry, closesAt: event.target.value }
-                                : entry,
-                          ),
-                        })
-                      }
-                    />
+                    {hours.isClosed ? (
+                      <span className="col-span-2 text-sm text-muted-foreground sm:col-span-1">
+                        Zatvoreno cijeli dan
+                      </span>
+                    ) : (
+                      <span className="col-span-2 flex items-center gap-2 sm:col-span-1">
+                        <Input
+                          type="time"
+                          className="w-32"
+                          aria-label={`${DAYS[hours.dayOfWeek]} od`}
+                          value={hours.opensAt}
+                          onChange={(event) =>
+                            patch({
+                              openingHours: value.openingHours.map(
+                                (entry, entryIndex) =>
+                                  entryIndex === index
+                                    ? { ...entry, opensAt: event.target.value }
+                                    : entry,
+                              ),
+                            })
+                          }
+                        />
+                        <span className="text-muted-foreground">–</span>
+                        <Input
+                          type="time"
+                          className="w-32"
+                          aria-label={`${DAYS[hours.dayOfWeek]} do`}
+                          value={hours.closesAt}
+                          onChange={(event) =>
+                            patch({
+                              openingHours: value.openingHours.map(
+                                (entry, entryIndex) =>
+                                  entryIndex === index
+                                    ? { ...entry, closesAt: event.target.value }
+                                    : entry,
+                              ),
+                            })
+                          }
+                        />
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
             </SettingsCard>
 
             <SettingsCard
-              title="Praznici i zatvaranja"
-              description="Razdoblja u kojima lokacija ne radi unatoč redovnom radnom vremenu. Termini se u njima ne nude."
+              title="Zatvaranja i praznici"
+              description="Razdoblja u kojima lokacija ne radi. Termini se u njima ne nude."
             >
               <DateRanges
                 ranges={value.closures}
@@ -154,7 +169,7 @@ export function OpeningHoursForm({ initial }: { initial: OpeningHoursValue }) {
 
             <SettingsCard
               title="Vremenska zona"
-              description="Svi sati na ovoj stranici i u javnom obrascu tumače se u ovoj zoni."
+              description="Sva vremena za ovu lokaciju prikazuju se u ovoj zoni."
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <LabeledInput

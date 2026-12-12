@@ -141,7 +141,7 @@ export function AppearancePanel({
               href={identityHref}
               className="font-medium text-primary underline"
             >
-              Identiteta
+              Brenda
             </Link>
             .
           </p>
@@ -209,7 +209,7 @@ export function AppearancePanel({
             }
           >
             <Palette className="mr-2 size-4" />
-            Vrati na identitet
+            Vrati na Brend
           </Button>
         </CardHeader>
         <CardContent className="space-y-5">

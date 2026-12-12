@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Hourglass, MapPinned } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Badge } from "~/components/ui/badge";
 import { moneyLabel } from "~/lib/dashboard/labels";
 import type { DashboardOverview } from "~/lib/dashboard/types";
 import { SectionCard } from "./SectionCard";
@@ -10,39 +11,39 @@ import { SectionCard } from "./SectionCard";
  * Only rendered when no single location is selected -- with a location active
  * every other card on the page already answers this for that one.
  */
-export function LocationsOverview({ overview }: { overview: DashboardOverview }) {
+export function LocationsOverview({
+  overview,
+}: {
+  overview: DashboardOverview;
+}) {
   const peak = Math.max(...overview.locations.map((row) => row.visits), 1);
 
   return (
-    <SectionCard
-      title="Po lokacijama"
-      description="Današnji raspored svake lokacije. Kliknite za prelazak na nju."
-      icon={MapPinned}
-      contentClassName="pt-0"
-    >
+    <SectionCard title="Po lokacijama" flush>
       <ul className="divide-y">
         {overview.locations.map((row) => (
           <li key={row.id}>
             <Link
               href={row.href}
-              className="group flex items-center gap-4 py-3 transition-colors first:pt-0"
+              className="group flex items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/40"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate font-medium group-hover:text-primary">
+                  <p className="truncate font-medium group-hover:text-foreground">
                     {row.name}
                   </p>
                   {row.waitlistOpen > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--chart-1)/0.14)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--chart-1))]">
-                      <Hourglass className="size-3" />
-                      {row.waitlistOpen}
-                    </span>
+                    <Badge variant="warn">
+                      {row.waitlistOpen} na listi čekanja
+                    </Badge>
                   )}
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full bg-primary/60"
-                    style={{ width: `${Math.max(2, (row.visits / peak) * 100)}%` }}
+                    style={{
+                      width: `${Math.max(2, (row.visits / peak) * 100)}%`,
+                    }}
                   />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -50,7 +51,7 @@ export function LocationsOverview({ overview }: { overview: DashboardOverview })
                   {moneyLabel(row.revenue, overview.currency)}
                 </p>
               </div>
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
             </Link>
           </li>
         ))}

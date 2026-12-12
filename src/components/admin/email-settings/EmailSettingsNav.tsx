@@ -1,18 +1,40 @@
 "use client";
 
-import { Mail, Palette, Send } from "lucide-react";
-import { SectionTabs, type SectionTab } from "~/components/admin/SectionTabs";
+import { usePathname, useRouter } from "next/navigation";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
 
-/** Client-side for the same reason as `LocationSettingsNav`: the icons. */
+const SECTIONS = [
+  { path: "automatizacija", label: "Automatske poruke" },
+  { path: "predlosci", label: "Tekst poruka" },
+  { path: "izgled", label: "Izgled" },
+];
+
+/** The three pages of one record, switched like views of the same thing. */
 export function EmailSettingsNav() {
+  const router = useRouter();
+  const pathname = usePathname();
   const scopedAdminPath = useAdminPath();
-  const base = (path: string) =>
+  const href = (path: string) =>
     scopedAdminPath(`postavke/poslovanje/poruke/${path}`);
-  const tabs: SectionTab[] = [
-    { label: "Automatske poruke", href: base("automatizacija"), icon: Send },
-    { label: "Predlošci", href: base("predlosci"), icon: Mail },
-    { label: "Izgled", href: base("izgled"), icon: Palette },
-  ];
-  return <SectionTabs tabs={tabs} ariaLabel="E-mail postavke" />;
+  const active = SECTIONS.find((section) =>
+    pathname.startsWith(href(section.path)),
+  )?.path;
+
+  return (
+    <ToggleGroup
+      type="single"
+      variant="segmented"
+      size="sm"
+      value={active}
+      onValueChange={(next) => next && router.push(href(next))}
+      aria-label="Odjeljak"
+    >
+      {SECTIONS.map((section) => (
+        <ToggleGroupItem key={section.path} value={section.path}>
+          {section.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
 }

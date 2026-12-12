@@ -148,7 +148,7 @@ function DayTick({
       y={y}
       textAnchor="middle"
       className={cn(
-        "text-[9px] sm:text-[10px]",
+        "text-xs",
         day.isToday
           ? "fill-primary font-semibold"
           : day.isClosed

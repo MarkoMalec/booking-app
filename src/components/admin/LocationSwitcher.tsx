@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, Check, ChevronsUpDown, MapPin } from "lucide-react";
+import {
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  MapPin,
+} from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -21,11 +27,14 @@ export function LocationSwitcher({
   businessName,
   locations,
   canUseAll,
+  variant = "sidebar",
 }: {
   businessSlug: string;
   businessName: string;
   locations: LocationOption[];
   canUseAll: boolean;
+  /** "chip": the compact trigger in the page header, next to the breadcrumb. */
+  variant?: "sidebar" | "chip";
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
@@ -45,32 +54,42 @@ export function LocationSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="h-auto w-full justify-start gap-3 px-2 py-2 text-left"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            {active ? (
-              <MapPin className="size-4" />
-            ) : (
-              <Building2 className="size-4" />
-            )}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs text-muted-foreground">
-              {businessName}
-            </span>
-            <span className="block truncate text-sm font-semibold">
+        {variant === "chip" ? (
+          <Button variant="outline" size="sm" className="shrink-0 bg-card">
+            <MapPin className="size-3.5" />
+            <span className="max-w-[10rem] truncate">
               {active?.name ?? "Sve lokacije"}
             </span>
-          </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-        </Button>
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            className="h-auto w-full justify-start gap-3 px-2 py-2 text-left"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              {active ? (
+                <MapPin className="size-4" />
+              ) : (
+                <Building2 className="size-4" />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs text-muted-foreground">
+                {businessName}
+              </span>
+              <span className="block truncate text-sm font-semibold">
+                {active?.name ?? "Sve lokacije"}
+              </span>
+            </span>
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-[min(16rem,calc(100vw-2rem))]"
-        align="start"
-        side={isMobile ? "bottom" : "right"}
+        align={variant === "chip" ? "end" : "start"}
+        side={isMobile || variant === "chip" ? "bottom" : "right"}
         sideOffset={isMobile ? 6 : 4}
       >
         <DropdownMenuLabel>Aktivna lokacija</DropdownMenuLabel>

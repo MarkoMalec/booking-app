@@ -21,7 +21,7 @@ const AddWorkerDialog = () => {
       <DialogTrigger asChild>
         <Button className="w-full sm:w-auto">
           <UserPlus2 className="size-4" />
-          Kreiraj novog djelatnika
+          Novi djelatnik
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-lg">

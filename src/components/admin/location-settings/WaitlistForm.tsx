@@ -12,7 +12,10 @@ import {
   type WaitlistSettings,
 } from "~/lib/waitlist/settings";
 import { WAITLIST_MODES } from "~/lib/waitlist/contracts";
-import { SettingsCard, SettingsForm } from "./SettingsForm";
+import {
+  SettingsCard,
+  SettingsForm,
+} from "~/components/admin/settings/SettingsForm";
 
 const RESPONSE_PRESETS = [15, 30, 60, 120, 240, 1440];
 

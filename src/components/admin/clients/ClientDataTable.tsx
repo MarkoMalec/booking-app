@@ -21,7 +21,6 @@ import {
   Merge,
   MoreHorizontal,
   Phone,
-  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -38,14 +37,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { SearchField } from "~/components/admin/page/SearchField";
+import { Badge } from "~/components/ui/badge";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import {
   Table,
   TableBody,
@@ -64,9 +58,17 @@ type ClientRow = {
   phone: string | null;
   email: string | null;
   appointmentCount: number;
+  isNew: boolean;
+  noShows: number;
+  lastVisit: string | null;
   nextAppointment: string | null;
-  createdAt: string;
 };
+
+const FILTERS = [
+  { value: "all", label: "Svi" },
+  { value: "upcoming", label: "S budućim terminom" },
+  { value: "new", label: "Novi ovaj mjesec" },
+];
 
 const columnHelper = createColumnHelper<ClientRow>();
 
@@ -75,6 +77,7 @@ export function ClientDataTable({
   page,
   pageSize,
   filteredCount,
+  filter,
   search,
   sort,
   direction,
@@ -84,6 +87,7 @@ export function ClientDataTable({
   page: number;
   pageSize: number;
   filteredCount: number;
+  filter: string | null;
   search: string;
   sort: string;
   direction: "asc" | "desc";
@@ -99,7 +103,8 @@ export function ClientDataTable({
   const [merging, setMerging] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
-  const pageItems = paginationItems(page, pageCount);
+  const firstShown = filteredCount ? (page - 1) * pageSize + 1 : 0;
+  const lastShown = Math.min(page * pageSize, filteredCount);
 
   const navigate = useCallback(
     (changes: Record<string, string | null>) => {
@@ -148,7 +153,9 @@ export function ClientDataTable({
               cell: ({ row }) => (
                 <Checkbox
                   checked={row.getIsSelected()}
-                  onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
+                  onCheckedChange={(value) =>
+                    row.toggleSelected(Boolean(value))
+                  }
                   aria-label={`Odaberi ${row.original.name}`}
                 />
               ),
@@ -166,32 +173,26 @@ export function ClientDataTable({
           />
         ),
         cell: ({ row }) => (
-          <Link
-            href={scopedAdminPath(`klijenti/${row.original.id}`)}
-            className="font-medium hover:underline"
-          >
-            {row.original.name}
-          </Link>
+          <div className="min-w-48">
+            <p className="flex flex-wrap items-center gap-1.5">
+              <Link
+                href={scopedAdminPath(`klijenti/${row.original.id}`)}
+                className="font-medium hover:underline"
+              >
+                {row.original.name}
+              </Link>
+              <ClientBadges client={row.original} />
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {row.original.email ?? "Bez e-maila"}
+            </p>
+          </div>
         ),
       }),
-      columnHelper.display({
-        id: "contact",
-        header: "Kontakt",
-        cell: ({ row }) => (
-          <div className="min-w-48 space-y-1 text-muted-foreground">
-            {row.original.phone && (
-              <p className="flex items-center gap-2">
-                <Phone className="size-3.5" />
-                {row.original.phone}
-              </p>
-            )}
-            {row.original.email && (
-              <p className="flex items-center gap-2">
-                <Mail className="size-3.5" />
-                {row.original.email}
-              </p>
-            )}
-          </div>
+      columnHelper.accessor("phone", {
+        header: "Telefon",
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap">{getValue() ?? "—"}</span>
         ),
       }),
       columnHelper.accessor("appointmentCount", {
@@ -205,28 +206,21 @@ export function ClientDataTable({
           />
         ),
         cell: ({ getValue }) => (
-          <span className="inline-flex min-w-8 justify-center rounded-full bg-muted px-2 py-1 text-xs font-medium">
-            {getValue()}
-          </span>
+          <span className="tabular-nums">{getValue()}</span>
         ),
       }),
       columnHelper.accessor("nextAppointment", {
         header: "Sljedeći termin",
         cell: ({ getValue }) => (
           <span className={getValue() ? "" : "text-muted-foreground"}>
-            {getValue() ?? "Nema budućih termina"}
+            {getValue() ?? "Nema"}
           </span>
         ),
       }),
-      columnHelper.accessor("createdAt", {
-        header: () => (
-          <SortableHeader
-            label="Kreiran"
-            column="createdAt"
-            sort={sort}
-            direction={direction}
-            onSort={navigate}
-          />
+      columnHelper.accessor("lastVisit", {
+        header: "Zadnji posjet",
+        cell: ({ getValue }) => (
+          <span className="tabular-nums">{getValue() ?? "—"}</span>
         ),
       }),
       columnHelper.display({
@@ -235,9 +229,10 @@ export function ClientDataTable({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="icon"
-                aria-label={`Opcije za ${row.original.name}`}
+                className="size-8"
+                aria-label={`Više za ${row.original.name}`}
               >
                 <MoreHorizontal />
               </Button>
@@ -277,237 +272,225 @@ export function ClientDataTable({
   const clearSelection = () => setRowSelection({});
 
   return (
-    <Card className="overflow-hidden shadow-sm">
-      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="min-w-0">
-          <h2 className="font-semibold">Imenik klijenata</h2>
-          <p className="text-sm text-muted-foreground">
-            {filteredCount} rezultata
-          </p>
-        </div>
-        <div className="relative w-full sm:w-96 sm:shrink-0">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Pretraži ime, e-mail ili telefon"
-            className="pl-9"
-          />
-        </div>
+    <>
+      <SearchField
+        label="Traži klijenta"
+        placeholder="Traži po imenu, telefonu ili e-mailu"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className="[&_input]:h-11"
+        // The first thing on a client list is finding one.
+        autoFocus
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ToggleGroup
+          type="single"
+          variant="segmented"
+          size="sm"
+          value={filter ?? "all"}
+          onValueChange={(next) =>
+            next &&
+            navigate({ filter: next === "all" ? null : next, page: "1" })
+          }
+          aria-label="Prikaz"
+        >
+          {FILTERS.map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <span className="text-sm text-muted-foreground">
+          {filteredCount}{" "}
+          {plural(filteredCount, "klijent", "klijenta", "klijenata")}
+        </span>
       </div>
-      {selected.length > 0 && (
-        <div className="flex flex-col gap-3 border-b bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-sm font-medium">
-            Odabrano {selected.length}{" "}
-            {plural(selected.length, "klijent", "klijenta", "klijenata")}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearSelection}
-              className="text-muted-foreground"
-            >
-              <X />
-              Poništi odabir
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={selected.length < 2}
-              title={
-                selected.length < 2
-                  ? "Odaberite barem dva klijenta za spajanje."
-                  : undefined
-              }
-              onClick={() => setMerging(true)}
-            >
-              <Merge />
-              Spoji klijente
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setDeleting(true)}
-            >
-              <Trash2 />
-              Izbriši
-            </Button>
-          </div>
-        </div>
-      )}
-      <CardContent className="p-0">
-        <div className="divide-y md:hidden">
-          {clients.length ? (
-            clients.map((client) => (
-              <ClientCard
-                key={client.id}
-                client={client}
-                href={scopedAdminPath(`klijenti/${client.id}`)}
-                selectable={canBulkManage}
-                selected={Boolean(rowSelection[client.id])}
-                onSelectedChange={(value) =>
-                  table.getRow(client.id).toggleSelected(value)
+      <Card className="overflow-hidden">
+        {selected.length > 0 && (
+          <div className="flex flex-col gap-3 border-b bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <p className="text-sm font-medium">
+              Odabrano {selected.length}{" "}
+              {plural(selected.length, "klijent", "klijenta", "klijenata")}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearSelection}
+                className="text-muted-foreground"
+              >
+                <X />
+                Poništi odabir
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={selected.length < 2}
+                title={
+                  selected.length < 2
+                    ? "Odaberite barem dva klijenta za spajanje."
+                    : undefined
                 }
-              />
-            ))
-          ) : (
-            <div className="px-4 py-12 text-center">
-              <ContactRound className="mx-auto mb-2 size-5 text-muted-foreground" />
-              <p className="font-medium">Nema pronađenih klijenata</p>
-              <p className="text-sm text-muted-foreground">
-                Promijenite pojam pretrage ili dodajte novog klijenta.
-              </p>
+                onClick={() => setMerging(true)}
+              >
+                <Merge />
+                Spoji klijente
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleting(true)}
+              >
+                <Trash2 />
+                Izbriši
+              </Button>
             </div>
-          )}
-        </div>
-        <div className="hidden md:block">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead
-                    key={header.id}
-                    className={cn(
-                      "px-4",
-                      header.column.id === "select" && "w-10 pr-0",
-                    )}
-                  >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell
-                      key={cell.id}
-                      className={cn(
-                        "px-4 py-3",
-                        cell.column.id === "select" && "w-10 pr-0",
-                      )}
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
+          </div>
+        )}
+        <CardContent className="p-0">
+          <div className="divide-y md:hidden">
+            {clients.length ? (
+              clients.map((client) => (
+                <ClientCard
+                  key={client.id}
+                  client={client}
+                  href={scopedAdminPath(`klijenti/${client.id}`)}
+                  selectable={canBulkManage}
+                  selected={Boolean(rowSelection[client.id])}
+                  onSelectedChange={(value) =>
+                    table.getRow(client.id).toggleSelected(value)
+                  }
+                />
               ))
             ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-40 text-center"
-                >
-                  <ContactRound className="mx-auto mb-2 size-5 text-muted-foreground" />
-                  <p className="font-medium">Nema pronađenih klijenata</p>
-                  <p className="text-sm text-muted-foreground">
-                    Promijenite pojam pretrage ili dodajte novog klijenta.
-                  </p>
-                </TableCell>
-              </TableRow>
+              <div className="px-4 py-12 text-center">
+                <ContactRound className="mx-auto mb-2 size-5 text-muted-foreground" />
+                <p className="font-medium">Nema pronađenih klijenata</p>
+                <p className="text-sm text-muted-foreground">
+                  Promijenite pojam pretrage ili dodajte novog klijenta.
+                </p>
+              </div>
             )}
-          </TableBody>
-        </Table>
-        </div>
-        <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="whitespace-nowrap">Redaka po stranici</span>
-            <Select
-              value={String(pageSize)}
-              onValueChange={(value) =>
-                navigate({ pageSize: value, page: "1" })
-              }
-            >
-              <SelectTrigger className="w-20">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[10, 20, 50].map((size) => (
-                  <SelectItem key={size} value={String(size)}>
-                    {size}
-                  </SelectItem>
+          </div>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <TableHead
+                        key={header.id}
+                        className={cn(
+                          header.column.id === "select" && "w-10 pr-0",
+                        )}
+                      >
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
+                      </TableHead>
+                    ))}
+                  </TableRow>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <span className="text-sm text-muted-foreground">
-              Stranica {Math.min(page, pageCount)} od {pageCount}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={page <= 1}
-                onClick={() => navigate({ page: String(page - 1) })}
-              >
-                <ChevronLeft />
-                <span className="sr-only">Prethodna stranica</span>
-              </Button>
-              {pageItems.map((item, index) =>
-                item === "ellipsis" ? (
-                  <span
-                    key={`ellipsis-${index}`}
-                    className="hidden size-9 items-center justify-center text-muted-foreground sm:flex"
-                  >
-                    …
-                  </span>
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length ? (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            cell.column.id === "select" && "w-10 pr-0",
+                          )}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
                 ) : (
-                  <Button
-                    key={item}
-                    variant={item === page ? "default" : "outline"}
-                    size="icon"
-                    aria-current={item === page ? "page" : undefined}
-                    className="hidden sm:inline-flex"
-                    onClick={() => navigate({ page: String(item) })}
-                  >
-                    {item}
-                  </Button>
-                ),
-              )}
-              <Button
-                variant="outline"
-                size="icon"
-                disabled={page >= pageCount}
-                onClick={() => navigate({ page: String(page + 1) })}
-              >
-                <ChevronRight />
-                <span className="sr-only">Sljedeća stranica</span>
-              </Button>
-            </div>
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-40 text-center"
+                    >
+                      <ContactRound className="mx-auto mb-2 size-5 text-muted-foreground" />
+                      <p className="font-medium">Nema pronađenih klijenata</p>
+                      <p className="text-sm text-muted-foreground">
+                        Promijenite pojam pretrage ili dodajte novog klijenta.
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
           </div>
+        </CardContent>
+        {canBulkManage && selected.length > 1 && (
+          <MergeClientsDialog
+            clientIds={selected.map((client) => client.id)}
+            open={merging}
+            onOpenChange={setMerging}
+            onMerged={clearSelection}
+          />
+        )}
+        {canBulkManage && selected.length > 0 && (
+          <DeleteClientsDialog
+            clients={selected}
+            open={deleting}
+            onOpenChange={setDeleting}
+            onDeleted={clearSelection}
+          />
+        )}
+      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <span>
+          {firstShown}–{lastShown} od {filteredCount}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => navigate({ page: String(page - 1) })}
+          >
+            <ChevronLeft />
+            Prethodna
+          </Button>
+          <Button
+            variant="outline"
+            disabled={page >= pageCount}
+            onClick={() => navigate({ page: String(page + 1) })}
+          >
+            Sljedeća
+            <ChevronRight />
+          </Button>
         </div>
-      </CardContent>
-      {canBulkManage && selected.length > 1 && (
-        <MergeClientsDialog
-          clientIds={selected.map((client) => client.id)}
-          open={merging}
-          onOpenChange={setMerging}
-          onMerged={clearSelection}
-        />
+      </div>
+    </>
+  );
+}
+
+/** "Nova" this month, and a warning for repeated no-shows. */
+function ClientBadges({ client }: { client: ClientRow }) {
+  return (
+    <>
+      {client.isNew && <Badge variant="neutral">Nova</Badge>}
+      {client.noShows > 0 && (
+        <Badge variant="warn">
+          {client.noShows}{" "}
+          {plural(client.noShows, "nedolazak", "nedolaska", "nedolazaka")}
+        </Badge>
       )}
-      {canBulkManage && selected.length > 0 && (
-        <DeleteClientsDialog
-          clients={selected}
-          open={deleting}
-          onOpenChange={setDeleting}
-          onDeleted={clearSelection}
-        />
-      )}
-    </Card>
+    </>
   );
 }
 
@@ -544,7 +527,10 @@ function ClientCard({
         className="flex min-w-0 flex-1 items-start gap-3 transition-colors active:bg-muted/60"
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{client.name}</p>
+          <p className="flex flex-wrap items-center gap-1.5 font-medium">
+            <span className="truncate">{client.name}</span>
+            <ClientBadges client={client} />
+          </p>
           <div className="mt-1 space-y-0.5 text-sm text-muted-foreground">
             {client.phone && (
               <p className="flex items-center gap-2">
@@ -572,26 +558,6 @@ function ClientCard({
       </Link>
     </div>
   );
-}
-
-function paginationItems(
-  page: number,
-  pageCount: number,
-): Array<number | "ellipsis"> {
-  if (pageCount <= 7) {
-    return Array.from({ length: pageCount }, (_, index) => index + 1);
-  }
-  const values = new Set([1, pageCount, page - 1, page, page + 1]);
-  const pages = [...values]
-    .filter((value) => value >= 1 && value <= pageCount)
-    .sort((left, right) => left - right);
-  const result: Array<number | "ellipsis"> = [];
-  pages.forEach((value, index) => {
-    const previous = pages[index - 1];
-    if (previous !== undefined && value - previous > 1) result.push("ellipsis");
-    result.push(value);
-  });
-  return result;
 }
 
 function SortableHeader({

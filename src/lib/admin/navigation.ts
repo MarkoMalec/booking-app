@@ -23,6 +23,7 @@ import {
   Wand2,
   type LucideIcon,
 } from "lucide-react";
+import { resolveActiveNavUrl } from "./routes";
 
 /**
  * Every place in the dashboard, described once.
@@ -50,14 +51,26 @@ export type NavCapabilities = {
   canManageTransfers: boolean;
 };
 
-export type NavGroupId = "rad" | "tim" | "poslovanje" | "online" | "postavke";
+/**
+ * The sidebar shows the first three groups. Everything in "postavke" sits
+ * behind one Postavke entry and its own settings menu, grouped by section.
+ */
+export type NavGroupId = "rad" | "tim" | "ponuda" | "postavke";
 
 export const NAV_GROUP_LABELS: Record<NavGroupId, string> = {
   rad: "Svakodnevni rad",
   tim: "Tim",
-  poslovanje: "Poslovanje",
-  online: "Online rezervacije",
+  ponuda: "Ponuda",
   postavke: "Postavke",
+};
+
+export type SettingsSectionId = "poslovanje" | "lokacije" | "poruke" | "online";
+
+export const SETTINGS_SECTION_LABELS: Record<SettingsSectionId, string> = {
+  poslovanje: "Poslovanje",
+  lokacije: "Lokacije",
+  poruke: "Klijenti i poruke",
+  online: "Online rezervacije",
 };
 
 export type AdminDestination = {
@@ -69,6 +82,8 @@ export type AdminDestination = {
   /** One line on the settings hub and under the palette entry. */
   description: string;
   group: NavGroupId;
+  /** Where a "postavke" destination sits in the settings menu. */
+  section?: SettingsSectionId;
   visible: (capabilities: NavCapabilities) => boolean;
   /**
    * Extra words the command palette should match — synonyms and the words
@@ -76,10 +91,10 @@ export type AdminDestination = {
    * "raspored" finds the opening hours.
    */
   keywords?: string[];
-  /** Real sub-pages of this destination, shown nested in the sidebar. */
-  children?: Array<Omit<AdminDestination, "group" | "visible" | "children">>;
-  /** Kept out of the sidebar; still reachable from the hub and the palette. */
-  hiddenInSidebar?: boolean;
+  /** Real sub-pages of this destination, shown nested in the settings menu. */
+  children?: Array<
+    Omit<AdminDestination, "group" | "section" | "visible" | "children">
+  >;
 };
 
 const ownerOnly = (capabilities: NavCapabilities) =>
@@ -154,10 +169,10 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     label: "Planer smjena",
     path: "smjene",
     icon: CalendarClock,
-    description: "Predlošci smjena, raspoređivanje i ponavljajući obrasci.",
+    description: "Tko radi kada: smjene po danima, odsutnosti i pokrivenost.",
     group: "tim",
     visible: (capabilities) => capabilities.canManageSchedules,
-    keywords: ["smjene", "shift", "planer"],
+    keywords: ["smjene", "shift", "planer", "predložak", "predlošci"],
   },
   {
     id: "absences",
@@ -168,26 +183,10 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     group: "tim",
     visible: (capabilities) => capabilities.canManageSchedules,
     keywords: ["godišnji", "bolovanje", "izostanak"],
-    children: [
-      {
-        id: "absences-vacation",
-        label: "Godišnji odmori",
-        path: "odsutnosti?type=VACATION",
-        icon: CalendarOff,
-        description: "Samo godišnji odmori.",
-      },
-      {
-        id: "absences-sickness",
-        label: "Bolovanja",
-        path: "odsutnosti?type=SICKNESS",
-        icon: CalendarOff,
-        description: "Samo bolovanja.",
-      },
-    ],
   },
   {
     id: "transfers",
-    label: "Transferi djelatnika",
+    label: "Transferi",
     path: "transferi",
     icon: Repeat2,
     description: "Privremeni rad djelatnika na drugoj lokaciji.",
@@ -199,43 +198,54 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
   {
     id: "locations",
     label: "Lokacije",
-    path: "lokacije",
+    path: "postavke/lokacije",
     icon: MapPinned,
     description: "Fizičke lokacije, kontaktni podaci i javne rezervacije.",
-    group: "poslovanje",
+    group: "postavke",
+    section: "lokacije",
     visible: (capabilities) => capabilities.canManageLocations,
     keywords: ["poslovnice", "adrese"],
   },
   {
     id: "services",
     label: "Usluge i kategorije",
-    path: "postavke/poslovanje/usluge",
+    path: "usluge",
     icon: Scissors,
     description: "Katalog, cijene, trajanje i dostupnost po lokaciji.",
-    group: "poslovanje",
+    group: "ponuda",
     visible: (capabilities) =>
       capabilities.canManageServices || capabilities.canManageBusinessSettings,
     keywords: ["cjenik", "usluge", "kategorije", "trajanje"],
   },
   {
     id: "location-settings",
-    label: "Radno vrijeme i pravila",
-    // The section index, not its first tab: a parent entry that shares a URL
-    // with one of its children lights up twice in the sidebar.
+    label: "Postavke lokacije",
+    // The section index, not its first page: a parent entry that shares a URL
+    // with one of its children would light up twice.
     path: "postavke/lokacija",
     icon: CalendarClock,
     description:
       "Kada je lokacija otvorena, što se smije rezervirati i što kad se termin oslobodi.",
-    group: "poslovanje",
+    group: "postavke",
+    section: "lokacije",
     visible: (capabilities) => capabilities.canManageSettings,
     keywords: ["raspored", "radno vrijeme", "otvoreno", "praznici"],
     children: [
+      {
+        id: "location-info",
+        label: "Podaci i kontakt",
+        path: "postavke/lokacija/podaci",
+        icon: MapPinned,
+        description: "Naziv, adresa, kontakt i online rezervacije lokacije.",
+        keywords: ["adresa", "telefon", "arhiviraj"],
+      },
       {
         id: "location-hours",
         label: "Radno vrijeme",
         path: "postavke/lokacija/radno-vrijeme",
         icon: CalendarClock,
-        description: "Tjedni sati, praznici i vremenska zona.",
+        description:
+          "Kada je lokacija otvorena. Smjene i online termini drže se ovog vremena.",
         keywords: ["otvaranje", "zatvaranje", "praznik", "zona"],
       },
       {
@@ -265,7 +275,7 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
       },
       {
         id: "location-waitlist",
-        label: "Lista čekanja",
+        label: "Pravila liste čekanja",
         path: "postavke/lokacija/lista-cekanja",
         icon: Hourglass,
         description: "Uključivanje, način obavještavanja i rok za odgovor.",
@@ -280,7 +290,8 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     path: "postavke/booking",
     icon: Palette,
     description: "Boje, obrubi, tipografija i prikaz javne rezervacije.",
-    group: "online",
+    group: "postavke",
+    section: "online",
     visible: ownerOnly,
     keywords: ["dizajn", "boje", "javna forma"],
   },
@@ -290,7 +301,8 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     path: "postavke/widget",
     icon: Code2,
     description: "Gotov kod za WordPress ili vlastitu web stranicu.",
-    group: "online",
+    group: "postavke",
+    section: "online",
     visible: ownerOnly,
     keywords: ["embed", "wordpress", "kod", "iframe"],
   },
@@ -304,16 +316,18 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     group: "postavke",
     visible: ownerOnly,
     keywords: ["oib", "tvrtka", "račun", "valuta"],
+    section: "poslovanje",
   },
   {
-    id: "identity",
-    label: "Identitet",
-    path: "postavke/poslovanje/identitet",
+    id: "brand",
+    label: "Brend",
+    path: "postavke/poslovanje/brend",
     icon: Sparkles,
-    description: "Boje brenda, tipografija i logotip za sve poruke.",
+    description: "Logotip, boje i font za e-mail poruke i online formu.",
     group: "postavke",
+    section: "poslovanje",
     visible: ownerOnly,
-    keywords: ["brend", "logo", "boje"],
+    keywords: ["identitet", "logo", "boje"],
   },
   {
     id: "email",
@@ -325,6 +339,7 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     group: "postavke",
     visible: ownerOnly,
     keywords: ["predlošci", "email", "podsjetnik", "potvrda"],
+    section: "poruke",
     children: [
       {
         id: "email-automation",
@@ -336,7 +351,7 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
       },
       {
         id: "email-templates",
-        label: "Predlošci",
+        label: "Tekst poruka",
         path: "postavke/poslovanje/poruke/predlosci",
         icon: Mail,
         description: "Raspored svake pojedine poruke.",
@@ -355,10 +370,11 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
   {
     id: "permissions",
     label: "Uloge i ovlasti",
-    path: "ovlasti",
+    path: "postavke/ovlasti",
     icon: KeyRound,
     description: "Tko što smije vidjeti i mijenjati, po lokaciji i po članu.",
     group: "postavke",
+    section: "poslovanje",
     visible: (capabilities) => capabilities.canManagePermissions,
     keywords: ["prava", "role", "dozvole"],
   },
@@ -380,13 +396,7 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
 
 /** The destinations one person can actually open, grouped for a menu. */
 export function visibleNavGroups(capabilities: NavCapabilities) {
-  const order: NavGroupId[] = [
-    "rad",
-    "tim",
-    "poslovanje",
-    "online",
-    "postavke",
-  ];
+  const order: NavGroupId[] = ["rad", "tim", "ponuda", "postavke"];
   return order
     .map((id) => ({
       id,
@@ -399,44 +409,34 @@ export function visibleNavGroups(capabilities: NavCapabilities) {
     .filter((group) => group.destinations.length > 0);
 }
 
+/** Every destination and settings sub-page, flattened with its owner. */
+const ALL_PAGES = ADMIN_DESTINATIONS.flatMap((destination) => [
+  { destination, page: destination },
+  ...(destination.children ?? []).map((page) => ({ destination, page })),
+]);
+
+export function destinationById(id: string) {
+  const match = ALL_PAGES.find(({ page }) => page.id === id);
+  if (!match) throw new Error(`Unknown admin destination: ${id}`);
+  return match;
+}
+
 /**
- * Breadcrumb labels, keyed by URL segment.
- *
- * Segments that only ever appear inside one section are named for what they
- * are there; the trail reads as language rather than as a URL.
+ * The page a route path (relative to the location, no leading slash) belongs
+ * to: the most specific registry entry, so a detail page resolves to its list.
  */
-export const ADMIN_SEGMENT_LABELS: Record<string, string> = {
-  admin: "Admin",
-  vodic: "Vodič za postavljanje",
-  termini: "Termini",
-  kalendar: "Kalendar",
-  djelatnici: "Djelatnici",
-  klijenti: "Klijenti",
-  "lista-cekanja": "Lista čekanja",
-  lokacije: "Lokacije",
-  obavijesti: "Obavijesti",
-  odsutnosti: "Odsutnosti",
-  ovlasti: "Uloge i ovlasti",
-  smjene: "Planer smjena",
-  transferi: "Transferi",
-  datoteke: "Datoteke",
-  postavke: "Postavke",
-  poslovanje: "Poslovanje",
-  lokacija: "Postavke lokacije",
-  usluge: "Usluge i kategorije",
-  booking: "Izgled booking forme",
-  widget: "Instalacija widgeta",
-  identitet: "Identitet",
-  poruke: "E-mail poruke",
-  predlosci: "Predlošci",
-  izgled: "Izgled",
-  automatizacija: "Automatske poruke",
-  "radno-vrijeme": "Radno vrijeme",
-  pravila: "Pravila rezervacija",
-  "ponuda-termina": "Ponuda termina",
-  otkazivanje: "Otkazivanje",
-  // Only ever the schedule of one worker; the location's hours are their own
-  // segment.
-  raspored: "Raspored",
-  profil: "Profil i račun",
-};
+export function destinationForPath(path: string) {
+  const url = resolveActiveNavUrl(
+    `/${path}`,
+    "",
+    ALL_PAGES.map(({ page }) => `/${page.path}`),
+  );
+  return ALL_PAGES.find(({ page }) => `/${page.path}` === url) ?? null;
+}
+
+/** The eyebrow above a page title: its sidebar group, or settings section. */
+export function destinationEyebrow(destination: AdminDestination) {
+  return destination.section
+    ? `${NAV_GROUP_LABELS.postavke} · ${SETTINGS_SECTION_LABELS[destination.section]}`
+    : NAV_GROUP_LABELS[destination.group];
+}

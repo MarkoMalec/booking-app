@@ -163,7 +163,7 @@ export function BookingAppearanceForm({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-7 pb-24">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-7 pb-24">
       <div>
         <p className="text-sm font-medium text-primary">Javne rezervacije</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
@@ -214,7 +214,7 @@ export function BookingAppearanceForm({
                   onClick={inheritAllColors}
                 >
                   <Undo2 className="mr-2 size-4" />
-                  Preuzmi sve iz Identiteta
+                  Preuzmi sve iz Brenda
                 </Button>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -223,9 +223,9 @@ export function BookingAppearanceForm({
                   href={identityPath}
                   className="font-medium text-primary underline underline-offset-2"
                 >
-                  Identitet
+                  Brend
                 </Link>
-                . Čim promijenite pojedinu boju, ona nadjačava Identitet.
+                . Čim promijenite pojedinu boju, ona nadjačava Brend.
               </p>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -341,7 +341,7 @@ export function BookingAppearanceForm({
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex max-w-6xl items-center justify-end gap-2">
+        <div className="mx-auto flex max-w-screen-2xl items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"
@@ -406,7 +406,7 @@ function ColorField({
         <Label>{label}</Label>
         {inherited ? (
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            Iz Identiteta
+            Iz Brenda
           </span>
         ) : (
           <button
@@ -414,7 +414,7 @@ function ColorField({
             className="text-[11px] font-medium text-primary underline underline-offset-2"
             onClick={onInherit}
           >
-            Vrati na Identitet
+            Vrati na Brend
           </button>
         )}
       </div>

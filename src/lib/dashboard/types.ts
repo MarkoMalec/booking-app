@@ -36,6 +36,11 @@ export type OverviewVisit = {
   hasEmail: boolean;
   serviceNames: string[];
   workerNames: string[];
+  /** Calendar colour of the first worker on the visit. */
+  workerColor: string | null;
+  clientId: string | null;
+  /** No earlier visit that was not cancelled. */
+  isNewClient: boolean;
   startTime: string;
   endTime: string;
   status: AppointmentStatus;

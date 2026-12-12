@@ -1,11 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Clock3, LoaderCircle, Plus, X } from "lucide-react";
+import { LoaderCircle, MoreHorizontal, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { ConfirmDialog } from "~/components/admin/page/ConfirmDialog";
+import { PageHeader } from "~/components/admin/page/PageHeader";
+import { Badge, type BadgeProps } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Card } from "~/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -25,13 +34,10 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import { plural } from "~/lib/dashboard/labels";
 
 type TransferStatus =
-  | "PENDING_APPROVAL"
-  | "APPROVED"
-  | "REJECTED"
-  | "CANCELLED"
-  | "REVOKED";
+  "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "CANCELLED" | "REVOKED";
 
 export type TransferItem = {
   id: string;
@@ -72,70 +78,98 @@ export function TransferManager({
   canCreate: boolean;
   canChooseAnyLocation: boolean;
 }) {
-  const [filter, setFilter] = useState<"ACTIVE" | "ALL">("ACTIVE");
-  const visible = transfers.filter(
+  const [showHistory, setShowHistory] = useState(false);
+  const [now] = useState(() => new Date().toISOString());
+  // Requests this person decides come first; everything still running next.
+  const decide = transfers.filter((transfer) => transfer.canApprove);
+  const current = transfers.filter(
     (transfer) =>
-      filter === "ALL" ||
-      transfer.status === "PENDING_APPROVAL" ||
-      transfer.status === "APPROVED",
+      !transfer.canApprove &&
+      (transfer.status === "PENDING_APPROVAL" ||
+        (transfer.status === "APPROVED" && transfer.endsAt > now)),
   );
+  const history = transfers.filter(
+    (transfer) => !decide.includes(transfer) && !current.includes(transfer),
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-primary">Privremeno osoblje</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Transferi djelatnika
-          </h1>
-          <p className="mt-2 max-w-3xl text-muted-foreground">
-            Pošaljite djelatnika iz {activeLocation.name} ili zatražite pomoć s
-            druge lokacije. Matična lokacija djelatnika ostaje nepromijenjena.
-          </p>
-        </div>
-        {canCreate && (
-          <CreateTransferDialog
-            key={activeLocation.id}
-            activeLocation={activeLocation}
-            locations={locations}
-            workers={workers}
-            canChooseAnyLocation={canChooseAnyLocation}
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={filter === "ACTIVE" ? "default" : "outline"}
-          onClick={() => setFilter("ACTIVE")}
+    <>
+      <PageHeader
+        destination="transfers"
+        description="Privremeni rad djelatnika na drugoj lokaciji. Matična lokacija se ne mijenja."
+        actions={
+          canCreate && (
+            <CreateTransferDialog
+              key={activeLocation.id}
+              activeLocation={activeLocation}
+              locations={locations}
+              workers={workers}
+              canChooseAnyLocation={canChooseAnyLocation}
+            />
+          )
+        }
+      />
+      {decide.length > 0 && (
+        <TransferSection
+          title="Čeka vašu odluku"
+          count={<Badge variant="warn">{decide.length}</Badge>}
         >
-          Aktivni i na čekanju
-        </Button>
-        <Button
-          size="sm"
-          variant={filter === "ALL" ? "default" : "outline"}
-          onClick={() => setFilter("ALL")}
-        >
-          Cijela povijest
-        </Button>
-      </div>
-      {visible.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="py-14 text-center">
-            <Clock3 className="mx-auto size-6 text-muted-foreground" />
-            <p className="mt-3 font-medium">Nema transfera u ovom prikazu</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Novi zahtjevi i odluke pojavit će se ovdje.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {visible.map((transfer) => (
-            <TransferCard key={transfer.id} transfer={transfer} />
+          {decide.map((transfer) => (
+            <TransferRow key={transfer.id} transfer={transfer} now={now} />
           ))}
-        </div>
+        </TransferSection>
       )}
-    </div>
+      <TransferSection
+        title="Aktivni i nadolazeći"
+        count={`${current.length} ${plural(current.length, "transfer", "transfera", "transfera")}`}
+      >
+        {current.length ? (
+          current.map((transfer) => (
+            <TransferRow key={transfer.id} transfer={transfer} now={now} />
+          ))
+        ) : (
+          <p className="px-5 py-6 text-sm text-muted-foreground">
+            Trenutno nema aktivnih ni nadolazećih transfera.
+          </p>
+        )}
+      </TransferSection>
+      {history.length > 0 &&
+        (showHistory ? (
+          <TransferSection title="Povijest" count={String(history.length)}>
+            {history.map((transfer) => (
+              <TransferRow key={transfer.id} transfer={transfer} now={now} />
+            ))}
+          </TransferSection>
+        ) : (
+          <Button
+            variant="outline"
+            className="w-fit"
+            onClick={() => setShowHistory(true)}
+          >
+            Prikaži povijest ({history.length})
+          </Button>
+        ))}
+    </>
+  );
+}
+
+function TransferSection({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-2.5 border-b px-5 py-4">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <span className="text-sm text-muted-foreground">{count}</span>
+      </div>
+      <ul className="divide-y">{children}</ul>
+    </Card>
   );
 }
 
@@ -236,7 +270,7 @@ function CreateTransferDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="w-full sm:w-auto">
+        <Button>
           <Plus className="size-4" />
           Novi transfer
         </Button>
@@ -420,96 +454,83 @@ function CreateTransferDialog({
   );
 }
 
-function TransferCard({ transfer }: { transfer: TransferItem }) {
-  return (
-    <Card className="shadow-sm">
-      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <CardTitle className="text-lg">{transfer.workerName}</CardTitle>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>{transfer.sourceName}</span>
-            <ArrowRight className="size-4 shrink-0" />
-            <span>{transfer.destinationName}</span>
-          </p>
-        </div>
-        <StatusBadge status={transfer.status} />
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-2 text-sm sm:grid-cols-2">
-          <p>
-            <span className="text-muted-foreground">Od:</span>{" "}
-            {formatDate(transfer.startsAt)}
-          </p>
-          <p>
-            <span className="text-muted-foreground">Do:</span>{" "}
-            {formatDate(transfer.endsAt)}
-          </p>
-        </div>
-        {transfer.reason && (
-          <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
-            {transfer.reason}
-          </p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {transfer.requestKind === "OFFER" ? "Ponudu" : "Zahtjev"} je poslao/la{" "}
-          {transfer.requestedByName}.
-        </p>
-        {transfer.decisionNote && (
-          <p className="text-xs text-muted-foreground">
-            Odluka: {transfer.decisionNote}
-          </p>
-        )}
-        <TransferActions transfer={transfer} />
-      </CardContent>
-    </Card>
-  );
-}
+const STATUS: Record<
+  TransferStatus,
+  { label: string; tone: BadgeProps["variant"] }
+> = {
+  PENDING_APPROVAL: { label: "Čeka odobrenje", tone: "warn" },
+  APPROVED: { label: "Odobreno", tone: "info" },
+  REJECTED: { label: "Odbijeno", tone: "bad" },
+  CANCELLED: { label: "Otkazano", tone: "neutral" },
+  REVOKED: { label: "Opozvano", tone: "neutral" },
+};
 
-function TransferActions({ transfer }: { transfer: TransferItem }) {
-  const [saving, setSaving] = useState(false);
+/** "Ena Babić · Centar → Trešnjevka", dates and reason, then the decision. */
+function TransferRow({
+  transfer,
+  now,
+}: {
+  transfer: TransferItem;
+  now: string;
+}) {
   const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState<"REJECT" | "REVOKE" | null>(null);
+  const [note, setNote] = useState("");
+  const running =
+    transfer.status === "APPROVED" &&
+    transfer.startsAt <= now &&
+    transfer.endsAt > now;
+  const status = running
+    ? { label: "Traje", tone: "ok" as const }
+    : STATUS[transfer.status];
+
   const decide = async (action: "APPROVE" | "REJECT" | "CANCEL" | "REVOKE") => {
-    const note =
-      action === "REJECT" || action === "REVOKE"
-        ? (window.prompt("Opcionalna napomena:") ?? "")
-        : "";
     setSaving(true);
-    const response = await fetch(`/api/admin/transfers/${transfer.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, note }),
-    });
-    const body = (await response.json()) as { error?: string };
-    if (!response.ok) toast.error(body.error ?? "Promjena nije uspjela.");
-    else {
+    try {
+      const response = await fetch(`/api/admin/transfers/${transfer.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, note }),
+      });
+      const body = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Promjena nije uspjela.");
       toast.success("Status transfera je ažuriran.");
       router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Promjena nije uspjela.",
+      );
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
-  if (!transfer.canApprove && !transfer.canCancel && !transfer.canRevoke)
-    return null;
+
   return (
-    <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-      {transfer.canCancel && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={saving}
-          onClick={() => void decide("CANCEL")}
-        >
-          Otkaži zahtjev
-        </Button>
-      )}
-      {transfer.canApprove && (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">
+          {transfer.workerName}{" "}
+          <span className="font-normal text-muted-foreground">
+            · {transfer.sourceName} → {transfer.destinationName}
+          </span>
+        </p>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {formatRange(transfer.startsAt, transfer.endsAt)} ·{" "}
+          {transfer.reason
+            ? `„${transfer.reason}“`
+            : `${transfer.requestKind === "OFFER" ? "Ponudu" : "Zahtjev"} poslao/la ${transfer.requestedByName}`}
+          {transfer.decisionNote && ` · Odluka: ${transfer.decisionNote}`}
+        </p>
+      </div>
+      {transfer.canApprove ? (
         <>
           <Button
             size="sm"
             variant="outline"
             disabled={saving}
-            onClick={() => void decide("REJECT")}
+            onClick={() => setAsking("REJECT")}
           >
-            <X className="size-4" />
             Odbij
           </Button>
           <Button
@@ -517,46 +538,70 @@ function TransferActions({ transfer }: { transfer: TransferItem }) {
             disabled={saving}
             onClick={() => void decide("APPROVE")}
           >
-            <Check className="size-4" />
             Odobri
           </Button>
         </>
+      ) : (
+        <>
+          <Badge variant={status.tone}>{status.label}</Badge>
+          {(transfer.canCancel || transfer.canRevoke) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  disabled={saving}
+                  aria-label={`Više za transfer: ${transfer.workerName}`}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {transfer.canCancel && (
+                  <DropdownMenuItem onSelect={() => void decide("CANCEL")}>
+                    Otkaži zahtjev
+                  </DropdownMenuItem>
+                )}
+                {transfer.canRevoke && (
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onSelect={() => setAsking("REVOKE")}
+                  >
+                    Opozovi transfer
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </>
       )}
-      {transfer.canRevoke && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={saving}
-          onClick={() => void decide("REVOKE")}
-        >
-          Opozovi transfer
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function StatusBadge({ status }: { status: TransferStatus }) {
-  const labels: Record<TransferStatus, string> = {
-    PENDING_APPROVAL: "Čeka odobrenje",
-    APPROVED: "Odobreno",
-    REJECTED: "Odbijeno",
-    CANCELLED: "Otkazano",
-    REVOKED: "Opozvano",
-  };
-  const colors: Record<TransferStatus, string> = {
-    PENDING_APPROVAL: "bg-amber-100 text-amber-800",
-    APPROVED: "bg-emerald-100 text-emerald-800",
-    REJECTED: "bg-red-100 text-red-800",
-    CANCELLED: "bg-muted text-muted-foreground",
-    REVOKED: "bg-muted text-muted-foreground",
-  };
-  return (
-    <span
-      className={`w-fit rounded-full px-2.5 py-1 text-xs font-medium ${colors[status]}`}
-    >
-      {labels[status]}
-    </span>
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(open) => !open && setAsking(null)}
+        title={
+          asking === "REVOKE"
+            ? `Opozvati transfer: ${transfer.workerName}?`
+            : `Odbiti transfer: ${transfer.workerName}?`
+        }
+        description={`${transfer.sourceName} → ${transfer.destinationName}, ${formatRange(transfer.startsAt, transfer.endsAt)}.`}
+        confirmLabel={asking === "REVOKE" ? "Opozovi" : "Odbij"}
+        destructive
+        onConfirm={() => (asking ? decide(asking) : undefined)}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor={`transfer-note-${transfer.id}`}>
+            Napomena (nije obavezno)
+          </Label>
+          <Textarea
+            id={`transfer-note-${transfer.id}`}
+            rows={2}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </div>
+      </ConfirmDialog>
+    </li>
   );
 }
 
@@ -577,9 +622,13 @@ function Field({
   );
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("hr-HR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+const rangeFormat = new Intl.DateTimeFormat("hr-HR", {
+  day: "numeric",
+  month: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatRange(startsAt: string, endsAt: string) {
+  return rangeFormat.formatRange(new Date(startsAt), new Date(endsAt));
 }

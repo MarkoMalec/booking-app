@@ -4,6 +4,7 @@ import {
   minutesIn,
   rosterForDate,
   rosterMinutesForDates,
+  workerWeek,
   type RosterShift,
 } from "../../src/lib/dashboard/capacity.ts";
 import {
@@ -217,4 +218,25 @@ void test("no comparison is claimed against a week that had nothing", () => {
   assert.equal(percentChange(120, 100), 20);
   assert.equal(percentChange(80, 100), -20);
   assert.equal(percentChange(120, 0), null);
+});
+
+void test("a worker's week adds up Monday to Sunday and keeps today's hours", () => {
+  // 2026-09-03 is a Thursday; the shift is every Friday 09–17.
+  const week = workerWeek({
+    today: TODAY,
+    timezone: TIMEZONE,
+    workerIds: [1, 2],
+    shifts: [shift(1, 1)],
+    breaks: [],
+    absences: [],
+    closures: [],
+    openingHours: new Map([
+      [5, OPENING],
+      [4, OPENING],
+    ]),
+  });
+
+  assert.equal(week.get(1)?.weekMinutes, 480);
+  assert.equal(week.get(1)?.today.length, 0);
+  assert.equal(week.get(2)?.weekMinutes, 0);
 });

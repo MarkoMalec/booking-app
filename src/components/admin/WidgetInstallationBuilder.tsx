@@ -234,7 +234,7 @@ export function WidgetInstallationBuilder({
       : "88% 88%";
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-7 pb-12">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-7 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-medium text-primary">Online rezervacije</p>
@@ -263,7 +263,7 @@ export function WidgetInstallationBuilder({
             </p>
           </div>
           <Button asChild variant="outline" className="bg-white">
-            <Link href={scopedAdminPath("lokacije")}>Otvori lokacije</Link>
+            <Link href={scopedAdminPath("postavke/lokacije")}>Otvori lokacije</Link>
           </Button>
         </div>
       )}

@@ -1,108 +1,195 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronRight, Mail, Scissors } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
-import type { WorkerListItem } from "~/lib/getAllWorkers";
+import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { PersonAvatar } from "~/components/admin/page/PersonAvatar";
+import { SearchField } from "~/components/admin/page/SearchField";
+import { Badge } from "~/components/ui/badge";
+import { Card } from "~/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import type { WorkerTeamInfo } from "~/lib/admin/workerTeam";
+import { durationLabel, plural } from "~/lib/dashboard/labels";
+import type { WorkerListItem } from "~/lib/getAllWorkers";
+
+/** The team as rows; the whole row opens the person. */
+const FILTERS = [
+  { value: "all", label: "Svi" },
+  { value: "working", label: "Rade danas" },
+  { value: "absent", label: "Odsutni" },
+] as const;
 
 export default function WorkersTable({
   workers,
-  canManage,
+  team,
 }: {
   workers: WorkerListItem[];
-  canManage: boolean;
+  team: Record<number, WorkerTeamInfo>;
 }) {
   const scopedAdminPath = useAdminPath();
-  if (workers.length === 0) {
-    return (
-      <Card className="border-dashed">
-        <CardContent className="py-14 text-center">
-          <p className="font-medium">Još nema djelatnika</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Dodajte prvog djelatnika kako biste postavili usluge i raspored.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] =
+    useState<(typeof FILTERS)[number]["value"]>("all");
+  const needle = query.trim().toLocaleLowerCase("hr");
+  const hasRoster = workers.some((worker) => team[worker.id]?.today);
+  const count = (value: (typeof FILTERS)[number]["value"]) =>
+    workers.filter(
+      (worker) => value === "all" || team[worker.id]?.today?.status === value,
+    ).length;
+  const shown = workers.filter(
+    (worker) =>
+      (filter === "all" || team[worker.id]?.today?.status === filter) &&
+      `${worker.name ?? ""} ${worker.user.email ?? ""}`
+        .toLocaleLowerCase("hr")
+        .includes(needle),
+  );
+
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {workers.map((worker) => {
-        const name = worker.name ?? "Neimenovani djelatnik";
-        const initials = name
-          .split(" ")
-          .map((part) => part[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase();
-        const href = scopedAdminPath(`djelatnici/${worker.user.id}`);
-        return (
-          <Card
-            key={worker.id}
-            className="border-border/70 shadow-sm transition hover:border-primary/30 hover:shadow-md"
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SearchField
+          label="Traži djelatnika"
+          placeholder="Traži djelatnika"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="w-full sm:w-72"
+        />
+        {hasRoster && (
+          <ToggleGroup
+            type="single"
+            variant="segmented"
+            size="sm"
+            value={filter}
+            onValueChange={(next) => next && setFilter(next as typeof filter)}
+            aria-label="Prikaz"
           >
-            <CardContent className="p-4 sm:p-5">
-              <div className="flex items-start gap-3 sm:gap-4">
-                <Avatar className="size-11 shrink-0 sm:size-12">
-                  <AvatarImage src={worker.image?.length ? worker.image : undefined} />
-                  <AvatarFallback>{initials}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate font-semibold">{name}</h2>
-                  <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Mail className="size-3.5 shrink-0" />
-                    <span className="truncate">
-                      {worker.user.email ?? "E-mail nije unesen"}
-                    </span>
-                  </p>
-                </div>
-                <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link href={href}>
-                    {canManage ? "Uredi" : "Pregled"}
-                    <ChevronRight className="size-4" />
-                  </Link>
-                </Button>
-              </div>
-              {worker.locations.length > 0 && (
-                <p className="mt-4 break-words text-xs text-muted-foreground">
-                  {worker.locations
-                    .map((location) => location.name)
-                    .join(" · ")}
-                </p>
-              )}
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
-                <Link
-                  href={`${href}/usluge`}
-                  className="rounded-lg border bg-muted/30 p-3 transition hover:bg-muted"
+            {FILTERS.map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value}>
+                {option.label} {count(option.value)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+        <span className="text-sm text-muted-foreground">
+          {workers.length}{" "}
+          {plural(workers.length, "djelatnik", "djelatnika", "djelatnika")}
+        </span>
+      </div>
+      <Card className="overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Djelatnik</TableHead>
+              <TableHead>Uloga</TableHead>
+              <TableHead>Lokacije</TableHead>
+              {hasRoster && <TableHead>Danas</TableHead>}
+              {hasRoster && <TableHead>Tjedno</TableHead>}
+              <TableHead>Usluge</TableHead>
+              <TableHead>
+                <span className="sr-only">Otvori</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={hasRoster ? 7 : 5}
+                  className="py-10 text-center text-muted-foreground"
                 >
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <Scissors className="size-4 shrink-0 text-primary" />
-                    {worker.serviceCount} usluga
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Usluge i trajanja
-                  </p>
-                </Link>
-                <Link
-                  href={`${href}/raspored`}
-                  className="rounded-lg border bg-muted/30 p-3 transition hover:bg-muted"
-                >
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <CalendarClock className="size-4 shrink-0 text-primary" />
-                    {worker.shiftCount} smjena
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Raspored i odsutnosti
-                  </p>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+                  {workers.length
+                    ? "Nema djelatnika za taj pojam."
+                    : "Još nema djelatnika. Dodajte prvog da biste postavili usluge i raspored."}
+                </TableCell>
+              </TableRow>
+            ) : (
+              shown.map((worker) => {
+                const name = worker.name ?? "Neimenovani djelatnik";
+                const href = scopedAdminPath(`djelatnici/${worker.user.id}`);
+                const info = team[worker.id];
+                return (
+                  <TableRow
+                    key={worker.id}
+                    className="cursor-pointer"
+                    onClick={() => router.push(href)}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <PersonAvatar
+                          name={name}
+                          image={worker.image}
+                          color={worker.color}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{name}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {worker.user.email ?? "E-mail nije unesen"}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>{info?.role}</TableCell>
+                    <TableCell>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        {worker.locations
+                          .map((location) => location.name)
+                          .join(", ") || "—"}
+                        {info?.transfer && (
+                          <Badge variant="info">{info.transfer}</Badge>
+                        )}
+                      </span>
+                    </TableCell>
+                    {hasRoster && (
+                      <TableCell>
+                        {info?.today && (
+                          <Badge
+                            variant={
+                              info.today.status === "working" ? "ok" : "neutral"
+                            }
+                          >
+                            {info.today.label}
+                          </Badge>
+                        )}
+                      </TableCell>
+                    )}
+                    {hasRoster && (
+                      <TableCell className="tabular-nums">
+                        {info?.weekMinutes != null
+                          ? durationLabel(info.weekMinutes)
+                          : "—"}
+                      </TableCell>
+                    )}
+                    <TableCell className="tabular-nums">
+                      {worker.serviceCount}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link
+                        href={href}
+                        aria-label={`Otvori ${name}`}
+                        className="inline-flex text-muted-foreground hover:text-foreground"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <ChevronRight className="size-4" />
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+    </>
   );
 }

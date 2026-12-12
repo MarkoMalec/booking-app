@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  CalendarClock,
-  LayoutDashboard,
-  Scissors,
-  UserRound,
-} from "lucide-react";
 import { SectionTabs, type SectionTab } from "~/components/admin/SectionTabs";
 import { useAdminPath } from "~/lib/admin/useAdminPath";
 
@@ -21,32 +15,16 @@ export function WorkerDetailNav({
   const scopedAdminPath = useAdminPath();
   const base = scopedAdminPath(`djelatnici/${userId}`);
   const tabs: SectionTab[] = [
-    { label: "Pregled", href: base, icon: LayoutDashboard },
+    { label: "Pregled", href: base },
     ...(canManageProfile
       ? [
-          { label: "Profil i račun", href: `${base}/profil`, icon: UserRound },
-          {
-            label: "Usluge i trajanja",
-            href: `${base}/usluge`,
-            icon: Scissors,
-          },
+          { label: "Profil", href: `${base}/profil` },
+          { label: "Usluge", href: `${base}/usluge` },
         ]
       : []),
     ...(canManageSchedule
-      ? [
-          {
-            label: "Raspored",
-            href: `${base}/raspored`,
-            icon: CalendarClock,
-          },
-        ]
+      ? [{ label: "Raspored", href: `${base}/raspored` }]
       : []),
   ];
-  return (
-    <SectionTabs
-      tabs={tabs}
-      ariaLabel="Odjeljci djelatnika"
-      className="-mx-0.5"
-    />
-  );
+  return <SectionTabs tabs={tabs} ariaLabel="Odjeljci djelatnika" />;
 }

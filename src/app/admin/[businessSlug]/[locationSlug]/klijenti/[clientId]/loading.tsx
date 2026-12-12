@@ -34,7 +34,7 @@ function AppointmentCardSkeleton() {
 export default function Loading() {
   return (
     <div
-      className="mx-auto w-full max-w-6xl space-y-6 pb-12"
+      className="mx-auto w-full max-w-screen-2xl space-y-6 pb-12"
       aria-label="Učitavanje profila klijenta"
       aria-busy="true"
     >

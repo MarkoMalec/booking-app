@@ -28,6 +28,7 @@ const RESERVED_SLUGS = new Set([
   "smjene",
   "termini",
   "transferi",
+  "usluge",
 ]);
 
 export function slugify(value: string): string {

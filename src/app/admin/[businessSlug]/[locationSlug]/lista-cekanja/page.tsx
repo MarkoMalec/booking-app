@@ -1,4 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import { LocationRequired } from "~/components/admin/page/LocationRequired";
+import { PageContainer } from "~/components/admin/page/PageContainer";
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import { WaitlistManager } from "~/components/admin/waitlist/WaitlistManager";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -6,6 +9,7 @@ import { getDashboardPageContext } from "~/lib/location/context";
 import { prisma } from "~/lib/prisma";
 import { adminPath } from "~/lib/admin/routes";
 import { calendarDateString } from "~/lib/waitlist/entries";
+import { findFreedSlotSuggestion } from "~/lib/waitlist/freed";
 import {
   waitlistSettingsFrom,
   WAITLIST_SETTINGS_SELECT,
@@ -19,14 +23,13 @@ import {
  * slot. Anything else would make the "offer it to them" button feel arbitrary.
  */
 
-const VIEWS = ["OPEN", "OFFERED", "CLOSED", "ALL"] as const;
+const VIEWS = ["OPEN", "OFFERED", "CLOSED"] as const;
 type View = (typeof VIEWS)[number];
 
 const VIEW_FILTERS: Record<View, Prisma.WaitlistEntryWhereInput> = {
   OPEN: { status: { in: ["ACTIVE", "OFFERED"] } },
   OFFERED: { status: "OFFERED" },
   CLOSED: { status: { in: ["BOOKED", "EXPIRED", "CANCELLED"] } },
-  ALL: {},
 };
 
 export default async function WaitlistPage({
@@ -38,25 +41,25 @@ export default async function WaitlistPage({
   const location = context.activeLocation;
   if (!location) {
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
-        <h1 className="text-2xl font-semibold">Odaberite lokaciju</h1>
-        <p className="mt-2 text-muted-foreground">
-          Lista čekanja se vodi po lokaciji, jer se termini oslobađaju u
-          rasporedu jedne lokacije.
-        </p>
-      </div>
+      <LocationRequired
+        destination="waitlist"
+        reason="Lista čekanja se vodi po lokaciji, jer se termini oslobađaju u rasporedu jedne lokacije."
+        businessSlug={context.business.slug}
+        path="lista-cekanja"
+        locations={context.locations}
+      />
     );
   }
 
   const resource = { businessId: context.business.id, locationId: location.id };
   if (!hasPermission(context.actor, PERMISSIONS.WAITLIST_VIEW, resource)) {
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
-        <h1 className="text-2xl font-semibold">Nemate pristup listi čekanja</h1>
-        <p className="mt-2 text-muted-foreground">
-          Za pregled liste čekanja potrebna je posebna ovlast.
-        </p>
-      </div>
+      <PageContainer>
+        <PageHeader
+          destination="waitlist"
+          description="Za pregled liste čekanja potrebna je posebna ovlast."
+        />
+      </PageContainer>
     );
   }
   const canManage = hasPermission(
@@ -91,108 +94,92 @@ export default async function WaitlistPage({
       : {}),
   };
 
-  const now = new Date();
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60_000);
-
-  const [
-    settings,
-    entries,
-    services,
-    workers,
-    openCount,
-    offeredCount,
-    filledCount,
-    closedCount,
-  ] = await Promise.all([
-    prisma.locationSettings.findUnique({
-      where: { locationId: location.id },
-      select: WAITLIST_SETTINGS_SELECT,
-    }),
-    prisma.waitlistEntry.findMany({
-      where,
-      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-      take: 200,
-      select: {
-        id: true,
-        name: true,
-        phone: true,
-        email: true,
-        note: true,
-        serviceIds: true,
-        status: true,
-        source: true,
-        priority: true,
-        earliestDate: true,
-        latestDate: true,
-        daysOfWeek: true,
-        earliestTime: true,
-        latestTime: true,
-        notifiedCount: true,
-        lastNotifiedAt: true,
-        createdAt: true,
-        closedReason: true,
-        worker: { select: { id: true, user: { select: { name: true } } } },
-        offers: {
-          where: { status: "PENDING" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            id: true,
-            startTime: true,
-            expiresAt: true,
-            holdsSlot: true,
+  const [settings, entries, services, workers, openCount, offeredCount] =
+    await Promise.all([
+      prisma.locationSettings.findUnique({
+        where: { locationId: location.id },
+        select: WAITLIST_SETTINGS_SELECT,
+      }),
+      prisma.waitlistEntry.findMany({
+        where,
+        orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+        take: 200,
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          email: true,
+          note: true,
+          serviceIds: true,
+          status: true,
+          source: true,
+          priority: true,
+          earliestDate: true,
+          latestDate: true,
+          daysOfWeek: true,
+          earliestTime: true,
+          latestTime: true,
+          notifiedCount: true,
+          lastNotifiedAt: true,
+          createdAt: true,
+          closedReason: true,
+          worker: { select: { id: true, user: { select: { name: true } } } },
+          offers: {
+            where: { status: "PENDING" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              startTime: true,
+              expiresAt: true,
+              holdsSlot: true,
+            },
           },
         },
-      },
-    }),
-    prisma.service.findMany({
-      where: {
-        businessId: context.business.id,
-        archivedAt: null,
-        locations: { some: { locationId: location.id, enabled: true } },
-      },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-    prisma.worker.findMany({
-      where: {
-        businessId: context.business.id,
-        status: "ACTIVE",
-        locationAssignments: { some: { locationId: location.id } },
-      },
-      orderBy: { id: "asc" },
-      select: { id: true, user: { select: { name: true } } },
-    }),
-    prisma.waitlistEntry.count({
-      where: { ...baseWhere, status: "ACTIVE" },
-    }),
-    prisma.waitlistEntry.count({
-      where: { ...baseWhere, status: "OFFERED" },
-    }),
-    prisma.waitlistEntry.count({
-      where: {
-        ...baseWhere,
-        status: "BOOKED",
-        closedAt: { gte: thirtyDaysAgo },
-      },
-    }),
-    prisma.waitlistEntry.count({
-      where: {
-        ...baseWhere,
-        status: { in: ["BOOKED", "EXPIRED", "CANCELLED"] },
-        closedAt: { gte: thirtyDaysAgo },
-      },
-    }),
-  ]);
+      }),
+      prisma.service.findMany({
+        where: {
+          businessId: context.business.id,
+          archivedAt: null,
+          locations: { some: { locationId: location.id, enabled: true } },
+        },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+      prisma.worker.findMany({
+        where: {
+          businessId: context.business.id,
+          status: "ACTIVE",
+          locationAssignments: { some: { locationId: location.id } },
+        },
+        orderBy: { id: "asc" },
+        select: { id: true, user: { select: { name: true } } },
+      }),
+      prisma.waitlistEntry.count({
+        where: { ...baseWhere, status: "ACTIVE" },
+      }),
+      prisma.waitlistEntry.count({
+        where: { ...baseWhere, status: "OFFERED" },
+      }),
+    ]);
+
+  // Only worth the slot lookups in the queue view, for people who can offer.
+  const freedSlot =
+    canManage && view === "OPEN" && !search
+      ? await findFreedSlotSuggestion({
+          businessId: context.business.id,
+          locationId: location.id,
+          timezone: location.timezone,
+        })
+      : null;
 
   const serviceName = new Map(
     services.map((service) => [service.id, service.name]),
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <PageContainer>
       <WaitlistManager
-        locationName={location.name}
         timezone={location.timezone}
         settings={waitlistSettingsFrom(settings)}
         settingsHref={adminPath(
@@ -203,12 +190,8 @@ export default async function WaitlistPage({
         canManage={canManage}
         view={view}
         search={search}
-        stats={{
-          open: openCount,
-          offered: offeredCount,
-          filled: filledCount,
-          closed: closedCount,
-        }}
+        stats={{ open: openCount, offered: offeredCount }}
+        freedSlot={freedSlot}
         services={services}
         workers={workers.map((worker) => ({
           id: worker.id,
@@ -246,7 +229,7 @@ export default async function WaitlistPage({
             : null,
         }))}
       />
-    </div>
+    </PageContainer>
   );
 }
 

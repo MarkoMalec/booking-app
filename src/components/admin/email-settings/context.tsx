@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { countChanges } from "~/lib/admin/unsaved-changes";
 import {
   emailAutomationSchema,
   type EmailAutomation,
@@ -37,7 +38,8 @@ type EmailSettingsStore = {
     patch: Partial<EmailTemplateSettings["templates"][EmailTemplateType]>,
   ) => void;
   setAutomation: (next: EmailAutomation) => void;
-  dirty: boolean;
+  /** Unsaved changes across the three pages, and which pages hold them. */
+  changes: { count: number; sections: string[] };
   saving: boolean;
   error: string | null;
   save: () => Promise<void>;
@@ -88,9 +90,18 @@ export function EmailSettingsProvider({
   const [previewLoading, setPreviewLoading] = useState(true);
   const [device, setDevice] = useState<PreviewDevice>("DESKTOP");
 
-  const dirty =
-    JSON.stringify(value) !== JSON.stringify(savedValue) ||
-    JSON.stringify(automation) !== JSON.stringify(savedAutomation);
+  const sectionChanges = [
+    ["Automatske poruke", countChanges(savedAutomation, automation)],
+    ["Tekst poruka", countChanges(savedValue.templates, value.templates)],
+    ["Izgled", countChanges(savedValue.design, value.design)],
+  ] as const;
+  const changes = {
+    count: sectionChanges.reduce((total, [, count]) => total + count, 0),
+    sections: sectionChanges
+      .filter(([, count]) => count > 0)
+      .map(([name]) => name),
+  };
+  const dirty = changes.count > 0;
   const dirtyRef = useRef(dirty);
   useEffect(() => {
     dirtyRef.current = dirty;
@@ -179,7 +190,7 @@ export function EmailSettingsProvider({
         },
       })),
     setAutomation,
-    dirty,
+    changes,
     saving,
     error,
     preview,

@@ -12,12 +12,23 @@ const config = {
       // `salon` assumed every customer was one. The segment is now
       // industry-neutral; keep the old links working.
       {
-        source:
-          "/admin/:businessSlug/:locationSlug/postavke/salon/:path*",
+        source: "/admin/:businessSlug/:locationSlug/postavke/salon/:path*",
         destination:
           "/admin/:businessSlug/:locationSlug/postavke/poslovanje/:path*",
         permanent: true,
       },
+      // Settings moved behind one Postavke entry; services left it for the
+      // sidebar. Old bookmarks and e-mailed links keep working.
+      ...[
+        ["ovlasti", "postavke/ovlasti"],
+        ["lokacije", "postavke/lokacije"],
+        ["postavke/poslovanje/identitet", "postavke/poslovanje/brend"],
+        ["postavke/poslovanje/usluge", "usluge"],
+      ].map(([from, to]) => ({
+        source: `/admin/:businessSlug/:locationSlug/${from}`,
+        destination: `/admin/:businessSlug/:locationSlug/${to}`,
+        permanent: true,
+      })),
     ];
   },
   images: {

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { Settings2 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { LocationSwitcher } from "~/components/admin/LocationSwitcher";
@@ -10,12 +12,19 @@ import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
 import { NavUser } from "~/components/nav-user";
 import { CommandPaletteTrigger } from "~/components/admin/command-palette";
 import { resolveActiveNavUrl } from "~/lib/admin/routes";
-import { visibleNavGroups, type NavCapabilities } from "~/lib/admin/navigation";
+import {
+  NAV_GROUP_LABELS,
+  visibleNavGroups,
+  type NavCapabilities,
+} from "~/lib/admin/navigation";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
 export function AppSidebar({
@@ -72,21 +81,26 @@ export function AppSidebar({
       notificationFailureCount > 0 ? notificationFailureCount : undefined,
   };
 
-  const groups = visibleNavGroups(capabilities).map((group) => ({
-    label: group.label,
-    items: group.destinations
-      .filter((destination) => !destination.hiddenInSidebar)
-      .map((destination): NavItem => ({
+  const visibleGroups = visibleNavGroups(capabilities);
+  const groups = visibleGroups
+    .filter((group) => group.id !== "postavke")
+    .map((group) => ({
+      label: group.label,
+      items: group.destinations.map((destination): NavItem => ({
         title: destination.label,
         url: url(destination.path),
         icon: destination.icon,
         badge: badges[destination.id],
-        items: destination.children?.map((child) => ({
-          title: child.label,
-          url: url(child.path),
-        })),
       })),
-  }));
+    }));
+  // Every configuration page sits behind this one entry and its own menu.
+  const settings = visibleGroups.some((group) => group.id === "postavke")
+    ? {
+        title: NAV_GROUP_LABELS.postavke,
+        url: url("postavke"),
+        icon: Settings2,
+      }
+    : null;
 
   // Resolved once across every group: a group on its own cannot tell that a
   // deeper page belongs to an entry in a different group.
@@ -96,12 +110,8 @@ export function AppSidebar({
   const wizardUrl = url(SETUP_WIZARD_PATH);
   const activeUrl = resolveActiveNavUrl(pathname, searchParams.toString(), [
     ...(setupWizard ? [wizardUrl] : []),
-    ...groups.flatMap((group) =>
-      group.items.flatMap((item) => [
-        item.url,
-        ...(item.items?.map((subItem) => subItem.url) ?? []),
-      ]),
-    ),
+    ...groups.flatMap((group) => group.items.map((item) => item.url)),
+    ...(settings ? [settings.url] : []),
   ]);
 
   return (
@@ -141,6 +151,22 @@ export function AppSidebar({
         )}
       </SidebarContent>
       <SidebarFooter>
+        {settings && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                tooltip={settings.title}
+                isActive={activeUrl === settings.url}
+              >
+                <Link href={settings.url}>
+                  <settings.icon />
+                  <span>{settings.title}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
         <NavUser
           user={{
             name: user.name ?? "Korisnik",

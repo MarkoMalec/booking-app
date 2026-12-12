@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "~/components/admin/page/ConfirmDialog";
 import {
   LoaderCircle,
   LockKeyhole,
@@ -45,6 +46,7 @@ export function WorkerProfileEditor({
   const [value, setValue] = useState(initialValue);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const router = useRouter();
   const scopedAdminPath = useAdminPath();
   const save = async () => {
@@ -70,12 +72,6 @@ export function WorkerProfileEditor({
     }
   };
   const remove = async () => {
-    if (
-      !window.confirm(
-        "Ukloniti djelatnika s ove lokacije? Povijesni termini ostat će sačuvani.",
-      )
-    )
-      return;
     setRemoving(true);
     try {
       const response = await fetch(`/api/admin/workers/${workerId}`, {
@@ -204,7 +200,7 @@ export function WorkerProfileEditor({
         <Button
           variant="outline"
           className="text-destructive hover:text-destructive"
-          onClick={remove}
+          onClick={() => setConfirmRemove(true)}
           disabled={saving || removing}
         >
           {removing ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
@@ -214,6 +210,15 @@ export function WorkerProfileEditor({
           {saving && <LoaderCircle className="animate-spin" />}Spremi profil
         </Button>
       </div>
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title="Ukloniti djelatnika s ove lokacije?"
+        description="Povijesni termini ostat će sačuvani."
+        confirmLabel="Ukloni s lokacije"
+        destructive
+        onConfirm={remove}
+      />
     </div>
   );
 }

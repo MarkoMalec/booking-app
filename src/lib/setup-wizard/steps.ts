@@ -86,7 +86,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
       "Dovoljna je jedna usluga za početak. Ostale dodajte kad god poželite.",
     where: {
       label: "Postavke → Usluge i kategorije",
-      path: "postavke/poslovanje/usluge",
+      path: "usluge",
     },
   },
   {
@@ -150,7 +150,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     helper: "Preporučeno, ali možete i preskočiti i vratiti se kasnije.",
     where: {
       label: "Postavke → Identitet",
-      path: "postavke/poslovanje/identitet",
+      path: "postavke/poslovanje/brend",
     },
   },
   {

@@ -29,7 +29,7 @@ export default async function NotificationFailuresPage() {
   await markNotificationFailuresSeen(context.business.id, locationIds);
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full max-w-screen-2xl">
       <NotificationFailureList
         showLocation={context.locations.length > 1 && !context.activeLocation}
         failures={failures.map((failure) => ({

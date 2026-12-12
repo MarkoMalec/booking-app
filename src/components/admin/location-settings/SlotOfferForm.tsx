@@ -1,36 +1,14 @@
 "use client";
 
+import { Badge } from "~/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import type { OnlineBookingSlotMode } from "~/lib/scheduling/slotRanking";
+import { SLOT_MODE_OPTIONS } from "./slot-modes";
 import { SchedulingOptimizationExample } from "~/components/admin/SchedulingOptimizationExample";
-import { SettingsCard, SettingsForm } from "./SettingsForm";
-
-const SLOT_MODE_OPTIONS: {
-  value: OnlineBookingSlotMode;
-  title: string;
-  description: string;
-  recommended?: boolean;
-}[] = [
-  {
-    value: "ALL",
-    title: "Svi dostupni termini",
-    description:
-      "Kupci vide svaki mogući početak termina. Najbolje za nove lokacije i dane s manjom potražnjom.",
-  },
-  {
-    value: "REDUCE_GAPS",
-    title: "Prvo preporuči bolje termine",
-    description:
-      "Termini koji ostavljaju manje teško iskoristivih praznina prikazuju se prvi, a kupac i dalje može otvoriti sva vremena.",
-    recommended: true,
-  },
-  {
-    value: "ELIMINATE_GAPS",
-    title: "Samo termini uz postojeće obveze",
-    description:
-      "Online se nude termini neposredno prije ili poslije postojećeg termina, pauze ili odsutnosti. U odvojenom praznom dijelu smjene nude se sva vremena.",
-  },
-];
+import {
+  SettingsCard,
+  SettingsForm,
+} from "~/components/admin/settings/SettingsForm";
 
 export function SlotOfferForm({
   initial,
@@ -72,9 +50,7 @@ export function SlotOfferForm({
                     <span className="flex flex-wrap items-center gap-2 font-medium">
                       {option.title}
                       {option.recommended && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
-                          Preporučeno
-                        </span>
+                        <Badge variant="info">Preporučeno</Badge>
                       )}
                     </span>
                     <span className="mt-1 block text-sm leading-5 text-muted-foreground">

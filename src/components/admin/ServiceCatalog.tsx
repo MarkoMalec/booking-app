@@ -1,31 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Archive,
-  ArchiveRestore,
-  ChevronDown,
-  LoaderCircle,
-  MapPin,
-  Palette,
-  Pencil,
-  Plus,
-  Scissors,
-  Search,
-  Tags,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Archive, LoaderCircle, Palette, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { PageHeader } from "~/components/admin/page/PageHeader";
+import { SearchField } from "~/components/admin/page/SearchField";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
+import { Card } from "~/components/ui/card";
 import { Checkbox } from "~/components/ui/checkbox";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "~/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -43,8 +27,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "~/components/ui/sheet";
 import { Switch } from "~/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Textarea } from "~/components/ui/textarea";
 import {
   DEFAULT_SERVICE_COLOR,
@@ -81,6 +81,8 @@ export type CatalogService = {
   categoryId: string | null;
   categoryName: string | null;
   workerCount: number;
+  /** Workers at the active location who perform it; empty without one. */
+  locationWorkerIds: number[];
   unattendedOffsetMinutes: number | null;
   unattendedDurationMinutes: number | null;
   /** Still ahead in the book: what an edit to the window would reach. */
@@ -96,6 +98,9 @@ export type LocationContext = {
   /** Whether this actor may turn services on and off here at all. */
   canManage: boolean;
   canManageBookingIntervals: boolean;
+  /** May change who performs a service here. */
+  canAssignWorkers: boolean;
+  workers: Array<{ id: number; name: string }>;
   defaultSlotIntervalMinutes: number;
 };
 
@@ -109,6 +114,7 @@ type Draft = {
   unattendedEnabled: boolean;
   phases: UnattendedPhaseDraft;
   applyToFutureAppointments: boolean;
+  workerIds: number[];
   location: {
     enabled: boolean;
     priceOverride: string;
@@ -127,6 +133,7 @@ const emptyDraft: Draft = {
   unattendedEnabled: false,
   phases: suggestUnattendedPhases(60),
   applyToFutureAppointments: false,
+  workerIds: [],
   location: {
     enabled: true,
     priceOverride: "",
@@ -188,7 +195,6 @@ export function ServiceCatalog({
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const [editing, setEditing] = useState<CatalogService | null>(null);
   const [creating, setCreating] = useState(false);
@@ -293,6 +299,7 @@ export function ServiceCatalog({
           }
         : suggestUnattendedPhases(service.duration),
       applyToFutureAppointments: false,
+      workerIds: service.locationWorkerIds,
       location: {
         enabled: service.location?.enabled ?? true,
         priceOverride: asText(service.location?.priceOverride),
@@ -414,6 +421,25 @@ export function ServiceCatalog({
       ) {
         await saveLocationSettings(serviceId, draft.location);
       }
+      if (
+        editing &&
+        location?.canAssignWorkers &&
+        serviceId &&
+        [...draft.workerIds].sort().join() !==
+          [...editing.locationWorkerIds].sort().join()
+      ) {
+        const response = await fetch(
+          `/api/admin/services/${serviceId}/workers`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ workerIds: draft.workerIds }),
+          },
+        );
+        const body = (await response.json()) as { error?: string };
+        if (!response.ok)
+          throw new Error(body.error ?? "Djelatnici nisu spremljeni.");
+      }
       toast.success(
         backfilled
           ? `Promjene su spremljene i primijenjene na ${backfilled} ${plural(backfilled, "termin", "termina", "termina")}.`
@@ -519,7 +545,9 @@ export function ServiceCatalog({
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje nije uspjelo.");
       toast.success(
-        editingCategory ? "Grupa je preimenovana." : "Grupa je dodana.",
+        editingCategory
+          ? "Kategorija je preimenovana."
+          : "Kategorija je dodana.",
       );
       setCategoryName("");
       setEditingCategory(null);
@@ -544,7 +572,9 @@ export function ServiceCatalog({
       );
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Brisanje nije uspjelo.");
-      toast.success("Grupa je obrisana. Usluge su premještene u „Bez grupe”.");
+      toast.success(
+        "Kategorija je obrisana. Usluge su premještene u „Bez kategorije”.",
+      );
       setEditingCategory(null);
       setConfirmCategoryDelete(false);
       setCategoryOpen(false);
@@ -604,150 +634,96 @@ export function ServiceCatalog({
     ) : null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Usluge
-          </h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">
-            Ovdje je popis svega što nudite. Kliknite na uslugu da promijenite
-            cijenu, trajanje ili boju u kalendaru.
-          </p>
-        </div>
-        {canManageCatalog && (
-          <div className="flex flex-wrap gap-2 sm:shrink-0">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setEditingCategory(null);
-                setCategoryName("");
-                setConfirmCategoryDelete(false);
-                setCategoryOpen(true);
-              }}
-            >
-              <Tags />
-              Nova grupa
-            </Button>
-            <Button onClick={openCreate}>
-              <Plus />
-              Nova usluga
-            </Button>
-          </div>
-        )}
-      </div>
+    <>
+      <PageHeader
+        destination="services"
+        description="Vaš cjenik: trajanje, cijena, tko radi uslugu i je li dostupna na ovoj lokaciji."
+        actions={
+          canManageCatalog && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditingCategory(null);
+                  setCategoryName("");
+                  setConfirmCategoryDelete(false);
+                  setCategoryOpen(true);
+                }}
+              >
+                <Plus />
+                Kategorija
+              </Button>
+              <Button onClick={openCreate}>
+                <Plus />
+                Nova usluga
+              </Button>
+            </>
+          )
+        }
+      />
 
       {services.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center py-14 text-center">
-            <div className="rounded-full bg-primary/10 p-3 text-primary">
-              <Scissors className="size-6" />
-            </div>
-            <h2 className="mt-4 font-semibold">Još nema usluga</h2>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Dodajte prvu uslugu, a zatim je dodijelite djelatnicima.
-            </p>
-            {canManageCatalog && (
-              <Button className="mt-5" onClick={openCreate}>
-                <Plus />
-                Dodaj uslugu
-              </Button>
-            )}
-          </CardContent>
+        <Card className="border-dashed px-5 py-10 text-center">
+          <p className="font-medium">Još nema usluga</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Dodajte prvu uslugu, a zatim je dodijelite djelatnicima.
+          </p>
         </Card>
       ) : (
         <>
-          {/* Sticky so the search box stays reachable however long the list is. */}
-          <div className="sticky top-0 z-20 -mx-1 rounded-xl border bg-background/95 px-3 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Traži uslugu po nazivu…"
-                  aria-label="Traži uslugu"
-                  className="h-11 pl-9 pr-9"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch("")}
-                    aria-label="Obriši pretragu"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={categoryFilter}
-                  onValueChange={setCategoryFilter}
-                >
-                  <SelectTrigger
-                    className="h-11 w-full min-w-44 sm:w-auto"
-                    aria-label="Filtriraj po grupi"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Sve grupe</SelectItem>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="none">{NO_CATEGORY}</SelectItem>
-                  </SelectContent>
-                </Select>
-                {archivedCount > 0 && (
-                  <div
-                    role="group"
-                    aria-label="Prikaži"
-                    className="flex h-11 items-center rounded-lg border bg-muted/40 p-1"
-                  >
-                    <StatusToggle
-                      active={!showArchived}
-                      onClick={() => setShowArchived(false)}
-                      label="U ponudi"
-                      count={activeCount}
-                    />
-                    <StatusToggle
-                      active={showArchived}
-                      onClick={() => setShowArchived(true)}
-                      label="Arhivirane"
-                      count={archivedCount}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-            <p className="mt-2 px-0.5 text-xs text-muted-foreground">
-              {visible.length === services.length
-                ? `${services.length} ${plural(services.length, "usluga", "usluge", "usluga")}`
-                : `Prikazano ${visible.length} od ${showArchived ? archivedCount : activeCount} ${plural(showArchived ? archivedCount : activeCount, "usluge", "usluge", "usluga")}`}
-              {location && !showArchived && (
-                <>
-                  {" · "}
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="size-3" />
-                    {location.name}
-                  </span>
-                </>
-              )}
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Traži uslugu"
+              placeholder="Traži uslugu"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="w-full sm:w-64"
+            />
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger
+                className="w-full bg-card sm:w-48"
+                aria-label="Kategorija"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Sve kategorije</SelectItem>
+                {categories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value="none">{NO_CATEGORY}</SelectItem>
+              </SelectContent>
+            </Select>
+            <ToggleGroup
+              type="single"
+              variant="segmented"
+              size="sm"
+              value={showArchived ? "archived" : "active"}
+              onValueChange={(next) =>
+                next && setShowArchived(next === "archived")
+              }
+              aria-label="Prikaz"
+            >
+              <ToggleGroupItem value="active">
+                U ponudi {activeCount}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="archived">
+                Arhivirane {archivedCount}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
 
           {showArchived && (
-            <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Arhivirane usluge se više ne mogu naručiti, ali stari termini
               ostaju zapisani. Vratite ih kad god zatrebaju.
             </p>
           )}
 
           {groups.length === 0 ? (
-            <div className="rounded-xl border border-dashed px-4 py-12 text-center">
+            <Card className="border-dashed px-5 py-10 text-center">
               <p className="text-sm text-muted-foreground">
                 {search.trim()
                   ? `Nema usluge koja odgovara pretrazi „${search.trim()}”.`
@@ -762,121 +738,111 @@ export function ServiceCatalog({
                   Prikaži sve usluge
                 </Button>
               )}
-            </div>
+            </Card>
           ) : (
-            <div className="space-y-3">
-              {groups.map((group) => {
-                const open = !collapsed[group.key];
-                return (
-                  <Collapsible
-                    key={group.key}
-                    open={open}
-                    onOpenChange={(next) =>
-                      setCollapsed((current) => ({
-                        ...current,
-                        [group.key]: !next,
-                      }))
-                    }
-                    className="overflow-hidden rounded-xl bg-card"
-                  >
-                    <div className="flex items-center gap-1 bg-primary/10 pr-2">
-                      <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 text-left hover:bg-muted/60">
-                        <ChevronDown
-                          className={cn(
-                            "size-4 shrink-0 text-muted-foreground transition-transform",
-                            !open && "-rotate-90",
-                          )}
-                        />
-                        <span className="truncate font-semibold">
-                          {group.category?.name ?? NO_CATEGORY}
-                        </span>
-                        <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                          {group.services.length}
-                        </span>
-                      </CollapsibleTrigger>
-                      {canManageCatalog && group.category && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="shrink-0 text-muted-foreground"
-                          onClick={() => {
-                            setEditingCategory(group.category);
-                            setCategoryName(group.category.name);
-                            setConfirmCategoryDelete(false);
-                            setCategoryOpen(true);
-                          }}
-                          aria-label={`Preimenuj grupu ${group.category.name}`}
-                        >
-                          <Pencil className="size-3.5" />
-                          <span className="hidden sm:inline">Preimenuj</span>
-                        </Button>
-                      )}
-                    </div>
-                    <CollapsibleContent>
-                      <ul className="divide-y">
-                        {group.services.map((service) => (
-                          <ServiceRow
-                            key={service.id}
-                            service={service}
-                            money={money}
-                            location={location}
-                            canManageCatalog={canManageCatalog}
-                            toggling={togglingId === service.id}
-                            busy={saving}
-                            onOpen={() => openEdit(service)}
-                            onToggle={(enabled) =>
-                              void toggleAtLocation(service, enabled)
-                            }
-                            onRestore={() => void setArchived(service, false)}
-                          />
-                        ))}
-                      </ul>
-                    </CollapsibleContent>
-                  </Collapsible>
-                );
-              })}
-            </div>
+            groups.map((group) => (
+              <Card key={group.key} className="overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+                  <h2 className="text-base font-semibold">
+                    {group.category?.name ?? NO_CATEGORY}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      · {group.services.length}
+                    </span>
+                  </h2>
+                  {canManageCatalog && group.category && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingCategory(group.category);
+                        setCategoryName(group.category.name);
+                        setConfirmCategoryDelete(false);
+                        setCategoryOpen(true);
+                      }}
+                      aria-label={`Preimenuj kategoriju ${group.category.name}`}
+                    >
+                      Preimenuj
+                    </Button>
+                  )}
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Usluga</TableHead>
+                      <TableHead>Trajanje</TableHead>
+                      <TableHead>Cijena</TableHead>
+                      <TableHead>Djelatnici</TableHead>
+                      <TableHead className="text-right">
+                        {showArchived ? (
+                          <span className="sr-only">Akcije</span>
+                        ) : location ? (
+                          "Na lokaciji"
+                        ) : null}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {group.services.map((service) => (
+                      <ServiceRow
+                        key={service.id}
+                        service={service}
+                        money={money}
+                        location={location}
+                        canManageCatalog={canManageCatalog}
+                        toggling={togglingId === service.id}
+                        busy={saving}
+                        onOpen={() => openEdit(service)}
+                        onToggle={(enabled) =>
+                          void toggleAtLocation(service, enabled)
+                        }
+                        onRestore={() => void setArchived(service, false)}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            ))
           )}
         </>
       )}
 
-      <Dialog open={editorOpen} onOpenChange={(open) => !open && closeEditor()}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editing ? editing.name : "Nova usluga"}</DialogTitle>
-            <DialogDescription>
-              {canManageCatalog
-                ? "Cijena i trajanje vrijede svugdje. Pojedinom djelatniku trajanje se može promijeniti na njegovom profilu."
-                : `Ove postavke vrijede samo za ${location?.name ?? "ovu lokaciju"}.`}
-            </DialogDescription>
-          </DialogHeader>
-
-          {catalogPane && locationPane ? (
-            <Tabs defaultValue="catalog" className="w-full">
-              <TabsList className="grid h-auto w-full grid-cols-2">
-                <TabsTrigger value="catalog" className="py-2">
-                  Usluga
-                </TabsTrigger>
-                <TabsTrigger value="location" className="min-w-0 py-2">
-                  <span className="truncate">Na lokaciji {location?.name}</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="catalog" className="mt-4">
+      <Sheet open={editorOpen} onOpenChange={(open) => !open && closeEditor()}>
+        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
+          <SheetHeader className="border-b px-5 py-4 text-left">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Usluga
+            </p>
+            <SheetTitle>{editing ? editing.name : "Nova usluga"}</SheetTitle>
+            <SheetDescription className="sr-only">
+              Cijena i trajanje vrijede svugdje; dostupnost se postavlja po
+              lokaciji.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-6 px-5 py-5">
+            {catalogPane && (
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold">
+                  Svugdje{" "}
+                  <span className="font-normal text-muted-foreground">
+                    · vrijedi na svim lokacijama
+                  </span>
+                </h3>
                 {catalogPane}
-              </TabsContent>
-              <TabsContent value="location" className="mt-4">
+              </section>
+            )}
+            {locationPane && (
+              <section className="space-y-4 border-t pt-5">
+                <h3 className="text-sm font-semibold">
+                  Samo na lokaciji {location?.name}
+                </h3>
                 {locationPane}
-              </TabsContent>
-            </Tabs>
-          ) : (
-            <div className="py-1">{catalogPane ?? locationPane}</div>
-          )}
-
-          <DialogFooter className="gap-2 sm:justify-between sm:gap-0">
-            {editing && canManageCatalog ? (
+              </section>
+            )}
+          </div>
+          <SheetFooter className="flex-row items-center gap-2 border-t px-5 py-3 sm:justify-start">
+            {editing && canManageCatalog && (
               <Button
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
+                variant="outline"
                 disabled={saving}
                 onClick={() => {
                   setArchiving(editing);
@@ -884,40 +850,36 @@ export function ServiceCatalog({
                   closeEditor();
                 }}
               >
-                <Archive className="size-4" />
                 Arhiviraj
               </Button>
-            ) : (
-              <span />
             )}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
-              <Button variant="outline" onClick={closeEditor} disabled={saving}>
-                Odustani
-              </Button>
-              <Button
-                onClick={save}
-                disabled={saving || draft.name.trim().length < 2}
-              >
-                {saving && <LoaderCircle className="animate-spin" />}
-                {editing ? "Spremi promjene" : "Dodaj uslugu"}
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <span className="flex-1" />
+            <Button variant="outline" onClick={closeEditor} disabled={saving}>
+              Odustani
+            </Button>
+            <Button
+              onClick={save}
+              disabled={saving || draft.name.trim().length < 2}
+            >
+              {saving && <LoaderCircle className="animate-spin" />}
+              {editing ? "Spremi" : "Dodaj uslugu"}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>
-              {editingCategory ? "Preimenuj grupu" : "Nova grupa usluga"}
+              {editingCategory ? "Preimenuj kategoriju" : "Nova kategorija"}
             </DialogTitle>
             <DialogDescription>
-              Grupe samo slažu usluge u popisu, npr. „Manikura” ili „Pedikura”.
+              Kategorije slažu usluge u cjeniku, npr. „Manikura” ili „Pedikura”.
             </DialogDescription>
           </DialogHeader>
           <div>
-            <Label className="mb-2 block">Naziv grupe</Label>
+            <Label className="mb-2 block">Naziv kategorije</Label>
             <Input
               value={categoryName}
               onChange={(event) => setCategoryName(event.target.value)}
@@ -927,7 +889,7 @@ export function ServiceCatalog({
           {confirmCategoryDelete && editingCategory && (
             <div className="rounded-lg bg-destructive/10 p-3">
               <p className="text-sm font-medium">
-                Obrisati grupu „{editingCategory.name}”?
+                Obrisati kategoriju „{editingCategory.name}”?
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Usluge se ne brišu — prelaze u „{NO_CATEGORY}” i ostaju dostupne
@@ -976,7 +938,7 @@ export function ServiceCatalog({
                 {saving && !confirmCategoryDelete && (
                   <LoaderCircle className="animate-spin" />
                 )}
-                {editingCategory ? "Spremi" : "Dodaj grupu"}
+                {editingCategory ? "Spremi" : "Dodaj kategoriju"}
               </Button>
             </div>
           </DialogFooter>
@@ -1047,45 +1009,14 @@ export function ServiceCatalog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function StatusToggle({
-  active,
-  onClick,
-  label,
-  count,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition",
-        active && "bg-background text-foreground shadow-sm",
-      )}
-    >
-      {label}
-      <span className="text-xs opacity-70">{count}</span>
-    </button>
+    </>
   );
 }
 
 /**
- * One service, one line.
- *
- * The whole line is the button that opens the editor, so there is no small
- * target to hunt for -- the pencil on the right is a hint about what a click
- * does rather than the only way to do it. The location switch is deliberately
- * outside that button: turning a service off here is the one change frequent
- * enough to be worth doing without opening anything.
+ * One service, one row. The whole row opens the editor; the location switch
+ * sits outside that target, because turning a service off here is the one
+ * change frequent enough to be worth doing without opening anything.
  */
 function ServiceRow({
   service,
@@ -1116,156 +1047,98 @@ function ServiceRow({
       service.location.durationOverride !== null ||
       service.location.slotIntervalMinutes !== null);
   const offHere = service.location != null && !service.location.enabled;
-
-  if (service.archived) {
-    return (
-      <li className="flex items-center gap-3 px-4 py-3">
-        <span
-          aria-hidden
-          className="size-3 shrink-0 rounded-full opacity-40"
-          style={{ backgroundColor: service.color }}
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-muted-foreground">
-            {service.name}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {service.appointmentCount}{" "}
-            {plural(
-              service.appointmentCount,
-              "termin u povijesti",
-              "termina u povijesti",
-              "termina u povijesti",
-            )}
-          </p>
-        </div>
-        {canManageCatalog && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="shrink-0"
-            disabled={busy}
-            onClick={onRestore}
-          >
-            <ArchiveRestore className="size-4" />
-            Vrati u ponudu
-          </Button>
-        )}
-      </li>
-    );
-  }
+  const muted = service.archived || offHere;
+  // At a location, who can actually be booked for it here.
+  const workers = location
+    ? service.locationWorkerIds.length
+    : service.workerCount;
 
   return (
-    <li className={cn("relative", offHere && "bg-muted/30")}>
-      <div className="flex items-center gap-2 pr-3 sm:gap-3 sm:pr-4">
-        <button
-          type="button"
-          onClick={onOpen}
-          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-        >
+    <TableRow
+      className={cn(!service.archived && "cursor-pointer")}
+      onClick={service.archived ? undefined : onOpen}
+    >
+      <TableCell>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
             aria-hidden
             className={cn(
-              "size-3 shrink-0 rounded-full",
-              offHere && "opacity-40",
+              "size-2.5 shrink-0 rounded-full",
+              muted && "opacity-40",
             )}
             style={{ backgroundColor: service.color }}
           />
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span
-                className={cn(
-                  "truncate font-medium",
-                  offHere && "text-muted-foreground",
-                )}
-              >
-                {service.name}
-              </span>
-              {offHere && <Badge tone="muted">ne nudi se ovdje</Badge>}
-              {overridden && !offHere && (
-                <Badge tone="muted">posebno za ovu lokaciju</Badge>
+          {service.archived ? (
+            <span className="font-medium text-muted-foreground">
+              {service.name}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen();
+              }}
+              className={cn(
+                "text-left font-medium hover:underline",
+                offHere && "text-muted-foreground",
               )}
-              {service.unattendedDurationMinutes !== null && (
-                <Badge tone="violet">
-                  međutermin {service.unattendedDurationMinutes} min
-                </Badge>
-              )}
-            </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:hidden">
-              <span>{duration} min</span>
-              <span>{money.format(price)}</span>
-              <span>
-                {service.workerCount}{" "}
-                {plural(
-                  service.workerCount,
-                  "djelatnik",
-                  "djelatnika",
-                  "djelatnika",
-                )}
-              </span>
-            </span>
-          </span>
-          <span className="hidden shrink-0 items-center gap-5 text-sm sm:flex">
-            <span className="w-20 text-right tabular-nums text-muted-foreground">
-              {duration} min
-            </span>
-            <span className="w-24 text-right font-semibold tabular-nums">
-              {money.format(price)}
-            </span>
-            <span className="w-28 text-right text-xs text-muted-foreground">
-              {service.workerCount}{" "}
-              {plural(
-                service.workerCount,
-                "djelatnik",
-                "djelatnika",
-                "djelatnika",
-              )}
-            </span>
-          </span>
-          <Pencil className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
-        </button>
-        {location?.canManage && service.location && (
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              aria-hidden
-              className="hidden text-xs text-muted-foreground lg:block"
             >
-              nudi se
-            </span>
-            {toggling ? (
-              <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
-            ) : (
-              <Switch
-                checked={service.location.enabled}
-                onCheckedChange={onToggle}
-                aria-label={`${service.name} — nudi se u ${location.name}`}
-              />
-            )}
-          </div>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function Badge({
-  children,
-  tone,
-}: {
-  children: React.ReactNode;
-  tone: "muted" | "violet";
-}) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        tone === "muted" && "bg-muted text-muted-foreground",
-        tone === "violet" &&
-          "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100",
-      )}
-    >
-      {children}
-    </span>
+              {service.name}
+            </button>
+          )}
+          {offHere && <Badge variant="neutral">ne nudi se ovdje</Badge>}
+          {overridden && !offHere && (
+            <Badge variant="neutral">posebno za ovu lokaciju</Badge>
+          )}
+          {service.unattendedDurationMinutes !== null && (
+            <Badge variant="info">
+              međutermin {service.unattendedDurationMinutes} min
+            </Badge>
+          )}
+        </span>
+      </TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums">
+        {duration} min
+      </TableCell>
+      <TableCell className="whitespace-nowrap font-medium tabular-nums">
+        {money.format(price)}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-muted-foreground">
+        {service.archived
+          ? `${service.appointmentCount} ${plural(service.appointmentCount, "termin", "termina", "termina")} u povijesti`
+          : workers
+            ? `${workers} ${plural(workers, "djelatnik", "djelatnika", "djelatnika")}`
+            : "Nitko"}
+      </TableCell>
+      <TableCell
+        className="text-right"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {service.archived ? (
+          canManageCatalog && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={onRestore}
+            >
+              Vrati u ponudu
+            </Button>
+          )
+        ) : location?.canManage && service.location ? (
+          toggling ? (
+            <LoaderCircle className="ml-auto size-5 animate-spin text-muted-foreground" />
+          ) : (
+            <Switch
+              checked={service.location.enabled}
+              onCheckedChange={onToggle}
+              aria-label={`${service.name} na lokaciji ${location.name}`}
+            />
+          )
+        ) : null}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -1328,7 +1201,7 @@ function CatalogFields({
           />
         </Field>
       </div>
-      <Field label="Grupa" hint="samo za slaganje popisa">
+      <Field label="Kategorija" hint="samo za slaganje cjenika">
         <Select
           value={draft.categoryId}
           onValueChange={(categoryId) =>
@@ -1568,6 +1441,30 @@ function LocationFields({
             </p>
           )}
         </Field>
+      )}
+      {location.canAssignWorkers && location.workers.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Tko radi ovu uslugu</p>
+          {location.workers.map((worker) => (
+            <Label
+              key={worker.id}
+              className="flex items-center gap-3 font-normal"
+            >
+              <Switch
+                checked={draft.workerIds.includes(worker.id)}
+                onCheckedChange={(checked) =>
+                  setDraft((current) => ({
+                    ...current,
+                    workerIds: checked
+                      ? [...current.workerIds, worker.id]
+                      : current.workerIds.filter((id) => id !== worker.id),
+                  }))
+                }
+              />
+              {worker.name}
+            </Label>
+          ))}
+        </div>
       )}
     </div>
   );

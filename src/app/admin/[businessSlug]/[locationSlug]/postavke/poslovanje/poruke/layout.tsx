@@ -1,3 +1,4 @@
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import { EmailSettingsNav } from "~/components/admin/email-settings/EmailSettingsNav";
 import { EmailSettingsProvider } from "~/components/admin/email-settings/context";
 import { EmailSettingsSaveBar } from "~/components/admin/email-settings/SaveBar";
@@ -39,14 +40,10 @@ export default async function EmailSettingsLayout({
     })
   ) {
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-dashed p-10 text-center">
-        <h1 className="text-2xl font-semibold">
-          E-mail poruke uređuje vlasnik
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Poruke vrijede za cijelo poslovanje i sve lokacije.
-        </p>
-      </div>
+      <PageHeader
+        destination="email"
+        description="E-mail poruke uređuje vlasnik; vrijede za sve lokacije."
+      />
     );
   }
 
@@ -67,27 +64,18 @@ export default async function EmailSettingsLayout({
       initialValue={emailTemplateSettingsFromSettings(settings)}
       initialAutomation={emailAutomationFromSettings(settings)}
     >
-      <div className="mx-auto w-full min-w-0 max-w-[1400px] space-y-6 pb-12">
-        <header>
-          <p className="text-sm font-medium text-primary">
-            Postavke poslovanja
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            E-mail poruke
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Što sustav šalje klijentima, kako te poruke izgledaju i kada odlaze.
-            Sve troje se sprema zajedno.
-          </p>
-        </header>
-        <EmailSettingsNav />
-        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)]">
-          <main className="min-w-0">{children}</main>
-          <aside className="min-w-0">{preview}</aside>
-        </div>
-        <EmailSettingsSaveBar />
-        {modal}
+      <PageHeader
+        destination="email"
+        description="Što sustav sam šalje klijentima i kada."
+      />
+      <EmailSettingsNav />
+      {/* The preview sits beside the form only where there is room for both. */}
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+        <div className="min-w-0">{children}</div>
+        <aside className="min-w-0">{preview}</aside>
       </div>
+      <EmailSettingsSaveBar />
+      {modal}
     </EmailSettingsProvider>
   );
 }
