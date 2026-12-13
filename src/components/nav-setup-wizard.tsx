@@ -67,67 +67,67 @@ export function NavSetupWizard({
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton tooltip="Vodič za postavljanje" isActive={isActive} className={cn(
-                                "h-auto gap-3 rounded-xl border py-2.5 transition-colors",
-                                "border-[hsl(var(--sidebar-accent))]/40",
-                                "hover:bg-[hsl(var(--sidebar-accent))]/20 hover:text-sidebar-foreground",
-                                "data-[active=true]:bg-[hsl(var(--sidebar-accent))] data-[active=true]:text-[hsl(var(--sidebar-accent-foreground))]",
-                                "group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-1.5!",
-                              )} render={<Link href={href} />}>
-                                <Image
-                                  src="/assets/sloth-poses/sloth-wizard.png"
-                                  alt=""
-                                  aria-hidden
-                                  width={80}
-                                  height={80}
-                                  className="size-7! shrink-0 select-none object-contain"
-                                />
-                                <span className="flex min-w-0 flex-1 flex-col gap-1 whitespace-normal group-data-[collapsible=icon]:hidden">
-                                  <span className="flex items-center gap-2">
-                                    <span className="truncate font-semibold">
-                                      Vodič za postavljanje
-                                    </span>
-                                    {requiredRemaining > 0 ? (
-                                      <span
-                                        className={cn(
-                                          "ml-auto shrink-0 rounded-full px-1.5 text-xs font-bold tabular-nums group-data-[collapsible=icon]:hidden",
-                                          badge,
-                                        )}
-                                      >
-                                        {requiredRemaining}
-                                      </span>
-                                    ) : (
-                                      <Check
-                                        className="ml-auto size-4! shrink-0 group-data-[collapsible=icon]:hidden"
-                                        strokeWidth={3}
-                                      />
-                                    )}
-                                  </span>
-                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
-                                    <span
-                                      className={cn(
-                                        "h-1.5 flex-1 overflow-hidden rounded-full",
-                                        progressTrack,
-                                      )}
-                                      role="progressbar"
-                                      aria-valuenow={percent}
-                                      aria-valuemin={0}
-                                      aria-valuemax={100}
-                                      aria-label="Napredak postavljanja"
-                                    >
-                                      <span
-                                        className={cn(
-                                          "block h-full rounded-full transition-[width] duration-500",
-                                          progressFill,
-                                        )}
-                                        style={{ width: `${Math.max(percent, 4)}%` }}
-                                      />
-                                    </span>
-                                    <span className="shrink-0 text-[11px] tabular-nums opacity-75">
-                                      {resolvedTasks}/{totalTasks}
-                                    </span>
-                                  </span>
-                                </span>
-                              </SidebarMenuButton>
+              "h-auto gap-3 rounded-xl border py-2.5 transition-colors",
+              "border-[hsl(var(--sidebar-accent))]/40",
+              "hover:bg-[hsl(var(--sidebar-accent))]/20 hover:text-sidebar-foreground",
+              "data-active:bg-[hsl(var(--sidebar-accent))] data-active:text-[hsl(var(--sidebar-accent-foreground))]",
+              "group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-1.5!",
+            )} render={<Link href={href} />}>
+              <Image
+                src="/assets/sloth-poses/sloth-wizard.png"
+                alt=""
+                aria-hidden
+                width={80}
+                height={80}
+                className="size-7! shrink-0 select-none object-contain"
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-1 whitespace-normal group-data-[collapsible=icon]:hidden">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold">
+                    Vodič za postavljanje
+                  </span>
+                  {requiredRemaining > 0 ? (
+                    <span
+                      className={cn(
+                        "ml-auto shrink-0 rounded-full px-1.5 text-xs font-bold tabular-nums group-data-[collapsible=icon]:hidden",
+                        badge,
+                      )}
+                    >
+                      {requiredRemaining}
+                    </span>
+                  ) : (
+                    <Check
+                      className="ml-auto size-4! shrink-0 group-data-[collapsible=icon]:hidden"
+                      strokeWidth={3}
+                    />
+                  )}
+                </span>
+                <span className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
+                  <span
+                    className={cn(
+                      "h-1.5 flex-1 overflow-hidden rounded-full",
+                      progressTrack,
+                    )}
+                    role="progressbar"
+                    aria-valuenow={percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Napredak postavljanja"
+                  >
+                    <span
+                      className={cn(
+                        "block h-full rounded-full transition-[width] duration-500",
+                        progressFill,
+                      )}
+                      style={{ width: `${Math.max(percent, 4)}%` }}
+                    />
+                  </span>
+                  <span className="shrink-0 text-[11px] tabular-nums opacity-75">
+                    {resolvedTasks}/{totalTasks}
+                  </span>
+                </span>
+              </span>
+          </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarGroup>
