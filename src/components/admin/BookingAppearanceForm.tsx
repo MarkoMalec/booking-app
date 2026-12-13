@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -164,18 +165,10 @@ export function BookingAppearanceForm({
 
   return (
     <div className="mx-auto w-full max-w-(--breakpoint-2xl) space-y-7 pb-24">
-      <div>
-        <p className="text-sm font-medium text-primary">Javne rezervacije</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-          Izgled booking forme
-        </h1>
-        <p className="mt-2 max-w-3xl text-muted-foreground">
-          Sigurne postavke brenda primjenjuju se na samostalnu stranicu i
-          iframe. Način integracije — puna stranica, blok ili plutajući gumb —
-          ostaje odgovornost web-stranice, pa forma zadržava istu funkcionalnost
-          i izolirane stilove u svakom načinu prikaza.
-        </p>
-      </div>
+      <PageHeader
+        destination="booking-appearance"
+        description="Boje, oblik i tipografija javne forme za rezervacije, na samostalnoj stranici i u widgetu."
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]">
         <div className="space-y-5">
@@ -340,7 +333,7 @@ export function BookingAppearanceForm({
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
+      <div className="fixed inset-x-0 bottom-(--island-space) z-40 border-t bg-background/95 p-3 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
         <div className="mx-auto flex max-w-(--breakpoint-2xl) items-center justify-end gap-2">
           <Button
             type="button"

@@ -15,9 +15,9 @@ export function StatTile({
   children?: ReactNode;
 }) {
   return (
-    <Card className="px-5 py-4">
+    <Card className="px-4 py-4 sm:px-5">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1.5 text-3xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {children && <div className="mt-2.5">{children}</div>}
     </Card>

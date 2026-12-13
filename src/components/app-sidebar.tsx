@@ -11,8 +11,12 @@ import { NavSetupWizard } from "~/components/nav-setup-wizard";
 import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
 import { NavUser } from "~/components/nav-user";
 import { CommandPaletteTrigger } from "~/components/admin/command-palette";
+import { MobileNavIsland } from "~/components/admin/MobileNavIsland";
+import { SlothWordmark } from "~/components/admin/SlothWordmark";
 import { resolveActiveNavUrl } from "~/lib/admin/routes";
 import {
+  MOBILE_TAB_COUNT,
+  MOBILE_TAB_IDS,
   NAV_GROUP_LABELS,
   visibleNavGroups,
   type NavCapabilities,
@@ -26,7 +30,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
-import Image from "next/image";
 
 export function AppSidebar({
   user,
@@ -88,7 +91,9 @@ export function AppSidebar({
     .map((group) => ({
       label: group.label,
       items: group.destinations.map((destination): NavItem => ({
+        id: destination.id,
         title: destination.label,
+        shortTitle: destination.shortLabel,
         url: url(destination.path),
         icon: destination.icon,
         badge: badges[destination.id],
@@ -115,78 +120,80 @@ export function AppSidebar({
     ...(settings ? [settings.url] : []),
   ]);
 
+  const items = groups.flatMap((group) => group.items);
+  const tabs = MOBILE_TAB_IDS.flatMap((id) =>
+    items.filter((item) => item.id === id),
+  ).slice(0, MOBILE_TAB_COUNT);
+
   return (
-    <Sidebar variant="inset" {...props}>
-      <SidebarHeader>
-        <strong className="text-3xl my-2">
-          <span className="flex items-center gap-3">
-            <Image
-              src="/assets/logo/sloth-3-white.svg"
-              alt=""
-              width={38}
-              height={36}
-              priority
-            />
-            <span>
-              sloth
-              <span className="text-sidebar-accent">.</span>
-            </span>
-          </span>
-        </strong>
-        <LocationSwitcher
-          businessSlug={businessSlug}
-          businessName={businessName ?? "Poslovanje"}
-          locations={locations}
-          canUseAll={canUseAllLocations}
-          canCreate={capabilities.canCreateLocations}
-        />
-        <CommandPaletteTrigger />
-      </SidebarHeader>
-      <SidebarContent>
-        {setupWizard && (
-          <NavSetupWizard
-            href={wizardUrl}
-            isActive={activeUrl === wizardUrl}
-            requiredRemaining={setupWizard.requiredRemaining}
-            resolvedTasks={setupWizard.resolvedTasks}
-            totalTasks={setupWizard.totalTasks}
+    <>
+      <MobileNavIsland
+        tabs={tabs}
+        activeUrl={activeUrl}
+        moreBadge={
+          !!setupWizard ||
+          items.some((item) => item.badge && !tabs.includes(item))
+        }
+      />
+      <Sidebar variant="inset" {...props}>
+        <SidebarHeader>
+          {/* On phones this is the "Više" sheet: a menu, so no logo. */}
+          <SlothWordmark className="my-2 gap-3 text-3xl max-lg:hidden" />
+          <LocationSwitcher
+            businessSlug={businessSlug}
+            businessName={businessName ?? "Poslovanje"}
+            locations={locations}
+            canUseAll={canUseAllLocations}
+            canCreate={capabilities.canCreateLocations}
           />
-        )}
-        {groups.map(
-          (group) =>
-            group.items.length > 0 && (
-              <NavMain
-                key={group.label}
-                label={group.label}
-                items={group.items}
-                activeUrl={activeUrl}
-              />
-            ),
-        )}
-      </SidebarContent>
-      <SidebarFooter>
-        {settings && (
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={settings.title}
-                isActive={activeUrl === settings.url}
-                render={<Link href={settings.url} />}
-              >
-                <settings.icon />
-                <span>{settings.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        )}
-        <NavUser
-          user={{
-            name: user.name ?? "Korisnik",
-            email: user.email ?? "",
-            avatar: user.image ?? "/assets/logo.png",
-          }}
-        />
-      </SidebarFooter>
-    </Sidebar>
+          <CommandPaletteTrigger />
+        </SidebarHeader>
+        <SidebarContent>
+          {setupWizard && (
+            <NavSetupWizard
+              href={wizardUrl}
+              isActive={activeUrl === wizardUrl}
+              requiredRemaining={setupWizard.requiredRemaining}
+              resolvedTasks={setupWizard.resolvedTasks}
+              totalTasks={setupWizard.totalTasks}
+            />
+          )}
+          {groups.map(
+            (group) =>
+              group.items.length > 0 && (
+                <NavMain
+                  key={group.label}
+                  label={group.label}
+                  items={group.items}
+                  activeUrl={activeUrl}
+                />
+              ),
+          )}
+        </SidebarContent>
+        <SidebarFooter>
+          {settings && (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip={settings.title}
+                  isActive={activeUrl === settings.url}
+                  render={<Link href={settings.url} />}
+                >
+                  <settings.icon />
+                  <span>{settings.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          )}
+          <NavUser
+            user={{
+              name: user.name ?? "Korisnik",
+              email: user.email ?? "",
+              avatar: user.image ?? "/assets/logo.png",
+            }}
+          />
+        </SidebarFooter>
+      </Sidebar>
+    </>
   );
 }

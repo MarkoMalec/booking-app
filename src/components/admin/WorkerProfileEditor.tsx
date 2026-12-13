@@ -104,7 +104,7 @@ export function WorkerProfileEditor({
       <Card className="shadow-xs">
         <CardHeader>
           <div className="flex gap-3">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <div className="shrink-0 self-start rounded-lg bg-primary/10 p-2 text-primary">
               <UserRound className="size-5" />
             </div>
             <div>
@@ -179,7 +179,7 @@ export function WorkerProfileEditor({
         <Card className="h-fit shadow-xs">
           <CardHeader>
             <div className="flex gap-3">
-              <div className="rounded-lg bg-primary/10 p-2 text-primary">
+              <div className="shrink-0 self-start rounded-lg bg-primary/10 p-2 text-primary">
                 <LockKeyhole className="size-5" />
               </div>
               <div>

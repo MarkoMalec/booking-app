@@ -98,24 +98,29 @@ const UserLayout = async ({
           <h1 className="mt-0.5 truncate text-2xl font-semibold tracking-tight">
             {worker.name ?? "Neimenovani djelatnik"}
           </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          {/* Separate chips rather than "·" runs: a run wraps into stray dots
+              on a phone, and the e-mail must break as a whole, not mid-word. */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
             <Badge variant="neutral">{roleLabel}</Badge>
             {worker.workerProfile.color && (
-              <>
-                · Boja u kalendaru
+              <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
                   className="size-2.5 rounded-full"
                   style={{ backgroundColor: worker.workerProfile.color }}
                 />
-              </>
+                Boja u kalendaru
+              </span>
             )}
-            · {worker.email ?? "E-mail nije unesen"}
-          </p>
+            <span className="max-w-full truncate [overflow-wrap:normal]">
+              {worker.email ?? "E-mail nije unesen"}
+            </span>
+          </div>
         </div>
         {canManageProfile && (
           <Button
             variant="outline"
+            className="max-sm:w-full"
             render={
               <Link
                 href={adminPath(

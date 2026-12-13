@@ -18,7 +18,7 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
   const absent = team.filter((member) => member.absenceLabel);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <StatTile
         label="Termini danas"
         value={today.visits}
