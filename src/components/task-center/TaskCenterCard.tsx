@@ -26,7 +26,7 @@ export function TaskCenterCard({
       aria-live="polite"
       /* Above the scheduler's fixed editing layer (2147483000) and the dialogs
          that open on top of it, so a running task is never hidden. */
-      className="pointer-events-none fixed bottom-4 right-4 z-2147483002 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed bottom-[calc(1rem+var(--island-space,0px))] right-4 z-2147483002 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
     >
       {tasks.map((task) => (
         <TaskRow

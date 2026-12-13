@@ -9,7 +9,10 @@ import {
 import { SessionProvider } from "next-auth/react";
 import { Toaster } from "react-hot-toast";
 import { TaskCenterProvider } from "~/components/task-center";
-import { CommandPaletteProvider } from "~/components/admin/command-palette";
+import {
+  CommandPaletteIconTrigger,
+  CommandPaletteProvider,
+} from "~/components/admin/command-palette";
 import { ThemeProvider } from "~/components/theme-provider";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { auth } from "~/server/auth";
@@ -101,18 +104,21 @@ export default async function BusinessDashboardLayout({
                     : null
                 }
               />
-              <SidebarInset className="min-w-0 max-w-full overflow-hidden">
-                <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background lg:h-16 lg:border-b-0 lg:bg-transparent">
-                  <div className="flex min-w-0 flex-1 items-center gap-2 px-3 sm:px-4">
-                    <SidebarTrigger className="-ml-1 size-9 shrink-0 lg:size-7" />
+              <SidebarInset className="max-w-full min-w-0 overflow-hidden">
+                {/* Phones: a quiet app bar with the page title and search;
+                    navigation lives in the island at the bottom. */}
+                <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-border/60 bg-background pt-[env(safe-area-inset-top)] lg:h-16 lg:border-b-0 lg:bg-transparent lg:pt-0">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
+                    <SidebarTrigger className="-ml-1 size-7 shrink-0 max-lg:hidden" />
                     <Separator
                       orientation="vertical"
-                      className="h-4 shrink-0"
+                      className="h-4 shrink-0 max-lg:hidden"
                     />
-                    <BreadcrumbNavigation className="min-w-0 flex-1 lg:ml-5" />
+                    <BreadcrumbNavigation className="min-w-0 flex-1 max-lg:text-base max-lg:font-semibold lg:ml-5" />
+                    <CommandPaletteIconTrigger className="-mr-1 lg:hidden" />
                   </div>
                 </header>
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-clip px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 pt-4 sm:px-4 md:pt-2">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-clip overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(1rem+var(--island-space))] md:pt-2">
                   <PlanStatusBanner
                     businessId={context.business.id}
                     userId={session.user.id}

@@ -340,7 +340,7 @@ export function BookingAppearanceForm({
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
+      <div className="fixed inset-x-0 bottom-(--island-space) z-40 border-t bg-background/95 p-3 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
         <div className="mx-auto flex max-w-(--breakpoint-2xl) items-center justify-end gap-2">
           <Button
             type="button"

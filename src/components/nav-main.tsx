@@ -13,7 +13,10 @@ import {
 } from "~/components/ui/sidebar";
 
 export type NavItem = {
+  /** Registry id, see `ADMIN_DESTINATIONS`. */
+  id: string;
   title: string;
+  shortTitle?: string;
   url: string;
   icon: LucideIcon;
   /** Small count shown on the right, e.g. how many clients are waiting. */

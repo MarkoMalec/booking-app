@@ -122,7 +122,7 @@ export default function Loading() {
           </CardContent>
         </Card>
 
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
+        <div className="sticky bottom-[calc(1rem+var(--island-space))] z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
           <Skeleton className="ml-2 h-4 w-48" />
           <Skeleton className="h-10 w-40" />
         </div>

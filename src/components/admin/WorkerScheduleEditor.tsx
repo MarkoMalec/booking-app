@@ -463,7 +463,7 @@ export function WorkerScheduleEditor({
           }
         />
 
-        <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:ring-white/10">
+        <div className="sticky bottom-[calc(1rem+var(--island-space))] z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:ring-white/10">
           <p className="text-sm text-muted-foreground sm:pl-2">
             {hasInvalidRanges
               ? "Neki vremenski rasponi nisu ispravni."
@@ -540,7 +540,7 @@ export function WorkerScheduleEditor({
         }
       />
 
-      <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
+      <div className="sticky bottom-[calc(1rem+var(--island-space))] z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
         <p className="pl-2 text-sm text-muted-foreground">
           {hasInvalidRanges
             ? "Neki vremenski rasponi nisu ispravni."

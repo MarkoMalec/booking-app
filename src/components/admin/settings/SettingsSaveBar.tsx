@@ -37,7 +37,7 @@ export function SettingsSaveBar({
   return (
     <div
       className={cn(
-        "sticky bottom-4 z-30 flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3",
+        "sticky bottom-[calc(1rem+var(--island-space))] z-30 flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3",
         dirty
           ? "border-primary bg-primary text-primary-foreground shadow-lg"
           : "bg-card",

@@ -77,6 +77,8 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSectionId, string> = {
 export type AdminDestination = {
   id: string;
   label: string;
+  /** For the phone navigation island, where a tab is ~70px wide. */
+  shortLabel?: string;
   /** Relative to `/admin/{business}/{location}`; "" is the overview. */
   path: string;
   icon: LucideIcon;
@@ -125,6 +127,7 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
   {
     id: "waitlist",
     label: "Lista čekanja",
+    shortLabel: "Čekanje",
     path: "lista-cekanja",
     icon: Hourglass,
     description: "Tko čeka termin i kome je ponuda već poslana.",
@@ -394,6 +397,20 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
     keywords: ["settings", "konfiguracija"],
   },
 ];
+
+/**
+ * The phone navigation island: the first four of these that the person can
+ * open become its tabs, in this order; everything else sits behind "Više".
+ */
+export const MOBILE_TAB_IDS = [
+  "overview",
+  "calendar",
+  "clients",
+  "waitlist",
+  "workers",
+  "services",
+];
+export const MOBILE_TAB_COUNT = 4;
 
 /** The destinations one person can actually open, grouped for a menu. */
 export function visibleNavGroups(capabilities: NavCapabilities) {

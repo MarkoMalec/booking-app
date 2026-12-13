@@ -23,6 +23,7 @@ import {
 } from "~/components/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { useSidebar } from "~/components/ui/sidebar";
+import { cn } from "~/lib/utils";
 import { visibleNavGroups, type NavCapabilities } from "~/lib/admin/navigation";
 
 type PaletteContext = { open: () => void };
@@ -245,6 +246,28 @@ function CommandPalette({
 }
 
 /** The visible half of the shortcut, for anyone who never learns ⌘K. */
+/** Phones: the same search as one round icon in the top bar. */
+export function CommandPaletteIconTrigger({
+  className,
+}: {
+  className?: string;
+}) {
+  const { open } = useCommandPalette();
+  return (
+    <button
+      type="button"
+      onClick={open}
+      aria-label="Pretraži"
+      className={cn(
+        "flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground/80 transition-[background-color,scale] outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 active:bg-foreground/10",
+        className,
+      )}
+    >
+      <Search className="size-[1.15rem]" />
+    </button>
+  );
+}
+
 export function CommandPaletteTrigger() {
   const { open } = useCommandPalette();
   const { setOpenMobile } = useSidebar();
@@ -266,7 +289,7 @@ export function CommandPaletteTrigger() {
       }}
       // Quiet field in the sidebar's own colours; icon and text line up with
       // the nav items below (same padding, gap and icon size).
-      className="group/search flex h-9 w-full items-center gap-2 rounded-md bg-sidebar-foreground/[0.06] px-2 text-sm text-sidebar-foreground/60 ring-1 ring-inset ring-sidebar-foreground/10 transition-colors outline-none hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      className="group/search flex h-9 w-full items-center gap-2 rounded-md bg-sidebar-foreground/[0.06] px-2 text-sm text-sidebar-foreground/60 ring-1 ring-sidebar-foreground/10 transition-colors outline-none ring-inset hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
       <Search className="size-4 shrink-0" />
       <span className="flex-1 truncate text-left">Pretraži…</span>
