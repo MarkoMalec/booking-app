@@ -43,8 +43,15 @@ The OpenAPI description is available at `/openapi-v1.json`.
 ## Install the booking widget on any website
 
 The booking app serves a framework-independent installer at
-`/booking-widget.js`. Add this where the widget should appear in a WordPress
-Custom HTML block or any HTML/React/Next.js page:
+`/booking-widget.js`. The dashboard (Postavke → Widget za rezervacije) gives a
+one-line snippet; every option (mode, button, position per screen size) is
+saved there and fetched from `/api/v1/public/businesses/[slug]/widget`:
+
+```html
+<script data-no-optimize="1" data-no-defer="1" data-cfasync="false" src="https://booking.example.com/booking-widget.js" data-key="your-business-slug" async></script>
+```
+
+The older attribute-based form below still works for existing installs:
 
 ```html
 <script

@@ -244,10 +244,6 @@ export default async function SettingsPage() {
             .join(", ") || "Automatske poruke su isključene",
         ),
         ...row(
-          "booking-appearance",
-          visible.get("booking-appearance")?.description ?? "",
-        ),
-        ...row(
           "widget",
           settings?.widgetSeenAt && settings.widgetSeenOrigin
             ? `${new URL(settings.widgetSeenOrigin).host} · zadnje učitavanje ${settings.widgetSeenAt.toLocaleDateString("hr-HR")}`

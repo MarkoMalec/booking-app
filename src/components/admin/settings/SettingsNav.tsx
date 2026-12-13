@@ -20,10 +20,11 @@ export type SettingsNavGroup = {
   locations?: SettingsNavLocation[];
 };
 
+// Same look as the sidebar's own menu buttons: this menu lives in the sidebar.
 const itemClass =
-  "flex min-h-9 items-center justify-between gap-2 rounded-lg px-2.5 text-sm transition-colors hover:bg-muted";
+  "flex min-h-9 items-center justify-between gap-2 rounded-md px-2.5 text-sm text-sidebar-foreground outline-hidden ring-sidebar-ring transition-[background-color,color,transform] duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:scale-[0.97] motion-reduce:transition-none";
 const activeClass =
-  "bg-primary font-medium text-primary-foreground hover:bg-primary";
+  "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 
 /** The settings area's own menu: the only navigation for settings. */
 export function SettingsNav({
@@ -59,7 +60,7 @@ export function SettingsNav({
         <span
           className={cn(
             "text-xs",
-            item.href !== active && "text-muted-foreground",
+            item.href !== active && "text-sidebar-foreground/70",
           )}
         >
           {item.meta}
@@ -73,7 +74,7 @@ export function SettingsNav({
       {link(home)}
       {groups.map((group) => (
         <div key={group.label}>
-          <p className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-sidebar-foreground/70">
             {group.label}
           </p>
           {group.links.map((item) => link(item))}
@@ -89,7 +90,7 @@ export function SettingsNav({
                 >
                   <span className="truncate">{location.name}</span>
                   <Chevron
-                    className="size-4 text-muted-foreground"
+                    className="size-4 text-sidebar-foreground/70"
                     aria-hidden="true"
                   />
                 </Link>

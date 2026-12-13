@@ -165,7 +165,7 @@ export default async function AbsencesPage({
           ...absence,
           startsAt: absence.startsAt.toISOString(),
           endsAt: absence.endsAt.toISOString(),
-        })) as AbsenceRecord[]
+        }))
       }
       workers={workerRows.map((worker) => ({
         id: worker.id,

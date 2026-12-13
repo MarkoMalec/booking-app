@@ -289,26 +289,28 @@ export const ADMIN_DESTINATIONS: AdminDestination[] = [
   },
 
   {
-    id: "booking-appearance",
-    label: "Izgled forme",
-    path: "postavke/booking",
-    icon: Palette,
-    description: "Boje, obrubi, tipografija i prikaz javne rezervacije.",
-    group: "postavke",
-    section: "online",
-    visible: ownerOnly,
-    keywords: ["dizajn", "boje", "javna forma"],
-  },
-  {
     id: "widget",
-    label: "Instalacija widgeta",
+    label: "Widget za rezervacije",
+    shortLabel: "Widget",
     path: "postavke/widget",
     icon: Code2,
-    description: "Gotov kod za WordPress ili vlastitu web stranicu.",
+    description:
+      "Izgled forme, gumb i pozicija na vašoj stranici te kod za instalaciju.",
     group: "postavke",
     section: "online",
     visible: ownerOnly,
-    keywords: ["embed", "wordpress", "kod", "iframe"],
+    keywords: [
+      "embed",
+      "wordpress",
+      "kod",
+      "iframe",
+      "izgled forme",
+      "dizajn",
+      "boje",
+      "javna forma",
+      "gumb",
+      "instalacija",
+    ],
   },
 
   {

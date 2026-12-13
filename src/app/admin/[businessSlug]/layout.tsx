@@ -27,6 +27,7 @@ import { activeNotificationLocationIds } from "~/lib/notifications/access";
 import { countUnseenNotificationFailures } from "~/lib/notifications/failures";
 import { prisma } from "~/lib/prisma";
 import { navCapabilities } from "~/lib/admin/capabilities";
+import { settingsNavigation } from "~/lib/admin/settingsNav";
 
 export default async function BusinessDashboardLayout({
   children,
@@ -95,6 +96,7 @@ export default async function BusinessDashboardLayout({
                 locations={context.locations}
                 canUseAllLocations={canUseAllLocations}
                 capabilities={capabilities}
+                settingsNav={settingsNavigation(context)}
                 waitlistOpenCount={waitlistOpenCount}
                 notificationFailureCount={notificationFailureCount}
                 setupWizard={

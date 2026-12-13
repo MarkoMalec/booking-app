@@ -18,9 +18,12 @@ import type { BookingFlow } from "./use-booking-flow";
 export function BookingStep({
   flow,
   withNavigation = true,
+  showWorkerImages,
 }: {
   flow: BookingFlow;
   withNavigation?: boolean;
+  /** Overrides the saved setting (the dashboard preview's unsaved draft). */
+  showWorkerImages?: boolean;
 }) {
   const {
     catalog,
@@ -94,7 +97,9 @@ export function BookingStep({
             workerId={workerId}
             handleSelectWorker={flow.handleSelectWorker}
             form={form}
-            showWorkerImages={catalog.business.appearance.showWorkerImages}
+            showWorkerImages={
+              showWorkerImages ?? catalog.business.appearance.showWorkerImages
+            }
           />
         </>
       );

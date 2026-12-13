@@ -2,10 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Settings2 } from "lucide-react";
+import { ArrowLeft, Settings2 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { LocationSwitcher } from "~/components/admin/LocationSwitcher";
+import {
+  SettingsNav,
+  type SettingsNavGroup,
+  type SettingsNavLink,
+} from "~/components/admin/settings/SettingsNav";
 import { NavMain, type NavItem } from "~/components/nav-main";
 import { NavSetupWizard } from "~/components/nav-setup-wizard";
 import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
@@ -41,6 +46,7 @@ export function AppSidebar({
   notificationFailureCount,
   setupWizard,
   capabilities,
+  settingsNav,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name?: string | null; email?: string | null; image?: string | null };
@@ -52,6 +58,8 @@ export function AppSidebar({
   waitlistOpenCount: number;
   notificationFailureCount: number;
   capabilities: NavCapabilities;
+  /** The settings menu, which replaces the main menu on settings pages. */
+  settingsNav: { home: SettingsNavLink; groups: SettingsNavGroup[] } | null;
   /**
    * Present only while the setup guide is active for this business. Absent —
    * finished, dismissed, or the reader cannot manage business settings — and
@@ -72,6 +80,10 @@ export function AppSidebar({
       locations.some((location) => location.slug === routeLocationSlug))
       ? routeLocationSlug
       : (locations[0]?.slug ?? "all");
+  // Settings pages swap the main menu for the settings menu and a way back,
+  // so settings get the full content width instead of a second menu column.
+  const inSettings =
+    !!settingsNav && pathname.split("/").filter(Boolean)[3] === "postavke";
   const base = `/admin/${encodeURIComponent(businessSlug)}/${encodeURIComponent(locationSlug)}`;
   const url = (path: string) => (path ? `${base}/${path}` : base);
 
@@ -139,39 +151,65 @@ export function AppSidebar({
         <SidebarHeader>
           {/* On phones this is the "Više" sheet: a menu, so no logo. */}
           <SlothWordmark className="my-2 gap-3 text-3xl max-lg:hidden" />
-          <LocationSwitcher
-            businessSlug={businessSlug}
-            businessName={businessName ?? "Poslovanje"}
-            locations={locations}
-            canUseAll={canUseAllLocations}
-            canCreate={capabilities.canCreateLocations}
-          />
+          {inSettings ? (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Natrag na nadzornu ploču"
+                  render={<Link href={url("")} />}
+                  className="active:scale-[0.97]"
+                >
+                  <ArrowLeft />
+                  <span>Natrag na nadzornu ploču</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          ) : (
+            <LocationSwitcher
+              businessSlug={businessSlug}
+              businessName={businessName ?? "Poslovanje"}
+              locations={locations}
+              canUseAll={canUseAllLocations}
+              canCreate={capabilities.canCreateLocations}
+            />
+          )}
           <CommandPaletteTrigger />
         </SidebarHeader>
         <SidebarContent>
-          {setupWizard && (
-            <NavSetupWizard
-              href={wizardUrl}
-              isActive={activeUrl === wizardUrl}
-              requiredRemaining={setupWizard.requiredRemaining}
-              resolvedTasks={setupWizard.resolvedTasks}
-              totalTasks={setupWizard.totalTasks}
-            />
-          )}
-          {groups.map(
-            (group) =>
-              group.items.length > 0 && (
-                <NavMain
-                  key={group.label}
-                  label={group.label}
-                  items={group.items}
-                  activeUrl={activeUrl}
+          {inSettings && settingsNav ? (
+            <div className="px-2 py-2">
+              <SettingsNav
+                home={settingsNav.home}
+                groups={settingsNav.groups}
+              />
+            </div>
+          ) : (
+            <>
+              {setupWizard && (
+                <NavSetupWizard
+                  href={wizardUrl}
+                  isActive={activeUrl === wizardUrl}
+                  requiredRemaining={setupWizard.requiredRemaining}
+                  resolvedTasks={setupWizard.resolvedTasks}
+                  totalTasks={setupWizard.totalTasks}
                 />
-              ),
+              )}
+              {groups.map(
+                (group) =>
+                  group.items.length > 0 && (
+                    <NavMain
+                      key={group.label}
+                      label={group.label}
+                      items={group.items}
+                      activeUrl={activeUrl}
+                    />
+                  ),
+              )}
+            </>
           )}
         </SidebarContent>
         <SidebarFooter>
-          {settings && (
+          {settings && !inSettings && (
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton

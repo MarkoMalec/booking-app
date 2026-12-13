@@ -5,6 +5,7 @@ import { Form } from "~/components/ui/form";
 import { AppointmentSummary } from "./AppointmentFormSummary";
 import { BookingStep } from "./booking-step";
 import { useBookingFlow } from "./use-booking-flow";
+import { usePreviewAppearance } from "./use-preview-appearance";
 import type { PublicBookingCatalogDto } from "~/lib/public-booking/contracts";
 import {
   bookingFontStack,
@@ -31,7 +32,8 @@ const AppointmentForm = ({
   });
   const { catalog, form, step } = flow;
 
-  const appearance = catalog.business.appearance;
+  const previewAppearance = usePreviewAppearance(embedded);
+  const appearance = previewAppearance ?? catalog.business.appearance;
   const bookingStyle = {
     ...bookingThemeVariables(appearance),
     backgroundColor: embedded ? "transparent" : appearance.surfaceColor,
@@ -69,7 +71,10 @@ const AppointmentForm = ({
               className={`appointment-form__inner flex min-h-0 ${embedded ? "h-full md:h-auto" : "h-dvh md:h-auto"} lg:gap-5`}
             >
               <div className="appointment-form__left min-h-0 w-full flex-1 touch-pan-y overflow-y-auto overscroll-y-contain pb-56 md:overflow-visible md:pb-0">
-                <BookingStep flow={flow} />
+                <BookingStep
+                  flow={flow}
+                  showWorkerImages={appearance.showWorkerImages}
+                />
               </div>
 
               <AppointmentSummary

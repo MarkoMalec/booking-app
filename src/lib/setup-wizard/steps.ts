@@ -161,7 +161,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     subtitle:
       "Podijelite svoju poveznicu i klijenti mogu rezervirati sami, danonoćno.",
     where: {
-      label: "Postavke → Instalacija booking widgeta",
+      label: "Postavke → Widget za rezervacije",
       path: "postavke/widget",
     },
   },

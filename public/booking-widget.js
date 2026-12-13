@@ -10,12 +10,17 @@
    */
 
   /**
+   * @typedef {{ side: "left" | "right", x: number, y: number }} WidgetPoint
+   * @typedef {WidgetPoint & { small?: WidgetPoint | null, tablet?: WidgetPoint | null, mobile?: WidgetPoint | null }} WidgetPosition
+   */
+
+  /**
    * @typedef {Object} BookingWidgetOptions
    * @property {string} [business]
    * @property {string} [location]
    * @property {Element | string | null} [target]
    * @property {"embed" | "floating" | "custom"} [mode]
-   * @property {"bottom-right" | "bottom-left" | "top-right" | "top-left"} [position]
+   * @property {WidgetPosition | "bottom-right" | "bottom-left" | "top-right" | "top-left"} [position]
    * @property {string} [buttonText]
    * @property {"icon-text" | "icon" | "text"} [buttonStyle]
    * @property {string} [color]
@@ -55,6 +60,59 @@
     var parsed = Number(value);
     if (!Number.isFinite(parsed)) return 720;
     return Math.min(MAX_DESKTOP_HEIGHT, Math.max(MIN_DESKTOP_HEIGHT, parsed));
+  }
+
+  /** Largest screen width each position override applies to (SmartSite parity). */
+  /** @type {Array<[string, number]>} */
+  var BREAKPOINTS = [
+    ["small", 991],
+    ["tablet", 786],
+    ["mobile", 576],
+  ];
+
+  /** @param {unknown} point @returns {WidgetPoint | null} */
+  function safePoint(point) {
+    if (!point || typeof point !== "object") return null;
+    var value = /** @type {Record<string, unknown>} */ (point);
+    /** @param {unknown} n */
+    var offset = function (n) {
+      var parsed = Math.round(Number(n));
+      return Number.isFinite(parsed) ? Math.min(500, Math.max(0, parsed)) : 24;
+    };
+    return {
+      side: value.side === "left" ? "left" : "right",
+      x: offset(value.x),
+      y: offset(value.y),
+    };
+  }
+
+  /**
+   * The floating button's place as CSS: `x` px from its side and `y` px from
+   * the bottom, overridden per breakpoint. Media queries run wide to narrow, so
+   * a size without its own value keeps the next larger one's.
+   * Legacy `data-position="bottom-left"` strings still work (top maps to bottom).
+   * @param {unknown} position
+   */
+  function positionCss(position) {
+    var base =
+      typeof position === "string"
+        ? { side: position.indexOf("left") !== -1 ? "left" : "right", x: 20, y: 20 }
+        : position;
+    /** @param {WidgetPoint} point */
+    var rule = function (point) {
+      var other = point.side === "left" ? "right" : "left";
+      return (
+        ".emm-trigger{" + point.side + ":max(" + point.x + "px,env(safe-area-inset-" + point.side + "));" +
+        other + ":auto;bottom:max(" + point.y + "px,env(safe-area-inset-bottom))}"
+      );
+    };
+    var css = rule(safePoint(base) || { side: "right", x: 20, y: 20 });
+    var record = /** @type {Record<string, unknown>} */ (base || {});
+    BREAKPOINTS.forEach(function (breakpoint) {
+      var point = safePoint(record[breakpoint[0]]);
+      if (point) css += "@media(max-width:" + breakpoint[1] + "px){" + rule(point) + "}";
+    });
+    return css;
   }
 
   /** @param {unknown} value @param {string[]} allowed @param {string} fallback */
@@ -220,11 +278,6 @@
         root.remove();
       };
     } else {
-      var position = allowedValue(
-        options.position,
-        ["bottom-right", "bottom-left", "top-right", "top-left"],
-        "bottom-right",
-      );
       var buttonStyle = allowedValue(
         options.buttonStyle,
         ["icon-text", "icon", "text"],
@@ -263,7 +316,7 @@
         '.emm-trigger{position:fixed;z-index:2147483000;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 20px;border:0;border-radius:999px;background:var(--emm-color);color:var(--emm-foreground);font:600 15px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.01em;box-shadow:0 10px 30px rgba(0,0,0,.2);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease,box-shadow .18s ease}' +
         ".emm-trigger:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,.24)}.emm-trigger:active{transform:translateY(0) scale(.98)}.emm-trigger:focus-visible,.emm-close:focus-visible{outline:3px solid color-mix(in srgb,var(--emm-color),white 35%);outline-offset:3px}" +
         ".emm-trigger--icon{width:56px;height:56px;min-height:56px;padding:0}.emm-trigger--text svg{display:none}.emm-trigger--icon span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
-        ".emm-trigger--bottom-right{right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom))}.emm-trigger--bottom-left{left:max(20px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom))}.emm-trigger--top-right{right:max(20px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top))}.emm-trigger--top-left{left:max(20px,env(safe-area-inset-left));top:max(20px,env(safe-area-inset-top))}" +
+        positionCss(options.position) +
         '.emm-overlay{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:32px;background:rgba(9,9,11,.62);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:contain}.emm-overlay[hidden]{display:none}.emm-dialog{position:relative;width:min(1120px,100%);height:min(820px,calc(100vh - 64px));height:min(820px,calc(100dvh - 64px));overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 28px 90px rgba(0,0,0,.28)}' +
         ".emm-overlay--fullscreen{padding:0}" +
         ".emm-dialog--side-panel{position:absolute;top:0;right:0;width:min(620px,100%);height:100%;height:100dvh;border-radius:0;box-shadow:-24px 0 70px rgba(0,0,0,.24)}.emm-dialog--fullscreen{width:100%;height:100%;border-radius:0;box-shadow:none;opacity:0}" +
@@ -299,11 +352,7 @@
       if (mode === "floating") {
         triggerButton = document.createElement("button");
         triggerButton.type = "button";
-        triggerButton.className =
-          "emm-trigger emm-trigger--" +
-          position +
-          " emm-trigger--" +
-          buttonStyle;
+        triggerButton.className = "emm-trigger emm-trigger--" + buttonStyle;
         triggerButton.style.setProperty("--emm-color", color);
         triggerButton.style.setProperty("--emm-foreground", foreground);
         triggerButton.setAttribute("aria-haspopup", "dialog");
@@ -704,8 +753,62 @@
   };
   bookingWindow.EmmBookingWidget.mount = mount;
 
+  /**
+   * `<script src=".../booking-widget.js" data-key="business-slug" async>`: every
+   * option is saved in the dashboard, so it is fetched instead of read from
+   * attributes, and saved changes reach the website without new code.
+   * @param {HTMLScriptElement} script
+   */
+  function mountFromKey(script) {
+    var key = script.dataset.key || "";
+    var origin = new URL(script.src).origin;
+    fetch(
+      origin +
+        "/api/v1/public/businesses/" +
+        encodeURIComponent(key) +
+        "/widget",
+      { credentials: "omit" },
+    )
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (config) {
+        if (!config) return;
+        var run = function () {
+          try {
+            mount({
+              business: key,
+              location: config.locationSlug || undefined,
+              mode: config.mode,
+              position: config.position,
+              buttonText: config.buttonText,
+              buttonStyle: config.buttonStyle,
+              color: config.color,
+              opening: config.opening,
+              height: config.height,
+              maxWidth: config.maxWidth + "px",
+              title: config.title,
+              script: script,
+              scriptUrl: script.src,
+            });
+          } catch (error) {
+            console.error(error);
+          }
+        };
+        if (document.body) run();
+        else document.addEventListener("DOMContentLoaded", run, { once: true });
+      })
+      .catch(function (error) {
+        console.error("Emm Booking: settings could not load.", error);
+      });
+  }
+
   function autoMount() {
     if (!installerScript || installerScript.dataset.auto === "false") return;
+    if (installerScript.dataset.key) {
+      mountFromKey(installerScript);
+      return;
+    }
     var business = installerScript.dataset.business;
     if (!business) return;
     try {
@@ -742,6 +845,7 @@
 
   if (
     installerScript &&
+    !installerScript.dataset.key &&
     installerScript.dataset.mode !== "embed" &&
     !document.body &&
     document.readyState === "loading"

@@ -732,6 +732,9 @@ model BusinessSettings {
   /// and that site's origin. Null until the widget is installed somewhere.
   widgetSeenAt               DateTime?
   widgetSeenOrigin           String?
+  /// Booking widget display settings, parsed by `lib/public-booking/widgetConfig`.
+  /// NULL means the defaults.
+  widgetConfig               Json?
   updatedAt                  DateTime              @updatedAt
 }
 
