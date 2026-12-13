@@ -20,8 +20,15 @@ import {
   type LocationFormValue,
 } from "./LocationFields";
 
-export function NewLocationDialog() {
-  const [open, setOpen] = useState(false);
+/** Renders its own button, or none when the caller controls `open` (e.g. from the location switcher). */
+export function NewLocationDialog(props: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = props.open !== undefined;
+  const open = controlled ? props.open! : ownOpen;
+  const setOpen = props.onOpenChange ?? setOwnOpen;
   const [saving, setSaving] = useState(false);
   const [value, setValue] = useState<LocationFormValue>(EMPTY_LOCATION);
   const router = useRouter();
@@ -52,10 +59,12 @@ export function NewLocationDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
-        <Plus className="size-4" />
-        Nova lokacija
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger render={<Button />}>
+          <Plus className="size-4" />
+          Nova lokacija
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nova lokacija</DialogTitle>
@@ -68,7 +77,7 @@ export function NewLocationDialog() {
           value={value}
           onChange={(next) => setValue((current) => ({ ...current, ...next }))}
         />
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
             Odustani
           </Button>

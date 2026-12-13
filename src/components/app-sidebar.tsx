@@ -138,6 +138,7 @@ export function AppSidebar({
           businessName={businessName ?? "Poslovanje"}
           locations={locations}
           canUseAll={canUseAllLocations}
+          canCreate={capabilities.canCreateLocations}
         />
         <CommandPaletteTrigger />
       </SidebarHeader>

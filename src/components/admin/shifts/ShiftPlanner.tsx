@@ -1773,7 +1773,7 @@ function ShiftEditDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button
             type="button"
             variant="ghost"
@@ -1858,7 +1858,7 @@ function ShiftDeleteDialog({
             </Select>
           </div>
         )}
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button
             type="button"
             variant="ghost"
@@ -2233,7 +2233,7 @@ function BulkShiftDeleteDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button
             type="button"
             variant="ghost"
@@ -2756,7 +2756,7 @@ function PresetPanel({
               ))}
             </ul>
           )}
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setSyncPrompt(null)}

@@ -59,7 +59,7 @@ export function DeleteClientButton({
             njihovi kontaktni podaci ostaju sačuvani kao poslovna evidencija.
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button
             variant="outline"
             onClick={() => setOpen(false)}

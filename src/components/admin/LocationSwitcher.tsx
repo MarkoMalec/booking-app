@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, Check, ChevronsUpDown, MapPin } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, MapPin, Plus } from "lucide-react";
+import { NewLocationDialog } from "~/components/admin/locations/NewLocationDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,13 +28,16 @@ export function LocationSwitcher({
   businessName,
   locations,
   canUseAll,
+  canCreate,
 }: {
   businessSlug: string;
   businessName: string;
   locations: LocationOption[];
   canUseAll: boolean;
+  canCreate: boolean;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
+  const [creating, setCreating] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const segments = pathname.split("/").filter(Boolean);
@@ -98,8 +103,27 @@ export function LocationSwitcher({
             )}
           </DropdownMenuItem>
         ))}
+        {canCreate && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenMobile(false);
+                setCreating(true);
+              }}
+            >
+              <span className="flex size-5 items-center justify-center rounded-md border border-dashed border-current/40">
+                <Plus className="size-3.5" />
+              </span>
+              <span className="flex-1">Dodaj lokaciju</span>
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
         </DropdownMenu>
+        {canCreate && (
+          <NewLocationDialog open={creating} onOpenChange={setCreating} />
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );

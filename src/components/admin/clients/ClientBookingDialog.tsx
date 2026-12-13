@@ -377,7 +377,7 @@ export function ClientBookingDialog({
             />
           </Field>
         </div>
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
             Zatvori
           </Button>

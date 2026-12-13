@@ -896,7 +896,7 @@ export function ServiceCatalog({
               </p>
             </div>
           )}
-          <DialogFooter className="gap-2 sm:justify-between sm:gap-0">
+          <DialogFooter className="sm:justify-between">
             {editingCategory ? (
               <Button
                 variant={confirmCategoryDelete ? "destructive" : "ghost"}
@@ -985,7 +985,7 @@ export function ServiceCatalog({
               </Label>
             </div>
           )}
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setArchiving(null)}

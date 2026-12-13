@@ -71,8 +71,8 @@ export function OccupancyChart({
           interval={0}
           tickLine={false}
           axisLine={false}
-          tickMargin={6}
-          height={30}
+          tickMargin={4}
+          height={36}
           tick={({ x, y, index }) => (
             <DayTick x={x} y={y} index={index} days={days} />
           )}
@@ -100,6 +100,7 @@ export function OccupancyChart({
           maxBarSize={28}
           minPointSize={2}
           isAnimationActive={false}
+          background={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 4 }}
         >
           {rows.map((day) => (
             <Cell key={day.date} fill={barFill(day, hasCapacity)} />
@@ -125,8 +126,9 @@ function barFill(day: LoadRow, hasCapacity: boolean) {
 }
 
 /**
- * Weekday over date, both tiny: fourteen columns have to survive a phone, and
- * "pon" alone would leave the reader counting days to find next Thursday.
+ * The date on every column, the weekday only where the eye needs an anchor
+ * (today and each Monday): fourteen "pon/uto/sri" labels do not fit a
+ * sidebar-width card, and the tooltip names every day in full anyway.
  */
 function DayTick({
   x,
@@ -141,6 +143,7 @@ function DayTick({
 }) {
   const day = days[index ?? 0];
   if (!day) return <g />;
+  const anchor = day.isToday || day.weekday.startsWith("pon");
 
   return (
     <text
@@ -148,7 +151,7 @@ function DayTick({
       y={y}
       textAnchor="middle"
       className={cn(
-        "text-xs",
+        "text-[11px] tabular-nums",
         day.isToday
           ? "fill-primary font-semibold"
           : day.isClosed
@@ -157,15 +160,13 @@ function DayTick({
       )}
     >
       <tspan x={x} dy="0.9em">
-        {day.weekday}
-      </tspan>
-      <tspan
-        x={x}
-        dy="1.15em"
-        className={day.isToday ? undefined : "opacity-70"}
-      >
         {day.dayNumber}
       </tspan>
+      {anchor && (
+        <tspan x={x} dy="1.25em" className="text-[10px]">
+          {day.isToday ? "danas" : day.weekday}
+        </tspan>
+      )}
     </text>
   );
 }

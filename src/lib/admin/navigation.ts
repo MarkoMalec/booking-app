@@ -47,6 +47,7 @@ export type NavCapabilities = {
   canManageServices: boolean;
   canManageBusinessSettings: boolean;
   canManageLocations: boolean;
+  canCreateLocations: boolean;
   canManagePermissions: boolean;
   canManageTransfers: boolean;
 };

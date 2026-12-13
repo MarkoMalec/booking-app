@@ -825,7 +825,7 @@ export function AbsenceOverview({
               </div>
             </div>
           )}
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="sm:justify-between">
             <div>
               {form?.id && (
                 <Button

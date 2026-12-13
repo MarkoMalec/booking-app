@@ -205,7 +205,7 @@ export function WaitlistSlotDialog({
           </label>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={working !== null}>
             Zatvori
           </Button>

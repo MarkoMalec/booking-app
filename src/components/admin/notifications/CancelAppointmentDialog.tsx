@@ -200,7 +200,7 @@ export function CancelAppointmentDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button variant="outline" disabled={working} onClick={onClose}>
             Odustani
           </Button>

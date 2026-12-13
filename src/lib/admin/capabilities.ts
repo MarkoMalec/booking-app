@@ -38,6 +38,7 @@ export function navCapabilities(context: DashboardContext): NavCapabilities {
     canManageLocations:
       atAnyLocation(PERMISSIONS.LOCATION_SETTINGS_MANAGE) ||
       forBusiness(PERMISSIONS.LOCATIONS_CREATE),
+    canCreateLocations: forBusiness(PERMISSIONS.LOCATIONS_CREATE),
     canManagePermissions: atAnyLocation(PERMISSIONS.PERMISSIONS_MANAGE),
     canManageTransfers: atAnyLocation(PERMISSIONS.TRANSFERS_CREATE),
   };
