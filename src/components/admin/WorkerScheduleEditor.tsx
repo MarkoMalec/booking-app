@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useAdminPath } from "~/lib/admin/useAdminPath";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -185,15 +184,20 @@ function isInvalidException(exception: WorkerException): boolean {
 
 export function WorkerScheduleEditor({
   initialWorker,
+  locationId,
+  plannerHref,
   plannerManaged = false,
   openingHours = NO_OPENING_HOURS,
 }: {
   initialWorker: WorkerScheduleValue;
+  /** Which location's schedule this is; needed in "Sve lokacije". */
+  locationId: string;
+  /** The shift planner of that location. */
+  plannerHref: string;
   plannerManaged?: boolean;
   /** Location opening hours; shifts are shown clipped to them. */
   openingHours?: OpeningHour[];
 }) {
-  const scopedAdminPath = useAdminPath();
   const [worker, setWorker] = useState(() => cloneSchedule(initialWorker));
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     JSON.stringify(initialWorker),
@@ -316,7 +320,7 @@ export function WorkerScheduleEditor({
     setSaving(true);
     try {
       const response = await fetch(
-        `/api/admin/scheduling/workers/${worker.id}`,
+        `/api/admin/scheduling/workers/${worker.id}?locationId=${locationId}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -379,7 +383,11 @@ export function WorkerScheduleEditor({
                 </p>
               </div>
             </div>
-            <Button className="w-full shrink-0 sm:w-auto" render={<Link href={`${scopedAdminPath("smjene")}?workerId=${worker.id}`} />} nativeButton={false}>
+            <Button
+              className="w-full shrink-0 sm:w-auto"
+              render={<Link href={`${plannerHref}?workerId=${worker.id}`} />}
+              nativeButton={false}
+            >
               Otvori planer <ArrowRight />
             </Button>
           </div>
@@ -396,7 +404,7 @@ export function WorkerScheduleEditor({
             </div>
             <div className="shrink-0 rounded-lg bg-muted/60 px-3 py-2 text-right">
               <p className="text-xs text-muted-foreground">Tjedno efektivno</p>
-              <p className="text-lg font-semibold leading-tight">
+              <p className="text-lg leading-tight font-semibold">
                 {formatHours(effectiveWeek.totalMinutes)}
               </p>
             </div>
@@ -406,7 +414,7 @@ export function WorkerScheduleEditor({
               const entries = effectiveWeek.byDay.get(day.id) ?? [];
               return (
                 <div key={day.id} className="rounded-xl bg-muted/45 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     {day.label}
                   </p>
                   {entries.length ? (
@@ -455,7 +463,7 @@ export function WorkerScheduleEditor({
           }
         />
 
-        <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm dark:ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:ring-white/10">
           <p className="text-sm text-muted-foreground sm:pl-2">
             {hasInvalidRanges
               ? "Neki vremenski rasponi nisu ispravni."
@@ -927,7 +935,11 @@ function ShiftRecurrenceEditor({
                     }
                   : { recurrenceKind },
               );
-            }} items={[{ value: "WEEKLY", label: <>Tjedno, na ovaj dan</> }, { value: "DAILY", label: <>Svaki broj dana</> }]}
+            }}
+            items={[
+              { value: "WEEKLY", label: <>Tjedno, na ovaj dan</> },
+              { value: "DAILY", label: <>Svaki broj dana</> },
+            ]}
           >
             <SelectTrigger>
               <SelectValue />
@@ -1151,7 +1163,13 @@ function AbsenceEditor({
                     value={exception.type}
                     onValueChange={(type: WorkerException["type"]) =>
                       update(index, { type })
-                    } items={[{ value: "VACATION", label: <>Godišnji odmor</> }, { value: "SICKNESS", label: <>Bolovanje</> }, { value: "TIME_OFF", label: <>Slobodno</> }, { value: "TRAINING", label: <>Edukacija</> }]}
+                    }
+                    items={[
+                      { value: "VACATION", label: <>Godišnji odmor</> },
+                      { value: "SICKNESS", label: <>Bolovanje</> },
+                      { value: "TIME_OFF", label: <>Slobodno</> },
+                      { value: "TRAINING", label: <>Edukacija</> },
+                    ]}
                   >
                     <SelectTrigger>
                       <SelectValue />

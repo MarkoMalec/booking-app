@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { WorkerServicesEditor } from "~/components/admin/WorkerServicesEditor";
-import { getWorkerServiceAssignments } from "~/lib/admin/getWorkerDetail";
+import { WorkerLocationPicker } from "~/components/admin/WorkerLocationPicker";
+import {
+  getWorkerServiceAssignments,
+  resolveWorkerTabLocation,
+} from "~/lib/admin/getWorkerDetail";
 import { prisma } from "~/lib/prisma";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -8,12 +12,18 @@ import { getDashboardPageContext } from "~/lib/location/context";
 
 export default async function UslugeTab({
   params,
+  searchParams,
 }: {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<{ lokacija?: string }>;
 }) {
   const { userId } = await params;
   const context = await getDashboardPageContext();
-  const location = context.activeLocation;
+  const { location, choices } = await resolveWorkerTabLocation(
+    context,
+    userId,
+    (await searchParams).lokacija,
+  );
   if (
     !location ||
     !hasPermission(context.actor, PERMISSIONS.WORKERS_MANAGE, {
@@ -53,33 +63,38 @@ export default async function UslugeTab({
     user.workerProfile.services.map((entry) => [entry.serviceId, entry]),
   );
   return (
-    <WorkerServicesEditor
-      workerId={user.workerProfile.id}
-      currency={settings.currency}
-      canManageBookingIntervals={hasPermission(
-        context.actor,
-        PERMISSIONS.BOOKING_INTERVALS_MANAGE,
-        { businessId, locationId: location.id },
-      )}
-      services={services.map((service) => ({
-        id: service.id,
-        name: service.name,
-        categoryName: service.category?.name ?? null,
-        defaultDuration:
-          service.locations[0]?.durationOverride ?? service.duration,
-        price: service.locations[0]?.priceOverride ?? service.price,
-        enabled: assignments.has(service.id),
-        customDuration: assignments.get(service.id)?.customDuration ?? null,
-        customPrice: assignments.get(service.id)?.customPrice ?? null,
-        defaultSlotIntervalMinutes:
-          service.locations[0]?.slotIntervalMinutes ??
-          locationSettings.slotIntervalMinutes,
-        slotIntervalMinutes:
-          assignments.get(service.id)?.locationSettings[0]
-            ?.slotIntervalMinutes ?? null,
-        unattendedOffsetMinutes: service.unattendedOffsetMinutes,
-        unattendedDurationMinutes: service.unattendedDurationMinutes,
-      }))}
-    />
+    <div className="space-y-4">
+      <WorkerLocationPicker choices={choices} activeId={location.id} />
+      <WorkerServicesEditor
+        key={location.id}
+        workerId={user.workerProfile.id}
+        locationId={location.id}
+        currency={settings.currency}
+        canManageBookingIntervals={hasPermission(
+          context.actor,
+          PERMISSIONS.BOOKING_INTERVALS_MANAGE,
+          { businessId, locationId: location.id },
+        )}
+        services={services.map((service) => ({
+          id: service.id,
+          name: service.name,
+          categoryName: service.category?.name ?? null,
+          defaultDuration:
+            service.locations[0]?.durationOverride ?? service.duration,
+          price: service.locations[0]?.priceOverride ?? service.price,
+          enabled: assignments.has(service.id),
+          customDuration: assignments.get(service.id)?.customDuration ?? null,
+          customPrice: assignments.get(service.id)?.customPrice ?? null,
+          defaultSlotIntervalMinutes:
+            service.locations[0]?.slotIntervalMinutes ??
+            locationSettings.slotIntervalMinutes,
+          slotIntervalMinutes:
+            assignments.get(service.id)?.locationSettings[0]
+              ?.slotIntervalMinutes ?? null,
+          unattendedOffsetMinutes: service.unattendedOffsetMinutes,
+          unattendedDurationMinutes: service.unattendedDurationMinutes,
+        }))}
+      />
+    </div>
   );
 }

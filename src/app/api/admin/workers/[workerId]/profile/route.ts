@@ -9,7 +9,10 @@ import { PERMISSIONS } from "~/lib/authorization/permissions";
 type Context = { params: Promise<{ workerId: string }> };
 
 export async function PUT(request: NextRequest, context: Context) {
-  const access = await requireLocationPermission(PERMISSIONS.WORKERS_MANAGE);
+  const access = await requireLocationPermission(
+    PERMISSIONS.WORKERS_MANAGE,
+    request.nextUrl.searchParams.get("locationId"),
+  );
   if (!access.ok) return access.response;
   const workerId = Number((await context.params).workerId);
   if (!Number.isInteger(workerId) || workerId <= 0)

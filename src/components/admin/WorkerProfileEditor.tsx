@@ -36,10 +36,16 @@ type WorkerProfileValue = {
 
 export function WorkerProfileEditor({
   workerId,
+  locationId,
+  canRemoveFromLocation,
   initialValue,
   canManageAccount,
 }: {
   workerId: number;
+  /** The location whose permission covers this edit; needed in "Sve lokacije". */
+  locationId: string;
+  /** Off in "Sve lokacije", where "this location" would be ambiguous. */
+  canRemoveFromLocation: boolean;
   initialValue: WorkerProfileValue;
   canManageAccount: boolean;
 }) {
@@ -52,11 +58,14 @@ export function WorkerProfileEditor({
   const save = async () => {
     setSaving(true);
     try {
-      const response = await fetch(`/api/admin/workers/${workerId}/profile`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(value),
-      });
+      const response = await fetch(
+        `/api/admin/workers/${workerId}/profile?locationId=${locationId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(value),
+        },
+      );
       const body = (await response.json()) as { error?: string };
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje nije uspjelo.");
@@ -197,16 +206,18 @@ export function WorkerProfileEditor({
         </Card>
       )}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between lg:col-span-2">
-        <Button
-          variant="outline"
-          className="text-destructive hover:text-destructive"
-          onClick={() => setConfirmRemove(true)}
-          disabled={saving || removing}
-        >
-          {removing ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
-          Ukloni s lokacije
-        </Button>
-        <Button onClick={save} disabled={saving}>
+        {canRemoveFromLocation && (
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setConfirmRemove(true)}
+            disabled={saving || removing}
+          >
+            {removing ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+            Ukloni s lokacije
+          </Button>
+        )}
+        <Button onClick={save} disabled={saving} className="sm:ml-auto">
           {saving && <LoaderCircle className="animate-spin" />}Spremi profil
         </Button>
       </div>

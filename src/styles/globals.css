@@ -542,9 +542,11 @@
     overflow-wrap: anywhere;
   }
 
-  /* …but not inside controls, code samples, or anything that scrolls on purpose. */
-  .dashboard-theme :is(input, textarea, select, pre, code),
-  [role="dialog"] :is(input, textarea, select, pre, code) {
+  /* …but not inside controls, code samples, or anything that scrolls on purpose.
+     Tables scroll sideways in their wrapper; "anywhere" would let auto layout
+     squeeze columns to one letter per line. */
+  .dashboard-theme :is(input, textarea, select, pre, code, table),
+  [role="dialog"] :is(input, textarea, select, pre, code, table) {
     overflow-wrap: normal;
   }
 

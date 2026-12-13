@@ -41,11 +41,14 @@ type ServiceOption = {
 
 export function WorkerServicesEditor({
   workerId,
+  locationId,
   services: initialServices,
   currency,
   canManageBookingIntervals,
 }: {
   workerId: number;
+  /** Which location's services this is; needed in "Sve lokacije". */
+  locationId: string;
   services: ServiceOption[];
   currency: string;
   canManageBookingIntervals: boolean;
@@ -62,25 +65,28 @@ export function WorkerServicesEditor({
   const save = async () => {
     setSaving(true);
     try {
-      const response = await fetch(`/api/admin/workers/${workerId}/services`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          services: services.map((service) => ({
-            serviceId: service.id,
-            enabled: service.enabled,
-            customDuration: service.enabled ? service.customDuration : null,
-            customPrice: service.enabled ? service.customPrice : null,
-            ...(canManageBookingIntervals
-              ? {
-                  slotIntervalMinutes: service.enabled
-                    ? service.slotIntervalMinutes
-                    : null,
-                }
-              : {}),
-          })),
-        }),
-      });
+      const response = await fetch(
+        `/api/admin/workers/${workerId}/services?locationId=${locationId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            services: services.map((service) => ({
+              serviceId: service.id,
+              enabled: service.enabled,
+              customDuration: service.enabled ? service.customDuration : null,
+              customPrice: service.enabled ? service.customPrice : null,
+              ...(canManageBookingIntervals
+                ? {
+                    slotIntervalMinutes: service.enabled
+                      ? service.slotIntervalMinutes
+                      : null,
+                  }
+                : {}),
+            })),
+          }),
+        },
+      );
       const body = (await response.json()) as { error?: string };
       if (!response.ok)
         throw new Error(body.error ?? "Spremanje nije uspjelo.");

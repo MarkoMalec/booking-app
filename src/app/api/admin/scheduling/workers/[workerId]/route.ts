@@ -65,7 +65,10 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
-  const access = await requireLocationPermission(PERMISSIONS.SCHEDULES_MANAGE);
+  const access = await requireLocationPermission(
+    PERMISSIONS.SCHEDULES_MANAGE,
+    request.nextUrl.searchParams.get("locationId"),
+  );
   if (!access.ok) return access.response;
   const workerId = parseWorkerId((await context.params).workerId);
   if (!workerId)

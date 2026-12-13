@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { CalendarRange } from "lucide-react";
 import { WorkerScheduleEditor } from "~/components/admin/WorkerScheduleEditor";
 import { Button } from "~/components/ui/button";
-import { getWorkerSchedule } from "~/lib/admin/getWorkerDetail";
+import { WorkerLocationPicker } from "~/components/admin/WorkerLocationPicker";
+import {
+  getWorkerSchedule,
+  resolveWorkerTabLocation,
+} from "~/lib/admin/getWorkerDetail";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
 import { getDashboardPageContext } from "~/lib/location/context";
@@ -12,12 +16,18 @@ import { prisma } from "~/lib/prisma";
 
 export default async function WorkerSchedulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<{ lokacija?: string }>;
 }) {
   const { userId } = await params;
   const context = await getDashboardPageContext();
-  const location = context.activeLocation;
+  const { location, choices } = await resolveWorkerTabLocation(
+    context,
+    userId,
+    (await searchParams).lokacija,
+  );
   if (
     !location ||
     !hasPermission(context.actor, PERMISSIONS.SCHEDULES_MANAGE, {
@@ -56,11 +66,22 @@ export default async function WorkerSchedulePage({
             smjena.
           </p>
         </div>
-        <Button variant="outline" className="w-full shrink-0 sm:w-auto" render={<Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`} />} nativeButton={false}>
+        <Button
+          variant="outline"
+          className="w-full shrink-0 sm:w-auto"
+          render={
+            <Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`} />
+          }
+          nativeButton={false}
+        >
           <CalendarRange /> Pregled svih odsutnosti
         </Button>
       </div>
+      <WorkerLocationPicker choices={choices} activeId={location.id} />
       <WorkerScheduleEditor
+        key={location.id}
+        locationId={location.id}
+        plannerHref={`${adminBase}/smjene`}
         plannerManaged
         openingHours={openingHours}
         initialWorker={{

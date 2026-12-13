@@ -1,6 +1,10 @@
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "~/lib/prisma";
+import type {
+  DashboardContext,
+  DashboardLocation,
+} from "~/lib/location/context";
 
 function workerUserWhere(
   businessId: string,
@@ -207,4 +211,50 @@ export const getWorkerServiceAssignments = cache(
         },
       },
     }),
+);
+
+/**
+ * The location a worker tab edits. A chosen location is used as is; in
+ * "Sve lokacije" it is one of the worker's own: `?lokacija=` or the primary.
+ * `choices` lists the worker's locations only in "Sve lokacije".
+ */
+export const resolveWorkerTabLocation = cache(
+  async (
+    context: DashboardContext,
+    userId: string,
+    requestedSlug?: string,
+  ): Promise<{
+    location: DashboardLocation | null;
+    choices: DashboardLocation[];
+  }> => {
+    if (context.activeLocation)
+      return { location: context.activeLocation, choices: [] };
+    const now = new Date();
+    const assignments = await prisma.workerLocationAssignment.findMany({
+      where: {
+        businessId: context.business.id,
+        worker: { userId },
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+      },
+      orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
+      select: { locationId: true },
+    });
+    const choices = context.locations.filter((location) =>
+      assignments.some((entry) => entry.locationId === location.id),
+    );
+    // Primary assignment first, so it is the default.
+    choices.sort(
+      (a, b) =>
+        assignments.findIndex((entry) => entry.locationId === a.id) -
+        assignments.findIndex((entry) => entry.locationId === b.id),
+    );
+    return {
+      location:
+        choices.find((location) => location.slug === requestedSlug) ??
+        choices[0] ??
+        null,
+      choices,
+    };
+  },
 );

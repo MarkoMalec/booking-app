@@ -6,7 +6,10 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { adminPath } from "~/lib/admin/routes";
 import { WorkerDetailNav } from "~/components/admin/WorkerDetailNav";
-import { getWorkerSummary } from "~/lib/admin/getWorkerDetail";
+import {
+  getWorkerSummary,
+  resolveWorkerTabLocation,
+} from "~/lib/admin/getWorkerDetail";
 import { getDashboardPageContext } from "~/lib/location/context";
 import { hasPermission } from "~/lib/authorization/check";
 import { PERMISSIONS } from "~/lib/authorization/permissions";
@@ -46,12 +49,14 @@ const UserLayout = async ({
   const targetIsElevated =
     membership?.businessRole === "OWNER" ||
     membership?.locationMemberships.some((entry) => entry.role === "MANAGER");
+  // In "Sve lokacije" the tabs act on one of the worker's own locations.
+  const { location } = await resolveWorkerTabLocation(context, userId);
   const resource = {
     businessId: context.business.id,
-    locationId: context.activeLocation?.id,
+    locationId: location?.id,
   };
   const canManageProfile =
-    !!context.activeLocation &&
+    !!location &&
     hasPermission(context.actor, PERMISSIONS.WORKERS_MANAGE, resource) &&
     (context.actor.businessRole === "OWNER" || !targetIsElevated);
   return (
@@ -87,7 +92,7 @@ const UserLayout = async ({
           />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Tim › Djelatnici
           </p>
           <h1 className="mt-0.5 truncate text-2xl font-semibold tracking-tight">
@@ -109,20 +114,28 @@ const UserLayout = async ({
           </p>
         </div>
         {canManageProfile && (
-          <Button variant="outline" render={<Link href={adminPath(
-                                  context.business.slug,
-                                  context.activeLocation!.slug,
-                                  `djelatnici/${userId}/profil`,
-                                )} />} nativeButton={false}>
-                                Uredi profil
-                              </Button>
+          <Button
+            variant="outline"
+            render={
+              <Link
+                href={adminPath(
+                  context.business.slug,
+                  context.activeLocation?.slug ?? "all",
+                  `djelatnici/${userId}/profil`,
+                )}
+              />
+            }
+            nativeButton={false}
+          >
+            Uredi profil
+          </Button>
         )}
       </header>
       <WorkerDetailNav
         userId={userId}
         canManageProfile={canManageProfile}
         canManageSchedule={
-          !!context.activeLocation &&
+          !!location &&
           hasPermission(context.actor, PERMISSIONS.SCHEDULES_MANAGE, resource)
         }
       />
