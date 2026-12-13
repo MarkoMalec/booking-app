@@ -92,6 +92,5 @@ tests/public-booking/appearance.test.ts
 /public/assets/in-app-screenshots/waitlist-overview.png
 /public/assets/logo/sloth-1-*.svg
 /public/assets/logo/sloth-2-*.svg
-/public/assets/logo/sloth-3-white.svg
 /public/play.svg
 tsconfig.tsbuildinfo

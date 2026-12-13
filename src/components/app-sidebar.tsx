@@ -26,6 +26,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
+import Image from "next/image";
 
 export function AppSidebar({
   user,
@@ -117,8 +118,20 @@ export function AppSidebar({
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
-        <strong className="text-2xl">
-          sloth<span className="text-sidebar-accent">.</span>
+        <strong className="text-3xl my-2">
+          <span className="flex items-center gap-3">
+            <Image
+              src="/assets/logo/sloth-3-white.svg"
+              alt=""
+              width={38}
+              height={36}
+              priority
+            />
+            <span>
+              sloth
+              <span className="text-sidebar-accent">.</span>
+            </span>
+          </span>
         </strong>
         <LocationSwitcher
           businessSlug={businessSlug}
@@ -154,7 +167,11 @@ export function AppSidebar({
         {settings && (
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={settings.title} isActive={activeUrl === settings.url} render={<Link href={settings.url} />}>
+              <SidebarMenuButton
+                tooltip={settings.title}
+                isActive={activeUrl === settings.url}
+                render={<Link href={settings.url} />}
+              >
                 <settings.icon />
                 <span>{settings.title}</span>
               </SidebarMenuButton>
