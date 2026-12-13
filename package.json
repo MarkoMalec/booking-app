@@ -21,7 +21,7 @@
     "scheduler:sync": "npm --prefix ../react-scheduler run build && rsync -a --delete ../react-scheduler/dist/ node_modules/@sloth-scheduler/react/dist/",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
-    "test": "TS_NODE_TRANSPILE_ONLY=true node --test --loader ts-node/esm tests/**/*.test.ts",
+    "test": "TS_NODE_TRANSPILE_ONLY=true node --test --test-force-exit --loader ts-node/esm tests/**/*.test.ts",
     "test:db": "bash scripts/test-database.sh",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",

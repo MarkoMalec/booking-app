@@ -39,8 +39,9 @@ DATABASE_URL="$URL" DIRECT_URL="$URL" npx prisma migrate deploy >"$ROOT/migrate.
   || { cat "$ROOT/migrate.log"; exit 1; }
 
 echo "Running database suite"
+# One file at a time: every file shares this one database.
 TEST_DATABASE_URL="$URL" \
 DATABASE_URL="$URL" \
 DIRECT_URL="$URL" \
 TS_NODE_TRANSPILE_ONLY=true \
-  node --test --loader ts-node/esm tests/database/*.dbtest.ts
+  node --test --test-concurrency=1 --test-force-exit --loader ts-node/esm tests/database/*.dbtest.ts
