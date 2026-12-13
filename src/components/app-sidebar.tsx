@@ -12,6 +12,7 @@ import { SETUP_WIZARD_PATH } from "~/lib/setup-wizard/paths";
 import { NavUser } from "~/components/nav-user";
 import { CommandPaletteTrigger } from "~/components/admin/command-palette";
 import { MobileNavIsland } from "~/components/admin/MobileNavIsland";
+import { SlothWordmark } from "~/components/admin/SlothWordmark";
 import { resolveActiveNavUrl } from "~/lib/admin/routes";
 import {
   MOBILE_TAB_COUNT,
@@ -29,7 +30,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
-import Image from "next/image";
 
 export function AppSidebar({
   user,
@@ -138,21 +138,7 @@ export function AppSidebar({
       <Sidebar variant="inset" {...props}>
         <SidebarHeader>
           {/* On phones this is the "Više" sheet: a menu, so no logo. */}
-          <strong className="my-2 text-3xl max-lg:hidden">
-            <span className="flex items-center gap-3">
-              <Image
-                src="/assets/logo/sloth-3-white.svg"
-                alt=""
-                width={38}
-                height={36}
-                priority
-              />
-              <span>
-                sloth
-                <span className="text-sidebar-accent">.</span>
-              </span>
-            </span>
-          </strong>
+          <SlothWordmark className="my-2 gap-3 text-3xl max-lg:hidden" />
           <LocationSwitcher
             businessSlug={businessSlug}
             businessName={businessName ?? "Poslovanje"}

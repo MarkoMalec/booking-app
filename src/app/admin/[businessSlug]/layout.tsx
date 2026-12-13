@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { AppSidebar } from "~/components/app-sidebar";
+import { SlothWordmark } from "~/components/admin/SlothWordmark";
+import { adminPath } from "~/lib/admin/routes";
 import BreadcrumbNavigation from "~/lib/breadcrumbs";
 import { Separator } from "~/components/ui/separator";
 import {
@@ -114,7 +117,19 @@ export default async function BusinessDashboardLayout({
                       orientation="vertical"
                       className="h-4 shrink-0 max-lg:hidden"
                     />
-                    <BreadcrumbNavigation className="min-w-0 flex-1 max-lg:text-base max-lg:font-semibold lg:ml-5" />
+                    {/* Phones show the brand, linking home; the page names itself
+                        in its own header just below. */}
+                    <Link
+                      href={adminPath(
+                        context.business.slug,
+                        context.activeLocation?.slug ?? "all",
+                      )}
+                      aria-label="sloth — Pregled"
+                      className="flex-1 lg:hidden"
+                    >
+                      <SlothWordmark className="w-fit text-2xl text-primary" />
+                    </Link>
+                    <BreadcrumbNavigation className="min-w-0 flex-1 max-lg:hidden lg:ml-5" />
                     <CommandPaletteIconTrigger className="-mr-1 lg:hidden" />
                   </div>
                 </header>
