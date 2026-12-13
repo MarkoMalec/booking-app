@@ -108,8 +108,8 @@ export default async function BusinessDashboardLayout({
                 }
               />
               <SidebarInset className="max-w-full min-w-0 overflow-hidden">
-                {/* Phones: a quiet app bar with the page title and search;
-                    navigation lives in the island at the bottom. */}
+                {/* Phones: a quiet app bar with the logo and search; navigation
+                    lives in the island at the bottom. */}
                 <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-border/60 bg-background pt-[env(safe-area-inset-top)] lg:h-16 lg:border-b-0 lg:bg-transparent lg:pt-0">
                   <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
                     <SidebarTrigger className="-ml-1 size-7 shrink-0 max-lg:hidden" />

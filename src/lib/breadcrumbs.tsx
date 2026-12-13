@@ -46,17 +46,17 @@ const BreadcrumbNavigation = ({ className }: { className?: string }) => {
 
   return (
     <Breadcrumb className={cn("min-w-0", className)}>
-      {/* On phones only the current page shows, so the header never overflows. */}
+      {/* Desktop only: phones show the logo in the app bar instead. */}
       <BreadcrumbList className="min-w-0 flex-nowrap">
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
           return (
             <BreadcrumbItem
               key={`${crumb.label}-${index}`}
-              className={cn("min-w-0", !isLast && "hidden sm:inline-flex")}
+              className="min-w-0"
             >
               {index > 0 && (
-                <BreadcrumbSeparator className="hidden shrink-0 sm:block" />
+                <BreadcrumbSeparator className="shrink-0" />
               )}
               {isLast ? (
                 <span
