@@ -34,12 +34,41 @@ export type EmailVerificationData = {
   imageUrl?: string;
 };
 
+/** The words of a Sloth account e-mail; the design is shared. */
+type AccountEmailCopy = {
+  subject: string;
+  preview: string;
+  eyebrow: string;
+  heading: string;
+  lede: string;
+  body: string;
+  button: string;
+  note: string;
+  noteDetail: string;
+  footer: string;
+};
+
+const VERIFICATION_COPY: AccountEmailCopy = {
+  subject: SUBJECT,
+  preview: "Potvrdite email adresu i dovršite postavljanje svog Sloth računa.",
+  eyebrow: "Dobro došli u Sloth",
+  heading: "Još samo jedan klik.",
+  lede: "Potvrdite adresu i znat ćemo da važne obavijesti stižu na pravo mjesto.",
+  body: "Vaš račun je spreman i možete odmah početi. Kliknite na gumb kako biste potvrdili da je ova email adresa zaista vaša.",
+  button: "Potvrdi email adresu",
+  note: "Poveznica vrijedi 24 sata.",
+  noteDetail: "Ako niste otvorili račun, ovu poruku možete mirno zanemariti.",
+  footer: "Ova poruka poslana je jer je ovom adresom otvoren Sloth račun.",
+};
+
 function VerificationHero({
   theme,
   imageUrl,
+  copy,
 }: {
   theme: EmailTheme;
   imageUrl?: string;
+  copy: AccountEmailCopy;
 }) {
   return (
     <tr>
@@ -100,7 +129,7 @@ function VerificationHero({
                     color: "#D86F3D",
                   }}
                 >
-                  Dobro došli u Sloth
+                  {copy.eyebrow}
                 </span>
                 <h1
                   className="sl-heading"
@@ -114,7 +143,7 @@ function VerificationHero({
                     color: "#F3ECDD",
                   }}
                 >
-                  Još samo jedan klik.
+                  {copy.heading}
                 </h1>
                 <p
                   className="sl-account-lede"
@@ -126,8 +155,7 @@ function VerificationHero({
                     color: "#B8CAC2",
                   }}
                 >
-                  Potvrdite adresu i znat ćemo da važne obavijesti stižu na
-                  pravo mjesto.
+                  {copy.lede}
                 </p>
               </td>
               {imageUrl ? (
@@ -168,7 +196,13 @@ function VerificationHero({
   );
 }
 
-function AccountFooter({ theme }: { theme: EmailTheme }) {
+function AccountFooter({
+  theme,
+  copy,
+}: {
+  theme: EmailTheme;
+  copy: AccountEmailCopy;
+}) {
   return (
     <tr>
       <td
@@ -198,18 +232,23 @@ function AccountFooter({ theme }: { theme: EmailTheme }) {
             color: "#9AA69F",
           }}
         >
-          Ova poruka poslana je jer je ovom adresom otvoren Sloth račun.
+          {copy.footer}
         </p>
       </td>
     </tr>
   );
 }
 
-export function EmailVerificationEmail({
+export function EmailVerificationEmail(data: EmailVerificationData) {
+  return <AccountEmail {...data} copy={VERIFICATION_COPY} />;
+}
+
+function AccountEmail({
   name,
   url,
   imageUrl,
-}: EmailVerificationData) {
+  copy,
+}: EmailVerificationData & { copy: AccountEmailCopy }) {
   const firstName = name.trim().split(/\s+/)[0] ?? "";
   const greeting = firstName ? `Bok ${firstName},` : "Bok,";
   const theme = ACCOUNT_EMAIL_THEME;
@@ -217,11 +256,11 @@ export function EmailVerificationEmail({
   return (
     <EmailDocument
       theme={theme}
-      title={SUBJECT}
-      preview="Potvrdite email adresu i dovršite postavljanje svog Sloth računa."
+      title={copy.subject}
+      preview={copy.preview}
     >
       <CardShell theme={theme}>
-        <VerificationHero theme={theme} imageUrl={imageUrl} />
+        <VerificationHero theme={theme} imageUrl={imageUrl} copy={copy} />
         <CardBody theme={theme}>
           <p
             style={{
@@ -244,8 +283,7 @@ export function EmailVerificationEmail({
               color: "#3E5248",
             }}
           >
-            Vaš račun je spreman i možete odmah početi. Kliknite na gumb kako
-            biste potvrdili da je ova email adresa zaista vaša.
+            {copy.body}
           </p>
 
           <table
@@ -260,7 +298,7 @@ export function EmailVerificationEmail({
               <tr>
                 <td style={{ padding: "25px 0" }}>
                   <ActionButton theme={theme} href={url}>
-                    Potvrdi email adresu
+                    {copy.button}
                   </ActionButton>
                 </td>
               </tr>
@@ -293,7 +331,7 @@ export function EmailVerificationEmail({
                       color: "#183126",
                     }}
                   >
-                    Poveznica vrijedi 24 sata.
+                    {copy.note}
                   </span>
                   <span
                     style={{
@@ -305,8 +343,7 @@ export function EmailVerificationEmail({
                       color: "#5C7066",
                     }}
                   >
-                    Ako niste otvorili račun, ovu poruku možete mirno
-                    zanemariti.
+                    {copy.noteDetail}
                   </span>
                 </td>
               </tr>
@@ -331,7 +368,7 @@ export function EmailVerificationEmail({
         </CardBody>
       </CardShell>
       <Spacer height={3} />
-      <AccountFooter theme={theme} />
+      <AccountFooter theme={theme} copy={copy} />
     </EmailDocument>
   );
 }
@@ -357,6 +394,61 @@ export function renderEmailVerification(data: EmailVerificationData): {
       "",
       "Poveznica vrijedi 24 sata.",
       "Ako niste otvorili račun, ovu poruku možete zanemariti.",
+      "",
+      "Sloth · sustav za online rezervacije",
+    ].join("\n"),
+  };
+}
+
+export type WorkerInvitationEmailData = {
+  url: string;
+  imageUrl?: string;
+  /** Pre-filled by the inviter; may be empty. */
+  name: string;
+  inviter: string;
+  businessName: string;
+  locationName: string;
+};
+
+export function renderWorkerInvitation(data: WorkerInvitationEmailData): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const copy: AccountEmailCopy = {
+    subject: `Pozivnica za tim: ${data.businessName}`,
+    preview: `${data.inviter} vas poziva da se pridružite timu ${data.businessName}.`,
+    eyebrow: "Pozivnica za tim",
+    heading: `Pridružite se timu ${data.businessName}.`,
+    lede: `Lokacija: ${data.locationName}`,
+    body: `${data.inviter} vas poziva da se pridružite timu ${data.businessName} u Slothu. Postavite lozinku i odmah ćete vidjeti svoj raspored i termine.`,
+    button: "Prihvati pozivnicu",
+    note: "Pozivnica vrijedi 7 dana i može se iskoristiti jednom.",
+    noteDetail: "Ako ne očekujete ovu pozivnicu, poruku možete mirno zanemariti.",
+    footer: "Ova poruka poslana je jer vas je netko pozvao u svoj tim u Slothu.",
+  };
+  const firstName = data.name.trim().split(/\s+/)[0] ?? "";
+
+  return {
+    subject: copy.subject,
+    html: `<!DOCTYPE html>${renderToStaticMarkup(
+      <AccountEmail
+        name={data.name}
+        url={data.url}
+        imageUrl={data.imageUrl}
+        copy={copy}
+      />,
+    )}`,
+    text: [
+      firstName ? `Bok ${firstName},` : "Bok,",
+      "",
+      copy.body,
+      "",
+      "Prihvatite pozivnicu otvaranjem poveznice:",
+      data.url,
+      "",
+      copy.note,
+      copy.noteDetail,
       "",
       "Sloth · sustav za online rezervacije",
     ].join("\n"),

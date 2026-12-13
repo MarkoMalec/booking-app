@@ -262,6 +262,7 @@ model Business {
   waitlistEntries               WaitlistEntry[]
   waitlistOffers                WaitlistOffer[]
   notificationFailures          NotificationFailure[]
+  workerInvitations             WorkerInvitation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -314,6 +315,7 @@ model BusinessMembership {
   requestedTransfers          WorkerTransfer[]             @relation("TransferRequester")
   decidedTransfers            WorkerTransfer[]             @relation("TransferDecider")
   appointmentOverlapOverrides AppointmentOverlapOverride[] @relation("AppointmentOverlapOverrideActor")
+  sentWorkerInvitations       WorkerInvitation[]           @relation("WorkerInvitationInviter")
   createdAt                   DateTime                     @default(now())
   joinedAt                    DateTime?
 
@@ -358,6 +360,7 @@ model Location {
   waitlistEntries             WaitlistEntry[]
   waitlistOffers              WaitlistOffer[]
   notificationFailures        NotificationFailure[]
+  workerInvitations           WorkerInvitation[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
   archivedAt                  DateTime?
@@ -436,6 +439,31 @@ model LocationMembership {
 
   @@unique([businessMembershipId, locationId])
   @@index([businessId, locationId, role])
+}
+
+/// An e-mailed invitation to join a business as a worker at one location.
+/// The account, membership and worker profile are only created when the
+/// invitee accepts and picks their own password.
+model WorkerInvitation {
+  id                    String              @id @default(cuid())
+  businessId            String
+  locationId            String
+  email                 String
+  /// Optional; pre-fills the accept form.
+  name                  String?
+  /// SHA-256 of the token in the link; the raw token is never stored.
+  tokenHash             String              @unique
+  invitedByMembershipId String?
+  expiresAt             DateTime            @db.Timestamptz(3)
+  acceptedAt            DateTime?           @db.Timestamptz(3)
+  revokedAt             DateTime?           @db.Timestamptz(3)
+  createdAt             DateTime            @default(now())
+  business              Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location              Location            @relation(fields: [locationId, businessId], references: [id, businessId], onDelete: Cascade)
+  invitedBy             BusinessMembership? @relation("WorkerInvitationInviter", fields: [invitedByMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, acceptedAt, revokedAt])
+  @@index([email])
 }
 
 model PermissionOverride {

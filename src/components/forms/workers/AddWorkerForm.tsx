@@ -24,9 +24,12 @@ const formSchema = z.object({
 });
 
 const AddWorkerForm = ({
+  locationId,
   onSuccess,
   onCancel,
 }: {
+  /** Where the worker joins; the location being viewed when omitted. */
+  locationId?: string;
   onSuccess?: () => void;
   onCancel?: () => void;
 }) => {
@@ -47,7 +50,7 @@ const AddWorkerForm = ({
       "/api/worker/create",
       {
         method: "POST",
-        body: JSON.stringify({ ...values }),
+        body: JSON.stringify({ ...values, locationId }),
       },
       {
         onSuccessCallback: () => {

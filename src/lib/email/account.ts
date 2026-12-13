@@ -1,5 +1,9 @@
 import { getEmailSender, getResendClient } from "~/lib/email/resend";
-import { renderEmailVerification } from "~/emails/account-verification";
+import {
+  renderEmailVerification,
+  renderWorkerInvitation,
+  type WorkerInvitationEmailData,
+} from "~/emails/account-verification";
 
 /**
  * Platform account e-mail (verification, and later password reset).
@@ -79,6 +83,19 @@ export function sendEmailVerification({
     name,
     url,
     imageUrl: verificationImageUrl(url),
+  });
+  return send(to, subject, html, text);
+}
+
+export function sendWorkerInvitation({
+  to,
+  ...data
+}: Omit<WorkerInvitationEmailData, "imageUrl"> & {
+  to: string;
+}): Promise<AccountEmailResult> {
+  const { subject, html, text } = renderWorkerInvitation({
+    ...data,
+    imageUrl: verificationImageUrl(data.url),
   });
   return send(to, subject, html, text);
 }
