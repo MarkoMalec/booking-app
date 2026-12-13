@@ -264,11 +264,13 @@ export function CommandPaletteTrigger() {
         setOpenMobile(false);
         open();
       }}
-      className="flex w-full items-center gap-2 rounded-lg border bg-background/30 px-2 py-1 text-sm text-muted transition hover:bg-background hover:text-foreground"
+      // Quiet field in the sidebar's own colours; icon and text line up with
+      // the nav items below (same padding, gap and icon size).
+      className="group/search flex h-9 w-full items-center gap-2 rounded-md bg-sidebar-foreground/[0.06] px-2 text-sm text-sidebar-foreground/60 ring-1 ring-inset ring-sidebar-foreground/10 transition-colors outline-none hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
       <Search className="size-4 shrink-0" />
-      <span className="flex-1 text-left">Pretraži…</span>
-      <kbd className="rounded border bg-muted text-foreground px-1.5 py-0.5 text-[10px] font-medium">
+      <span className="flex-1 truncate text-left">Pretraži…</span>
+      <kbd className="pointer-events-none rounded-sm bg-sidebar-foreground/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-sidebar-foreground/60 transition-colors group-hover/search:text-sidebar-foreground/80">
         {shortcut}
       </kbd>
     </button>

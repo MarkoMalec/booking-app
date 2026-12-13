@@ -6,8 +6,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
 import { cn } from '~/lib/utils';
+import { Button } from '~/components/ui/button';
+import { ClosingSnapshot, ControlledOpen } from '~/components/ui/closing-snapshot';
 
-const ResponsiveModal = DialogPrimitive.Root;
+const ResponsiveModal = (props: DialogPrimitive.Root.Props) => (
+  <ControlledOpen open={props.open}>
+    <DialogPrimitive.Root {...props} />
+  </ControlledOpen>
+);
 
 const ResponsiveModalTrigger = DialogPrimitive.Trigger;
 
@@ -21,7 +27,7 @@ const ResponsiveModalOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Backdrop
     className={cn(
-      'fixed inset-0 z-50 bg-background/80 backdrop-blur-xs data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0',
+      'fixed inset-0 z-50 bg-black/10 duration-150 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
       className,
     )}
     {...props}
@@ -30,20 +36,25 @@ const ResponsiveModalOverlay = React.forwardRef<
 ));
 ResponsiveModalOverlay.displayName = 'ResponsiveModalOverlay';
 
+// Phones: a sheet that slides in from its side. lg and up: a centred dialog
+// that fades and zooms like ui/dialog. Slide classes are max-lg only, and
+// centring uses translate while the animation uses transform, so the two
+// never add up (the old slide-from-left-1/2 trick made it fly in from the
+// top-left under Tailwind 4).
 const ResponsiveModalVariants = cva(
   cn(
-    'fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-open:animate-in data-closed:animate-out data-closed:duration-300 data-open:duration-500 overflow-y-auto',
-    'lg:left-[50%] lg:top-[50%] lg:w-full lg:max-w-lg lg:translate-x-[-50%] lg:translate-y-[-50%] lg:border lg:duration-200 lg:data-open:animate-in lg:data-closed:animate-out lg:data-closed:fade-out-0 lg:data-open:fade-in-0 lg:data-closed:zoom-out-95 lg:data-open:zoom-in-95 lg:data-closed:slide-out-to-left-1/2 lg:data-closed:slide-out-to-top-[48%] lg:data-open:slide-in-from-left-1/2 lg:data-open:slide-in-from-top-[48%] lg:rounded-xl',
+    'fixed z-50 overflow-y-auto bg-popover p-6 text-popover-foreground shadow-lg outline-none data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 max-lg:duration-300',
+    'lg:inset-auto lg:top-1/2 lg:left-1/2 lg:h-fit lg:w-full lg:max-w-lg lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl lg:border-0 lg:ring-1 lg:ring-foreground/10 lg:duration-150 lg:data-open:zoom-in-95 lg:data-closed:zoom-out-95',
   ),
   {
     variants: {
       side: {
-        top: 'inset-x-0 top-0 border-b rounded-b-xl max-h-[80dvh] lg:h-fit data-closed:slide-out-to-top data-open:slide-in-from-top',
+        top: 'inset-x-0 top-0 max-h-[80dvh] rounded-b-xl border-b max-lg:data-open:slide-in-from-top max-lg:data-closed:slide-out-to-top',
         bottom:
-          'inset-x-0 bottom-0 border-t lg:h-fit max-h-[80dvh] rounded-t-xl data-closed:slide-out-to-bottom data-open:slide-in-from-bottom',
-        left: 'inset-y-0 left-0 h-full lg:h-fit w-3/4 border-r rounded-r-xl data-closed:slide-out-to-left data-open:slide-in-from-left sm:max-w-sm',
+          'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl border-t max-lg:data-open:slide-in-from-bottom max-lg:data-closed:slide-out-to-bottom',
+        left: 'inset-y-0 left-0 h-full w-3/4 rounded-r-xl border-r sm:max-w-sm max-lg:data-open:slide-in-from-left max-lg:data-closed:slide-out-to-left',
         right:
-          'inset-y-0 right-0 h-full lg:h-fit w-3/4 border-l rounded-l-xl data-closed:slide-out-to-right data-open:slide-in-from-right sm:max-w-sm',
+          'inset-y-0 right-0 h-full w-3/4 rounded-l-xl border-l sm:max-w-sm max-lg:data-open:slide-in-from-right max-lg:data-closed:slide-out-to-right',
       },
     },
     defaultVariants: {
@@ -66,13 +77,18 @@ const ResponsiveModalContent = React.forwardRef<
       ref={ref}
       className={cn(ResponsiveModalVariants({ side }), className)}
       {...props}
-    >
-      {children}
-      <ResponsiveModalClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-open:bg-secondary">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
-      </ResponsiveModalClose>
-    </DialogPrimitive.Popup>
+      render={(popupProps, state) => (
+        <div {...popupProps}>
+          <ClosingSnapshot open={state.open}>{children}</ClosingSnapshot>
+          <ResponsiveModalClose
+            render={<Button variant="ghost" size="icon-sm" className="absolute right-4 top-4" />}
+          >
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </ResponsiveModalClose>
+        </div>
+      )}
+    />
   </ResponsiveModalPortal>
 ));
 ResponsiveModalContent.displayName = 'ResponsiveModalContent';

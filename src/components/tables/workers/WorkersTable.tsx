@@ -57,7 +57,7 @@ export default function WorkersTable({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <SearchField
           label="Traži djelatnika"
           placeholder="Traži djelatnika"
@@ -80,7 +80,7 @@ export default function WorkersTable({
             ))}
           </ToggleGroup>
         )}
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm text-muted-foreground sm:ml-auto">
           {workers.length}{" "}
           {plural(workers.length, "djelatnik", "djelatnika", "djelatnika")}
         </span>

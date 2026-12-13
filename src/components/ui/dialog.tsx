@@ -5,10 +5,15 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
+import { ClosingSnapshot, ControlledOpen } from "~/components/ui/closing-snapshot"
 import { XIcon } from "lucide-react"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  return (
+    <ControlledOpen open={props.open}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} />
+    </ControlledOpen>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -60,25 +65,27 @@ function DialogContent({
           className
         )}
         {...props}
-      >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-4 right-4"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
+        render={(popupProps, state) => (
+          <div {...popupProps}>
+            <ClosingSnapshot open={state.open}>{children}</ClosingSnapshot>
+            {showCloseButton && (
+              <DialogPrimitive.Close
+                data-slot="dialog-close"
+                render={
+                  <Button
+                    variant="ghost"
+                    className="absolute top-4 right-4"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon />
+                <span className="sr-only">Close</span>
+              </DialogPrimitive.Close>
+            )}
+          </div>
         )}
-      </DialogPrimitive.Popup>
+      />
     </DialogPortal>
   )
 }

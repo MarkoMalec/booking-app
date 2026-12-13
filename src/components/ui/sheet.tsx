@@ -5,10 +5,15 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
+import { ClosingSnapshot, ControlledOpen } from "~/components/ui/closing-snapshot"
 import { XIcon } from "lucide-react"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+  return (
+    <ControlledOpen open={props.open}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} />
+    </ControlledOpen>
+  )
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -57,25 +62,27 @@ function SheetContent({
           className
         )}
         {...props}
-      >
-        {children}
-        {showCloseButton && (
-          <SheetPrimitive.Close
-            data-slot="sheet-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-4 right-4"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
+        render={(popupProps, state) => (
+          <div {...popupProps}>
+            <ClosingSnapshot open={state.open}>{children}</ClosingSnapshot>
+            {showCloseButton && (
+              <SheetPrimitive.Close
+                data-slot="sheet-close"
+                render={
+                  <Button
+                    variant="ghost"
+                    className="absolute top-4 right-4"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon />
+                <span className="sr-only">Close</span>
+              </SheetPrimitive.Close>
+            )}
+          </div>
         )}
-      </SheetPrimitive.Popup>
+      />
     </SheetPortal>
   )
 }

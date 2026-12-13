@@ -2,12 +2,17 @@
 
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
+import { ClosingSnapshot, ControlledOpen } from "~/components/ui/closing-snapshot"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+  return (
+    <ControlledOpen open={props.open}>
+      <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+    </ControlledOpen>
+  )
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
@@ -41,6 +46,7 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  children,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm"
@@ -56,6 +62,11 @@ function AlertDialogContent({
           className
         )}
         {...props}
+        render={(popupProps, state) => (
+          <div {...popupProps}>
+            <ClosingSnapshot open={state.open}>{children}</ClosingSnapshot>
+          </div>
+        )}
       />
     </AlertDialogPortal>
   )
