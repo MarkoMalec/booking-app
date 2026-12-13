@@ -123,7 +123,10 @@ function CommandPalette({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-2xl [&>button[type='button']]:hidden">
+      <DialogContent
+        data-palette=""
+        className="overflow-hidden p-0 sm:max-w-2xl [&>button[type='button']]:hidden"
+      >
         <DialogTitle className="sr-only">Brza navigacija</DialogTitle>
         <Command
           // Names, descriptions and old names all count as a match, so both
@@ -131,7 +134,7 @@ function CommandPalette({
           className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-input-wrapper]]:h-12"
         >
           <CommandInput placeholder="Pretražite stranice i lokacije…" />
-          <CommandList className="max-h-[60vh]">
+          <CommandList className="max-h-[60vh] max-sm:max-h-[45dvh]">
             <CommandEmpty>Ništa ne odgovara toj pretrazi.</CommandEmpty>
             {groups.map((group) => (
               <CommandGroup key={group.id} heading={group.label}>
@@ -245,7 +248,6 @@ function CommandPalette({
   );
 }
 
-/** The visible half of the shortcut, for anyone who never learns ⌘K. */
 /** Phones: the same search as one round icon in the top bar. */
 export function CommandPaletteIconTrigger({
   className,
@@ -268,6 +270,7 @@ export function CommandPaletteIconTrigger({
   );
 }
 
+/** The visible half of the shortcut, for anyone who never learns ⌘K. */
 export function CommandPaletteTrigger() {
   const { open } = useCommandPalette();
   const { setOpenMobile } = useSidebar();
@@ -288,8 +291,9 @@ export function CommandPaletteTrigger() {
         open();
       }}
       // Quiet field in the sidebar's own colours; icon and text line up with
-      // the nav items below (same padding, gap and icon size).
-      className="group/search flex h-9 w-full items-center gap-2 rounded-md bg-sidebar-foreground/[0.06] px-2 text-sm text-sidebar-foreground/60 ring-1 ring-sidebar-foreground/10 transition-colors outline-none ring-inset hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      // the nav items below (same padding, gap and icon size). Phones search
+      // from the app bar instead.
+      className="group/search flex h-9 w-full items-center max-lg:hidden gap-2 rounded-md bg-sidebar-foreground/[0.06] px-2 text-sm text-sidebar-foreground/60 ring-1 ring-sidebar-foreground/10 transition-colors outline-none ring-inset hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
       <Search className="size-4 shrink-0" />
       <span className="flex-1 truncate text-left">Pretraži…</span>

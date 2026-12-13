@@ -54,7 +54,8 @@ export function OccupancyChart({
       <BarChart
         accessibilityLayer
         data={rows}
-        margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+        // Room for the first and last two-line labels ("danas") at the edges.
+        margin={{ top: 4, right: 6, bottom: 0, left: 6 }}
         barCategoryGap="16%"
       >
         {/* Fixed to the full percentage so a quiet fortnight looks quiet. */}
@@ -143,7 +144,10 @@ function DayTick({
 }) {
   const day = days[index ?? 0];
   if (!day) return <g />;
-  const anchor = day.isToday || day.weekday.startsWith("pon");
+  // A Monday right after today would print its "pon" over "danas".
+  const anchor =
+    day.isToday ||
+    (day.weekday.startsWith("pon") && !days[(index ?? 0) - 1]?.isToday);
 
   return (
     <text

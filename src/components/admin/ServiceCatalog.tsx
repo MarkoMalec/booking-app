@@ -679,7 +679,18 @@ export function ServiceCatalog({
               onChange={(event) => setSearch(event.target.value)}
               className="w-full sm:w-64"
             />
-            <Select value={categoryFilter} onValueChange={setCategoryFilter} items={[{ value: "all", label: <>Sve kategorije</> }, ...categories.map((category) => ({ value: category.id, label: <>{category.name}</> })), { value: "none", label: <>{NO_CATEGORY}</> }]}>
+            <Select
+              value={categoryFilter}
+              onValueChange={setCategoryFilter}
+              items={[
+                { value: "all", label: <>Sve kategorije</> },
+                ...categories.map((category) => ({
+                  value: category.id,
+                  label: <>{category.name}</>,
+                })),
+                { value: "none", label: <>{NO_CATEGORY}</> },
+              ]}
+            >
               <SelectTrigger
                 className="w-full bg-card sm:w-48"
                 aria-label="Kategorija"
@@ -768,9 +779,11 @@ export function ServiceCatalog({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Usluga</TableHead>
-                      <TableHead>Trajanje</TableHead>
+                      <TableHead className="max-sm:hidden">Trajanje</TableHead>
                       <TableHead>Cijena</TableHead>
-                      <TableHead>Djelatnici</TableHead>
+                      <TableHead className="max-sm:hidden">
+                        Djelatnici
+                      </TableHead>
                       <TableHead className="text-right">
                         {showArchived ? (
                           <span className="sr-only">Akcije</span>
@@ -808,7 +821,7 @@ export function ServiceCatalog({
       <Sheet open={editorOpen} onOpenChange={(open) => !open && closeEditor()}>
         <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 text-left">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Usluga
             </p>
             <SheetTitle>{editing ? editing.name : "Nova usluga"}</SheetTitle>
@@ -868,7 +881,7 @@ export function ServiceCatalog({
       </Sheet>
 
       <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingCategory ? "Preimenuj kategoriju" : "Nova kategorija"}
@@ -948,7 +961,7 @@ export function ServiceCatalog({
         open={archiving !== null}
         onOpenChange={(open) => !open && setArchiving(null)}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Arhiviraj „{archiving?.name}”?</DialogTitle>
             <DialogDescription>
@@ -1058,52 +1071,59 @@ function ServiceRow({
       onClick={service.archived ? undefined : onOpen}
     >
       <TableCell>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* The dot stays beside the name's first line when the name wraps. */}
+        <span className="flex items-start gap-2">
           <span
             aria-hidden
             className={cn(
-              "size-2.5 shrink-0 rounded-full",
+              "mt-1.5 size-2.5 shrink-0 rounded-full",
               muted && "opacity-40",
             )}
             style={{ backgroundColor: service.color }}
           />
-          {service.archived ? (
-            <span className="font-medium text-muted-foreground">
-              {service.name}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {service.archived ? (
+              <span className="font-medium text-muted-foreground">
+                {service.name}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpen();
+                }}
+                className={cn(
+                  "text-left font-medium hover:underline",
+                  offHere && "text-muted-foreground",
+                )}
+              >
+                {service.name}
+              </button>
+            )}
+            {offHere && <Badge variant="neutral">ne nudi se ovdje</Badge>}
+            {overridden && !offHere && (
+              <Badge variant="neutral">posebno za ovu lokaciju</Badge>
+            )}
+            {service.unattendedDurationMinutes !== null && (
+              <Badge variant="info">
+                međutermin {service.unattendedDurationMinutes} min
+              </Badge>
+            )}
+            {/* Phones drop the Trajanje column; the length rides with the name. */}
+            <span className="w-full text-xs text-muted-foreground tabular-nums sm:hidden">
+              {duration} min
             </span>
-          ) : (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpen();
-              }}
-              className={cn(
-                "text-left font-medium hover:underline",
-                offHere && "text-muted-foreground",
-              )}
-            >
-              {service.name}
-            </button>
-          )}
-          {offHere && <Badge variant="neutral">ne nudi se ovdje</Badge>}
-          {overridden && !offHere && (
-            <Badge variant="neutral">posebno za ovu lokaciju</Badge>
-          )}
-          {service.unattendedDurationMinutes !== null && (
-            <Badge variant="info">
-              međutermin {service.unattendedDurationMinutes} min
-            </Badge>
-          )}
+          </span>
         </span>
       </TableCell>
-      <TableCell className="whitespace-nowrap tabular-nums">
+      <TableCell className="whitespace-nowrap tabular-nums max-sm:hidden">
         {duration} min
       </TableCell>
-      <TableCell className="whitespace-nowrap font-medium tabular-nums">
+      <TableCell className="font-medium whitespace-nowrap tabular-nums">
         {money.format(price)}
       </TableCell>
-      <TableCell className="whitespace-nowrap text-muted-foreground">
+      <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden">
         {service.archived
           ? `${service.appointmentCount} ${plural(service.appointmentCount, "termin", "termina", "termina")} u povijesti`
           : workers
@@ -1205,7 +1225,14 @@ function CatalogFields({
           value={draft.categoryId}
           onValueChange={(categoryId) =>
             setDraft((current) => ({ ...current, categoryId }))
-          } items={[{ value: "none", label: <>{NO_CATEGORY}</> }, ...categories.map((category) => ({ value: category.id, label: <>{category.name}</> }))]}
+          }
+          items={[
+            { value: "none", label: <>{NO_CATEGORY}</> },
+            ...categories.map((category) => ({
+              value: category.id,
+              label: <>{category.name}</>,
+            })),
+          ]}
         >
           <SelectTrigger className="h-11">
             <SelectValue />
@@ -1305,7 +1332,7 @@ function ColorField({
               aria-label={swatch.label}
               aria-pressed={selected}
               className={cn(
-                "size-9 rounded-lg ring-1 ring-inset ring-black/10 transition hover:scale-105",
+                "size-9 rounded-lg ring-1 ring-black/10 transition ring-inset hover:scale-105",
                 selected &&
                   "ring-2 ring-foreground ring-offset-2 ring-offset-background",
               )}

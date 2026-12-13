@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import AppointmentsTable from "~/components/tables/appointments/AppointmentsTable";
 import { Button } from "~/components/ui/button";
 import { adminPath } from "~/lib/admin/routes";
@@ -39,15 +40,11 @@ const TerminiPage = async ({
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) space-y-6 pb-12">
-      <div>
-        <p className="text-sm font-medium text-primary">Rezervacije</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Termini
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Prikazano {appointments.length} od {total} termina.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Svakodnevni rad"
+        title="Termini"
+        description={`Prikazano ${appointments.length} od ${total} termina.`}
+      />
       <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
         <AppointmentsTable appointments={appointments} />
       </div>

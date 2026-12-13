@@ -226,7 +226,8 @@ function MemberRow({
     <Collapsible render={<li />}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
         <PersonAvatar name={member.name} image={member.image} />
-        <div className="min-w-0 flex-1">
+        {/* Phones: who on the first line, role and exceptions on the next. */}
+        <div className="min-w-[calc(100%-3.5rem)] flex-1 sm:min-w-0">
           <p className="truncate text-sm font-medium">
             {member.name}
             {isCurrentUser && (
@@ -246,7 +247,7 @@ function MemberRow({
             } items={[...(Object.keys(roleLabels) as Role[]).map((option) => ({ value: option, label: <>{roleLabels[option]}</> }))]}
           >
             <SelectTrigger
-              className="w-56 bg-card"
+              className="w-56 bg-card max-sm:w-auto max-sm:flex-1"
               aria-label={`Uloga: ${member.name}`}
             >
               <SelectValue />
@@ -260,9 +261,11 @@ function MemberRow({
             </SelectContent>
           </Select>
         ) : (
-          <span className="w-56 text-sm">{roleLabels[role]}</span>
+          <span className="w-56 text-sm max-sm:w-auto max-sm:flex-1">
+            {roleLabels[role]}
+          </span>
         )}
-        <span className="w-24 text-right">
+        <span className="text-right sm:w-24">
           {role === "OWNER" ? (
             <span className="text-xs text-muted-foreground">sve ovlasti</span>
           ) : exceptions > 0 ? (

@@ -271,8 +271,6 @@ export function ClientDataTable({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         className="[&_input]:h-11"
-        // The first thing on a client list is finding one.
-        autoFocus
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup

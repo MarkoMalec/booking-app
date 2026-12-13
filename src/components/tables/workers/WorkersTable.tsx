@@ -85,16 +85,19 @@ export default function WorkersTable({
           {plural(workers.length, "djelatnik", "djelatnika", "djelatnika")}
         </span>
       </div>
+      {/* Phones keep who and today; the rest is one tap away on the profile. */}
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Djelatnik</TableHead>
-              <TableHead>Uloga</TableHead>
-              <TableHead>Lokacije</TableHead>
+              <TableHead className="max-sm:hidden">Uloga</TableHead>
+              <TableHead className="max-sm:hidden">Lokacije</TableHead>
               {hasRoster && <TableHead>Danas</TableHead>}
-              {hasRoster && <TableHead>Tjedno</TableHead>}
-              <TableHead>Usluge</TableHead>
+              {hasRoster && (
+                <TableHead className="max-sm:hidden">Tjedno</TableHead>
+              )}
+              <TableHead className="max-sm:hidden">Usluge</TableHead>
               <TableHead>
                 <span className="sr-only">Otvori</span>
               </TableHead>
@@ -138,8 +141,10 @@ export default function WorkersTable({
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{info?.role}</TableCell>
-                    <TableCell>
+                    <TableCell className="max-sm:hidden">
+                      {info?.role}
+                    </TableCell>
+                    <TableCell className="max-sm:hidden">
                       <span className="flex flex-wrap items-center gap-1.5">
                         {worker.locations
                           .map((location) => location.name)
@@ -163,13 +168,13 @@ export default function WorkersTable({
                       </TableCell>
                     )}
                     {hasRoster && (
-                      <TableCell className="tabular-nums">
+                      <TableCell className="tabular-nums max-sm:hidden">
                         {info?.weekMinutes != null
                           ? durationLabel(info.weekMinutes)
                           : "—"}
                       </TableCell>
                     )}
-                    <TableCell className="tabular-nums">
+                    <TableCell className="tabular-nums max-sm:hidden">
                       {worker.serviceCount}
                     </TableCell>
                     <TableCell className="text-right">

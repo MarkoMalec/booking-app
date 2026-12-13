@@ -35,7 +35,15 @@ version so it can be copied over screen by screen.
 - For a sheet the user should swipe away, such as menus, pickers or quick
   actions, use `~/components/ui/drawer` (Base UI Drawer). Don't hand-roll
   gestures, and don't add vaul or similar libraries.
+- Search (`data-palette`) is the one dialog that drops from the top on phones,
+  so the keyboard can't push it around.
+- Side `Sheet`s are full width on phones (a pushed screen), ¾ width from `sm`.
 - Keep sheet content short. If it needs more than ~1.5 screens, it is a page.
+
+## Theme
+
+- Read `resolvedTheme` from `next-themes`, never `theme`. `theme` is "system"
+  for most people and says nothing about what is on screen.
 
 ## Touch and accessibility (non-negotiable)
 
@@ -71,8 +79,20 @@ version so it can be copied over screen by screen.
 
 - Pages use `PageContainer` and `PageHeader` (see `src/components/admin/page/`).
   The shell gives 16px side padding, so don't add more.
-- Prefer stacked cards or lists to wide tables. A table that must stay scrolls
-  sideways inside its own wrapper and never moves the page.
+- Prefer stacked cards or lists to wide tables. In a table that stays, put
+  `max-sm:hidden` on secondary columns (head and cell). Fold anything still
+  needed into the first cell with `sm:hidden`. A phone table must never scroll
+  sideways.
+- Icon boxes beside text get `shrink-0` (and `self-start` in a stretching flex
+  row), or they get squeezed or stretched once the text wraps.
+- Meta rows use separate chips with `gap`, not "·" runs: runs wrap into stray
+  dots. E-mails and URLs truncate rather than break mid-word.
+- Segmented switches (`ToggleGroup variant="segmented"`) scroll sideways by
+  themselves. Don't wrap or clip them.
+- No `autoFocus` on page load: on a phone it throws the keyboard up over the
+  page. In a dialog the person just opened it's fine.
+- Save bars (`SettingsSaveBar`) are sticky only while there's something to
+  save on phones. When clean they sit at the end of the form.
 - One primary action per screen, within thumb reach (lower half) when possible.
 
 ## Before you ship a phone change

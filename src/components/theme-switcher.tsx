@@ -1,32 +1,37 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { Moon } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { DropdownMenuItem } from "./ui/dropdown-menu";
 import { Switch } from "./ui/switch";
 
-export function ThemeSwitcher() {
-  const { setTheme, theme } = useTheme();
+/**
+ * "Tamna tema" as one menu row; the whole row toggles. It reads
+ * `resolvedTheme`, the theme actually on screen: `theme` is "system" for
+ * most people, which made the switch show light on a dark phone and the
+ * first tap do nothing.
+ */
+export function ThemeMenuItem() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const dark = resolvedTheme === "dark";
 
   return (
-    <Switch
-      aria-label="Tamna tema"
-      checked={theme === "dark"}
-      // "system" resolves to whichever the device is; flipping the switch from
-      // it means "I want the other one", and dark is the one worth asking for.
-      onCheckedChange={() => setTheme(theme === "dark" ? "light" : "dark")}
+    <DropdownMenuItem
+      closeOnClick={false}
+      role="menuitemcheckbox"
+      aria-checked={dark}
+      onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      {theme === "dark" ? (
-        <Moon
-          className="rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-100"
-          size={10}
-        />
-      ) : (
-        <Sun
-          className="rotate-90 scale-100 transition-all dark:rotate-0 dark:scale-100"
-          size={10}
-        />
-      )}
-    </Switch>
+      <Moon />
+      <span className="flex-1">Tamna tema</span>
+      {/* Only a picture of the state: the row is the control. */}
+      <Switch
+        checked={dark}
+        tabIndex={-1}
+        aria-hidden
+        className="pointer-events-none"
+      />
+    </DropdownMenuItem>
   );
 }

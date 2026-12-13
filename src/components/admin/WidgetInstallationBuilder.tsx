@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "~/components/admin/page/PageHeader";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -235,21 +236,15 @@ export function WidgetInstallationBuilder({
 
   return (
     <div className="mx-auto w-full max-w-(--breakpoint-2xl) space-y-7 pb-12">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm font-medium text-primary">Online rezervacije</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Instalacija booking widgeta
-          </h1>
-          <p className="mt-2 max-w-3xl text-muted-foreground">
-            Odaberite način prikaza i kopirajte gotov kod u WordPress, HTML ili
-            drugu web stranicu.
-          </p>
-        </div>
-        <Button variant="outline" render={<Link href={scopedAdminPath("postavke/booking")} />} nativeButton={false}>
-          Uredi izgled forme <ExternalLink className="size-4" />
-        </Button>
-      </div>
+      <PageHeader
+        destination="widget"
+        description="Odaberite način prikaza i kopirajte gotov kod u WordPress, HTML ili drugu web stranicu."
+        actions={
+          <Button variant="outline" render={<Link href={scopedAdminPath("postavke/booking")} />} nativeButton={false}>
+            Uredi izgled forme <ExternalLink className="size-4" />
+          </Button>
+        }
+      />
 
       {locations.length === 0 && (
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center">
@@ -264,7 +259,7 @@ export function WidgetInstallationBuilder({
         </div>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card>
             <CardHeader>

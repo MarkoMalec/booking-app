@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "~/lib/utils";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -372,7 +373,7 @@ export function WorkerScheduleEditor({
         <section className="rounded-2xl bg-card p-5 shadow-xs ring-1 ring-black/5 dark:ring-white/10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-primary/10 p-3 text-primary">
+              <div className="shrink-0 rounded-xl bg-primary/10 p-3 text-primary">
                 <CalendarClock className="size-5" />
               </div>
               <div>
@@ -463,7 +464,12 @@ export function WorkerScheduleEditor({
           }
         />
 
-        <div className="sticky bottom-[calc(1rem+var(--island-space))] z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:ring-white/10">
+        <div
+          className={cn(
+            "sticky bottom-[calc(1rem+var(--island-space))] z-10 flex flex-col gap-3 rounded-xl bg-background/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:ring-white/10",
+            !hasChanges && !hasInvalidRanges && "max-lg:static",
+          )}
+        >
           <p className="text-sm text-muted-foreground sm:pl-2">
             {hasInvalidRanges
               ? "Neki vremenski rasponi nisu ispravni."
@@ -490,7 +496,7 @@ export function WorkerScheduleEditor({
       <Card className="overflow-hidden border-primary/20 bg-linear-to-br from-primary/5 via-card to-card shadow-xs">
         <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-primary/10 p-3 text-primary">
+            <div className="shrink-0 rounded-xl bg-primary/10 p-3 text-primary">
               <CalendarClock className="size-5" />
             </div>
             <div>
@@ -540,7 +546,12 @@ export function WorkerScheduleEditor({
         }
       />
 
-      <div className="sticky bottom-[calc(1rem+var(--island-space))] z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm">
+      <div
+        className={cn(
+          "sticky bottom-[calc(1rem+var(--island-space))] z-10 flex items-center justify-between gap-4 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-sm",
+          !hasChanges && !hasInvalidRanges && "max-lg:static",
+        )}
+      >
         <p className="pl-2 text-sm text-muted-foreground">
           {hasInvalidRanges
             ? "Neki vremenski rasponi nisu ispravni."
@@ -1121,7 +1132,7 @@ function AbsenceEditor({
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-primary/10 p-3 text-primary">
+            <div className="shrink-0 rounded-xl bg-primary/10 p-3 text-primary">
               <Umbrella className="size-5" />
             </div>
             <div>
