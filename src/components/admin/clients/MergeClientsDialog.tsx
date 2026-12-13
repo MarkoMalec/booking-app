@@ -461,7 +461,12 @@ function ContactPicker({
         {label}
       </Label>
       {choices.length > 1 ? (
-        <Select value={value} onValueChange={onChange}>
+        <Select value={value} onValueChange={onChange} items={[...choices.map((choice) => ({ value: choice.value, label: <>{choice.value}
+                                  {choice.clientIds.includes(survivorId) && (
+                                    <span className="ml-2 text-xs text-muted-foreground">
+                                      trenutni
+                                    </span>
+                                  )}</> }))]}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>

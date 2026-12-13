@@ -152,11 +152,9 @@ export function WaitlistEntryDialog({
         if (!saving) setOpen(next);
       }}
     >
-      <DialogTrigger asChild>
-        <Button>
-          <Plus />
-          Dodaj na listu
-        </Button>
+      <DialogTrigger render={<Button />}>
+        <Plus />
+        Dodaj na listu
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
@@ -194,7 +192,7 @@ export function WaitlistEntryDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="waitlist-worker">Djelatnik</Label>
-            <Select value={workerId} onValueChange={setWorkerId}>
+            <Select value={workerId} onValueChange={setWorkerId} items={[{ value: ANY_WORKER, label: <>Bilo tko slobodan</> }, ...workers.map((worker) => ({ value: String(worker.id), label: <>{worker.name}</> }))]}>
               <SelectTrigger id="waitlist-worker">
                 <SelectValue />
               </SelectTrigger>

@@ -537,7 +537,7 @@ export function AbsenceOverview({
                   className="pl-9"
                 />
               </div>
-              <Select value={workerFilter} onValueChange={setWorkerFilter}>
+              <Select value={workerFilter} onValueChange={setWorkerFilter} items={[{ value: "ALL", label: <>Svi djelatnici</> }, ...workers.map((worker) => ({ value: String(worker.id), label: <>{worker.name}</> }))]}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -550,7 +550,7 @@ export function AbsenceOverview({
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={year} onValueChange={changeYear}>
+              <Select value={year} onValueChange={changeYear} items={[...availableYears.map((value) => ({ value: String(value), label: <>{value}.</> }))]}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -731,7 +731,7 @@ export function AbsenceOverview({
                           : "",
                     });
                   }}
-                  disabled={Boolean(activeLocationId)}
+                  disabled={Boolean(activeLocationId)} items={[...manageableLocations.map((location) => ({ value: location.id, label: <>{location.name}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Odaberite lokaciju" />
@@ -749,7 +749,7 @@ export function AbsenceOverview({
                 <Label className="mb-1.5 block">Djelatnik</Label>
                 <Select
                   value={form.workerId}
-                  onValueChange={(workerId) => setForm({ ...form, workerId })}
+                  onValueChange={(workerId) => setForm({ ...form, workerId })} items={[...availableWorkers.map((worker) => ({ value: String(worker.id), label: <>{worker.name}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Odaberite djelatnika" />
@@ -769,7 +769,11 @@ export function AbsenceOverview({
                   value={form.type}
                   onValueChange={(type: AbsenceType) =>
                     setForm({ ...form, type })
-                  }
+                  } items={[...(
+                                                        Object.entries(TYPE_META) as Array<
+                                                          [AbsenceType, (typeof TYPE_META)[AbsenceType]]
+                                                        >
+                                                      ).map(([value, meta]) => ({ value: value, label: <>{meta.label}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue />

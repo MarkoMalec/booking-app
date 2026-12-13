@@ -109,7 +109,7 @@ export function ClientReliabilityCard({
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="h-8 px-2.5 text-xs text-muted-foreground data-[state=active]:bg-muted data-[state=active]:shadow-none"
+              className="h-8 px-2.5 text-xs text-muted-foreground data-active:bg-muted data-active:shadow-none"
             >
               {tab.label}
             </TabsTrigger>

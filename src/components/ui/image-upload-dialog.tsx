@@ -48,7 +48,7 @@ interface ImageUploadDialogProps {
   previewClassName?: string;
   onUploaded?: (url: string) => void;
   onRemoved?: () => void;
-  children: React.ReactNode;
+  children: React.ReactElement;
 }
 
 export function ImageUploadDialog({
@@ -141,7 +141,7 @@ export function ImageUploadDialog({
 
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange}>
-      <ResponsiveModalTrigger asChild>{children}</ResponsiveModalTrigger>
+      <ResponsiveModalTrigger render={children} />
       <ResponsiveModalContent side="bottom" className="lg:max-w-md">
         <ResponsiveModalHeader>
           <ResponsiveModalTitle>{title}</ResponsiveModalTitle>

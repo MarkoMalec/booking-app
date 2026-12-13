@@ -76,11 +76,9 @@ export function SetupWizardToggle({
               : "Vodič je isključen. Uključite ga da vas ponovno provede kroz postavljanje."}
         </p>
         {active && (
-          <Button asChild variant="link" className="mt-1 h-auto p-0">
-            <Link href={href}>
-              Otvori vodič
-              <ArrowRight className="size-4" />
-            </Link>
+          <Button variant="link" className="mt-1 h-auto p-0" render={<Link href={href} />} nativeButton={false}>
+            Otvori vodič
+            <ArrowRight className="size-4" />
           </Button>
         )}
       </div>

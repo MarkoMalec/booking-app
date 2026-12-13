@@ -248,7 +248,7 @@ export function OnboardingWizard({ ownerName }: { ownerName: string }) {
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
-                          disabled={isPending}
+                          disabled={isPending} items={[...BUSINESS_TYPES.map(([id, label]) => ({ value: id, label: <>{label}</> }))]}
                         >
                           <FormControl>
                             <SelectTrigger className={authSelectClass}>

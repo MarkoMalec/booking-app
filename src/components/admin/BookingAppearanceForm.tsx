@@ -258,7 +258,7 @@ export function BookingAppearanceForm({
                   value={value.fontFamily}
                   onValueChange={(fontFamily: Appearance["fontFamily"]) =>
                     setValue({ ...value, fontFamily })
-                  }
+                  } items={[{ value: "POPPINS", label: <>Poppins</> }, { value: "SYSTEM", label: <>Sistemski font</> }, { value: "SERIF", label: <>Elegantni serif</> }]}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -276,7 +276,7 @@ export function BookingAppearanceForm({
                   value={value.density}
                   onValueChange={(density: Appearance["density"]) =>
                     setValue({ ...value, density })
-                  }
+                  } items={[{ value: "COMFORTABLE", label: <>Prostrano</> }, { value: "COMPACT", label: <>Kompaktno</> }]}
                 >
                   <SelectTrigger>
                     <SelectValue />

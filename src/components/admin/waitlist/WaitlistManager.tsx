@@ -181,24 +181,16 @@ export function WaitlistManager({
 
   const rowMenu = (entry: WaitlistRow) => (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-8"
-          disabled={busyId === entry.id}
-          aria-label={`Više akcija za ${entry.name}`}
-        >
-          <MoreHorizontal />
-        </Button>
+      <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-8" disabled={busyId === entry.id} aria-label={`Više akcija za ${entry.name}`} />}>
+        <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => void bump(entry)}>
+        <DropdownMenuItem onClick={() => void bump(entry)}>
           {entry.priority > 0 ? "Makni prioritet" : "Daj prioritet"}
         </DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
-          onSelect={() => setRemoving(entry)}
+          onClick={() => setRemoving(entry)}
         >
           Ukloni s liste
         </DropdownMenuItem>
@@ -242,9 +234,7 @@ export function WaitlistManager({
               ovdje možete voditi ručno.
             </p>
           </div>
-          <Button asChild variant="outline">
-            <Link href={settingsHref}>Uključi u postavkama</Link>
-          </Button>
+          <Button variant="outline" render={<Link href={settingsHref} />} nativeButton={false}>Uključi u postavkama</Button>
         </Card>
       )}
 
@@ -252,12 +242,11 @@ export function WaitlistManager({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
-          type="single"
           variant="segmented"
           size="sm"
-          value={view}
+          value={[view]}
           disabled={pending}
-          onValueChange={(next) => next && navigate({ view: next })}
+          onValueChange={([next]) => next && navigate({ view: next })}
           aria-label="Prikaz"
         >
           <ToggleGroupItem value="OPEN">Čekaju {stats.open}</ToggleGroupItem>

@@ -136,7 +136,7 @@ export function WorkerLocationAssignments({
           ))}
         </div>
         <div className="grid gap-2 border-t pt-4 sm:grid-cols-[1fr_160px_auto]">
-          <Select value={locationId} onValueChange={setLocationId}>
+          <Select value={locationId} onValueChange={setLocationId} items={[...locations.map((location) => ({ value: location.id, label: <>{location.name}</> }))]}>
             <SelectTrigger>
               <SelectValue placeholder="Odaberite lokaciju" />
             </SelectTrigger>
@@ -150,7 +150,7 @@ export function WorkerLocationAssignments({
           </Select>
           <Select
             value={kind}
-            onValueChange={(value: "HOME" | "REGULAR") => setKind(value)}
+            onValueChange={(value: "HOME" | "REGULAR") => setKind(value)} items={[{ value: "REGULAR", label: <>Redovna</> }, { value: "HOME", label: <>Nova matična</> }]}
           >
             <SelectTrigger>
               <SelectValue />

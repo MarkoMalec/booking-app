@@ -217,7 +217,7 @@ export const RegisterForm = () => {
                         checked={Boolean(field.value)}
                         onCheckedChange={field.onChange}
                         disabled={isPending}
-                        className="mt-px h-[18px] w-[18px] rounded-[6px] border-[#183126]/30 shadow-none focus-visible:ring-2 focus-visible:ring-[#d86f3d]/40 data-[state=checked]:border-[#d86f3d] data-[state=checked]:bg-[#d86f3d] data-[state=checked]:text-[#fffdf8]"
+                        className="mt-px h-[18px] w-[18px] rounded-[6px] border-[#183126]/30 shadow-none focus-visible:ring-2 focus-visible:ring-[#d86f3d]/40 data-checked:border-[#d86f3d] data-checked:bg-[#d86f3d] data-checked:text-[#fffdf8]"
                       />
                     </FormControl>
                     <FormLabel className="cursor-pointer text-[0.8rem] font-normal leading-snug text-[#183126]/65">

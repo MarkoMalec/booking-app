@@ -140,11 +140,9 @@ export function PublishStep({
               )}
               {copied ? "Kopirano" : "Kopiraj"}
             </Button>
-            <Button asChild variant="outline" className="flex-1 sm:flex-none">
-              <Link href={data.bookingPath} target="_blank" rel="noreferrer">
-                <ExternalLink className="size-4" />
-                Otvori
-              </Link>
+            <Button variant="outline" className="flex-1 sm:flex-none" render={<Link href={data.bookingPath} target="_blank" rel="noreferrer" />} nativeButton={false}>
+              <ExternalLink className="size-4" />
+              Otvori
             </Button>
           </div>
         </div>

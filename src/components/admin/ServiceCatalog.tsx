@@ -679,7 +679,7 @@ export function ServiceCatalog({
               onChange={(event) => setSearch(event.target.value)}
               className="w-full sm:w-64"
             />
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter} items={[{ value: "all", label: <>Sve kategorije</> }, ...categories.map((category) => ({ value: category.id, label: <>{category.name}</> })), { value: "none", label: <>{NO_CATEGORY}</> }]}>
               <SelectTrigger
                 className="w-full bg-card sm:w-48"
                 aria-label="Kategorija"
@@ -697,11 +697,10 @@ export function ServiceCatalog({
               </SelectContent>
             </Select>
             <ToggleGroup
-              type="single"
               variant="segmented"
               size="sm"
-              value={showArchived ? "archived" : "active"}
-              onValueChange={(next) =>
+              value={[showArchived ? "archived" : "active"]}
+              onValueChange={([next]) =>
                 next && setShowArchived(next === "archived")
               }
               aria-label="Prikaz"
@@ -1206,7 +1205,7 @@ function CatalogFields({
           value={draft.categoryId}
           onValueChange={(categoryId) =>
             setDraft((current) => ({ ...current, categoryId }))
-          }
+          } items={[{ value: "none", label: <>{NO_CATEGORY}</> }, ...categories.map((category) => ({ value: category.id, label: <>{category.name}</> }))]}
         >
           <SelectTrigger className="h-11">
             <SelectValue />

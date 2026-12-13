@@ -257,9 +257,7 @@ function EmptyState({ title, body }: { title: string; body: string }) {
     <div className="mx-auto w-full max-w-3xl rounded-2xl border border-dashed p-10 text-center">
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 text-muted-foreground">{body}</p>
-      <Button asChild className="mt-6">
-        <Link href="/admin">Natrag na nadzornu ploču</Link>
-      </Button>
+      <Button className="mt-6" render={<Link href="/admin" />} nativeButton={false}>Natrag na nadzornu ploču</Button>
     </div>
   );
 }

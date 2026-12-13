@@ -29,10 +29,8 @@ export default async function Dashboard() {
         destination="overview"
         description={`${date.charAt(0).toUpperCase()}${date.slice(1)}. ${daySummary(overview)}`}
         actions={
-          <Button asChild>
-            <Link href={`${overview.base}/termini/kalendar`}>
-              Otvori kalendar
-            </Link>
+          <Button render={<Link href={`${overview.base}/termini/kalendar`} />} nativeButton={false}>
+            Otvori kalendar
           </Button>
         }
       />

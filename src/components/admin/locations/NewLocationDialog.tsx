@@ -52,11 +52,9 @@ export function NewLocationDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="size-4" />
-          Nova lokacija
-        </Button>
+      <DialogTrigger render={<Button />}>
+        <Plus className="size-4" />
+        Nova lokacija
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>

@@ -73,8 +73,8 @@ export function OccupancyChart({
           axisLine={false}
           tickMargin={6}
           height={30}
-          tick={(props: { x?: number; y?: number; index?: number }) => (
-            <DayTick {...props} days={days} />
+          tick={({ x, y, index }) => (
+            <DayTick x={x} y={y} index={index} days={days} />
           )}
         />
         <ChartTooltip
@@ -134,8 +134,8 @@ function DayTick({
   index,
   days,
 }: {
-  x?: number;
-  y?: number;
+  x?: number | string;
+  y?: number | string;
   index?: number;
   days: OverviewLoadDay[];
 }) {

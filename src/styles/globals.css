@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 /* `.dark` on an ancestor switches every `dark:` utility (was darkMode: ["class"]). */
 @custom-variant dark (&:is(.dark *));
@@ -200,7 +201,7 @@
   /*
     Dashboard palette, sampled from the product landing page.
 
-    The class sits on the SidebarProvider wrapper, but Radix portals dialogs,
+    The class sits on the SidebarProvider wrapper, but Base UI portals dialogs,
     sheets, selects and popovers to <body> — outside that wrapper — where they
     would otherwise pick up the default shadcn tokens above and render as a
     white surface with near-black text. Declaring the same tokens on the body
@@ -324,7 +325,7 @@
 
   /*
   Public portal (/istrazi). Same light palette as the dashboard so shared
-  primitives — and Radix surfaces portalled to <body> — look like one product.
+  primitives — and popup surfaces portalled to <body> — look like one product.
   The portal has no dark variant, like the landing page it sits next to.
 */
   .portal-theme,
@@ -529,7 +530,7 @@
 
      These rules deliberately live in CSS rather than in the shadcn/ui primitives
      under components/ui, which are kept as-shipped. `.dashboard-theme` sits on the
-     SidebarProvider wrapper, but Radix portals dialogs, selects and dropdowns to
+     SidebarProvider wrapper, but Base UI portals dialogs, selects and dropdowns to
      <body> — outside that wrapper — so anything that must also cover portalled
      surfaces is written against the portal roots as well.
      --------------------------------------------------------------------------- */
@@ -574,12 +575,8 @@
     }
   }
 
-  /* --- Radix popper surfaces (select, dropdown, popover, tooltip) ------------- */
-  [data-radix-popper-content-wrapper] {
-    max-width: 100vw;
-  }
-
-  [data-radix-popper-content-wrapper] > * {
+  /* --- Popup surfaces (select, dropdown, popover, tooltip) ------------------- */
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"], [data-slot="tooltip-content"]) {
     max-width: calc(100vw - 1.5rem);
   }
 
@@ -601,14 +598,14 @@
   @media (pointer: coarse) {
     .dashboard-theme :is(button, [role="button"], a[href], [role="menuitem"], [role="option"], summary),
     [role="dialog"] :is(button, [role="button"], a[href], [role="menuitem"], [role="option"]),
-    [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
+    :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"], [data-slot="tooltip-content"]) :is([role="menuitem"], [role="option"]) {
       touch-action: manipulation;
     }
 
     .dashboard-theme button:not(.rrs-scheduler button),
     .dashboard-theme :is([role="menuitem"], [role="option"]),
     [role="dialog"] :is(button, [role="menuitem"], [role="option"]),
-    [data-radix-popper-content-wrapper] :is([role="menuitem"], [role="option"]) {
+    :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"], [data-slot="tooltip-content"]) :is([role="menuitem"], [role="option"]) {
       min-height: 2.25rem;
     }
   }

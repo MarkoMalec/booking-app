@@ -56,7 +56,6 @@ export function DayStats({ overview }: { overview: DashboardOverview }) {
           <Progress
             value={Math.min(100, today.occupancy)}
             aria-label="Zauzeće danas"
-            className="h-1.5 bg-muted"
           />
         </StatTile>
       )}

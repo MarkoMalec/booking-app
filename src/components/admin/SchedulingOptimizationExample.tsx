@@ -172,17 +172,8 @@ export function SchedulingOptimizationExample({
 
   return (
     <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="absolute right-2 top-2 h-8 w-8 rounded-full text-muted-foreground"
-          aria-label={`Kako radi opcija ${example.title}?`}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <HelpCircle className="h-4 w-4" />
-        </Button>
+      <DialogTrigger render={<Button type="button" variant="ghost" size="icon" className="absolute right-2 top-2 h-8 w-8 rounded-full text-muted-foreground" aria-label={`Kako radi opcija ${example.title}?`} onClick={(event) => event.stopPropagation()} />}>
+        <HelpCircle className="h-4 w-4" />
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden max-w-5xl">
         <DialogHeader>

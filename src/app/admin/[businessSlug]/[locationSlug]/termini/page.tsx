@@ -54,9 +54,7 @@ const TerminiPage = async ({
       {total > PAGE_SIZE && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {page > 1 ? (
-            <Button asChild variant="outline">
-              <Link href={`${base}?page=${page - 1}`}>Prethodna</Link>
-            </Button>
+            <Button variant="outline" render={<Link href={`${base}?page=${page - 1}`} />} nativeButton={false}>Prethodna</Button>
           ) : (
             <Button variant="outline" disabled>
               Prethodna
@@ -66,9 +64,7 @@ const TerminiPage = async ({
             Stranica {page} od {pageCount}
           </span>
           {page < pageCount ? (
-            <Button asChild variant="outline">
-              <Link href={`${base}?page=${page + 1}`}>Sljedeća</Link>
-            </Button>
+            <Button variant="outline" render={<Link href={`${base}?page=${page + 1}`} />} nativeButton={false}>Sljedeća</Button>
           ) : (
             <Button variant="outline" disabled>
               Sljedeća

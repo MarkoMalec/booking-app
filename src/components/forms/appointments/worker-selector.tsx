@@ -104,19 +104,17 @@ const WorkerSelector = ({
                   >
                     <TooltipProvider>
                       <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span>
-                            <Avatar className="h-20 w-20">
-                              {showWorkerImages && (
-                                <AvatarImage src={worker.image ?? undefined} />
-                              )}
-                              <AvatarFallback>
-                                {worker.name.slice(0, 2).toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <span className="block text-center text-sm">
-                              {worker.name}
-                            </span>
+                        <TooltipTrigger render={<span />}>
+                          <Avatar className="h-20 w-20">
+                            {showWorkerImages && (
+                              <AvatarImage src={worker.image ?? undefined} />
+                            )}
+                            <AvatarFallback>
+                              {worker.name.slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="block text-center text-sm">
+                            {worker.name}
                           </span>
                         </TooltipTrigger>
                         <TooltipContent>

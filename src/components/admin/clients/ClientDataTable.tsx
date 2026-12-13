@@ -140,9 +140,10 @@ export function ClientDataTable({
               id: "select",
               header: ({ table }) => (
                 <Checkbox
-                  checked={
-                    table.getIsAllPageRowsSelected() ||
-                    (table.getIsSomePageRowsSelected() && "indeterminate")
+                  checked={table.getIsAllPageRowsSelected()}
+                  indeterminate={
+                    !table.getIsAllPageRowsSelected() &&
+                    table.getIsSomePageRowsSelected()
                   }
                   onCheckedChange={(value) =>
                     table.toggleAllPageRowsSelected(Boolean(value))
@@ -227,22 +228,13 @@ export function ClientDataTable({
         id: "actions",
         cell: ({ row }) => (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8"
-                aria-label={`Više za ${row.original.name}`}
-              >
-                <MoreHorizontal />
-              </Button>
+            <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-8" aria-label={`Više za ${row.original.name}`} />}>
+              <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link href={scopedAdminPath(`klijenti/${row.original.id}`)}>
-                  <ExternalLink />
-                  Otvori profil
-                </Link>
+              <DropdownMenuItem render={<Link href={scopedAdminPath(`klijenti/${row.original.id}`)} />}>
+                <ExternalLink />
+                Otvori profil
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -284,11 +276,10 @@ export function ClientDataTable({
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
-          type="single"
           variant="segmented"
           size="sm"
-          value={filter ?? "all"}
-          onValueChange={(next) =>
+          value={[filter ?? "all"]}
+          onValueChange={([next]) =>
             next &&
             navigate({ filter: next === "all" ? null : next, page: "1" })
           }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type ReactElement } from "react";
 import { LoaderCircle, Pencil, Plus, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -35,7 +35,7 @@ export function ClientFormDialog({
 }: {
   mode: "create" | "edit";
   client?: ClientDraft;
-  trigger?: ReactNode;
+  trigger?: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -83,14 +83,12 @@ export function ClientFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button>
-            {editing ? <Pencil /> : <Plus />}
-            {editing ? "Uredi klijenta" : "Novi klijent"}
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogTrigger render={trigger ?? (
+                    <Button>
+                      {editing ? <Pencil /> : <Plus />}
+                      {editing ? "Uredi klijenta" : "Novi klijent"}
+                    </Button>
+                  )} />
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl">
         <DialogHeader>
           <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">

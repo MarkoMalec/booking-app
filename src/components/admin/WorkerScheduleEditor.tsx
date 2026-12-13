@@ -379,10 +379,8 @@ export function WorkerScheduleEditor({
                 </p>
               </div>
             </div>
-            <Button asChild className="w-full shrink-0 sm:w-auto">
-              <Link href={`${scopedAdminPath("smjene")}?workerId=${worker.id}`}>
-                Otvori planer <ArrowRight />
-              </Link>
+            <Button className="w-full shrink-0 sm:w-auto" render={<Link href={`${scopedAdminPath("smjene")}?workerId=${worker.id}`} />} nativeButton={false}>
+              Otvori planer <ArrowRight />
             </Button>
           </div>
         </section>
@@ -929,7 +927,7 @@ function ShiftRecurrenceEditor({
                     }
                   : { recurrenceKind },
               );
-            }}
+            }} items={[{ value: "WEEKLY", label: <>Tjedno, na ovaj dan</> }, { value: "DAILY", label: <>Svaki broj dana</> }]}
           >
             <SelectTrigger>
               <SelectValue />
@@ -1153,7 +1151,7 @@ function AbsenceEditor({
                     value={exception.type}
                     onValueChange={(type: WorkerException["type"]) =>
                       update(index, { type })
-                    }
+                    } items={[{ value: "VACATION", label: <>Godišnji odmor</> }, { value: "SICKNESS", label: <>Bolovanje</> }, { value: "TIME_OFF", label: <>Slobodno</> }, { value: "TRAINING", label: <>Edukacija</> }]}
                   >
                     <SelectTrigger>
                       <SelectValue />

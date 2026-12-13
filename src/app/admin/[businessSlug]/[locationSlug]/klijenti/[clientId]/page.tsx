@@ -307,11 +307,9 @@ export default async function ClientProfilePage({
 
   return (
     <PageContainer>
-      <Button variant="ghost" size="sm" asChild className="-ml-2">
-        <Link href={`${adminBase}/klijenti`}>
-          <ArrowLeft />
-          Svi klijenti
-        </Link>
+      <Button variant="ghost" size="sm" className="-ml-2" render={<Link href={`${adminBase}/klijenti`} />} nativeButton={false}>
+        <ArrowLeft />
+        Svi klijenti
       </Button>
       <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
@@ -437,10 +435,8 @@ export default async function ClientProfilePage({
                     </p>
                   </div>
                 ))}
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`${adminBase}/lista-cekanja`}>
-                    Otvori listu čekanja
-                  </Link>
+                <Button variant="outline" size="sm" render={<Link href={`${adminBase}/lista-cekanja`} />} nativeButton={false}>
+                  Otvori listu čekanja
                 </Button>
               </CardContent>
             </Card>
@@ -675,25 +671,11 @@ function AppointmentSection({
         )}
         {pagination && (
           <div className="mt-5 flex items-center justify-between border-t pt-4 text-sm">
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              disabled={!pagination.previousHref}
-            >
-              <Link href={pagination.previousHref ?? "#"}>Prethodna</Link>
-            </Button>
+            <Button variant="outline" size="sm" disabled={!pagination.previousHref} render={<Link href={pagination.previousHref ?? "#"} />} nativeButton={false}>Prethodna</Button>
             <span className="text-muted-foreground">
               Stranica {pagination.page} od {pagination.pageCount}
             </span>
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              disabled={!pagination.nextHref}
-            >
-              <Link href={pagination.nextHref ?? "#"}>Sljedeća</Link>
-            </Button>
+            <Button variant="outline" size="sm" disabled={!pagination.nextHref} render={<Link href={pagination.nextHref ?? "#"} />} nativeButton={false}>Sljedeća</Button>
           </div>
         )}
       </CardContent>

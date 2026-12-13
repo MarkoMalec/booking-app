@@ -109,17 +109,13 @@ const UserLayout = async ({
           </p>
         </div>
         {canManageProfile && (
-          <Button asChild variant="outline">
-            <Link
-              href={adminPath(
-                context.business.slug,
-                context.activeLocation!.slug,
-                `djelatnici/${userId}/profil`,
-              )}
-            >
-              Uredi profil
-            </Link>
-          </Button>
+          <Button variant="outline" render={<Link href={adminPath(
+                                  context.business.slug,
+                                  context.activeLocation!.slug,
+                                  `djelatnici/${userId}/profil`,
+                                )} />} nativeButton={false}>
+                                Uredi profil
+                              </Button>
         )}
       </header>
       <WorkerDetailNav

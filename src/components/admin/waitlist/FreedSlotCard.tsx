@@ -87,17 +87,15 @@ export function FreedSlotCard({
       </Button>
       {others.length > 0 && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" disabled={busy}>
-              Odaberi drugoga
-            </Button>
+          <DropdownMenuTrigger render={<Button variant="outline" disabled={busy} />}>
+            Odaberi drugoga
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {others.map((candidate) => (
               <DropdownMenuItem
                 key={candidate.entryId}
                 disabled={!candidate.hasEmail}
-                onSelect={() => void offer(candidate)}
+                onClick={() => void offer(candidate)}
               >
                 {candidate.name}
                 {!candidate.hasEmail && " (bez e-maila)"}

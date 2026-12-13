@@ -261,11 +261,9 @@ function EditAppointmentDialog({
         if (next) reset();
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Pencil />
-          Uredi
-        </Button>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+        <Pencil />
+        Uredi
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
@@ -282,7 +280,7 @@ function EditAppointmentDialog({
                 setServiceId(value);
                 setWorkerId("");
                 setStartTime("");
-              }}
+              }} items={[...services.map((service) => ({ value: String(service.id), label: <>{service.name}</> }))]}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -303,7 +301,7 @@ function EditAppointmentDialog({
                 setWorkerId(value);
                 setStartTime("");
               }}
-              disabled={!selectedService}
+              disabled={!selectedService} items={[...(selectedService?.workers ?? []).map((worker) => ({ value: String(worker.id), label: <>{worker.name} · {worker.customDuration} min</> }))]}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Odaberite djelatnika" />
@@ -328,7 +326,7 @@ function EditAppointmentDialog({
             />
           </Field>
           <Field label="Status">
-            <Select value={status} onValueChange={setStatus}>
+            <Select value={status} onValueChange={setStatus} items={[...SELECTABLE_APPOINTMENT_STATUSES.map((value) => ({ value: value, label: <>{APPOINTMENT_STATUS_LABELS[value] ?? value}</> }))]}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

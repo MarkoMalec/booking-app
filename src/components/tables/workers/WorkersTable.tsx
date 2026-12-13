@@ -67,11 +67,10 @@ export default function WorkersTable({
         />
         {hasRoster && (
           <ToggleGroup
-            type="single"
             variant="segmented"
             size="sm"
-            value={filter}
-            onValueChange={(next) => next && setFilter(next as typeof filter)}
+            value={[filter]}
+            onValueChange={([next]) => next && setFilter(next as typeof filter)}
             aria-label="Prikaz"
           >
             {FILTERS.map((option) => (

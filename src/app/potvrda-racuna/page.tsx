@@ -60,9 +60,7 @@ export default async function VerifyAccountPage({
         />
         <h1 className="mt-4 text-xl font-semibold">{outcome.title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{outcome.body}</p>
-        <Button asChild className="mt-6 w-full text-white">
-          <Link href="/admin">Nastavi u aplikaciju</Link>
-        </Button>
+        <Button className="mt-6 w-full text-white" render={<Link href="/admin" />} nativeButton={false}>Nastavi u aplikaciju</Button>
       </div>
     </main>
   );

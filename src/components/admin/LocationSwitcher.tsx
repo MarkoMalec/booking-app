@@ -14,6 +14,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -53,69 +54,61 @@ export function LocationSwitcher({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {variant === "chip" ? (
-          <Button variant="outline" size="sm" className="shrink-0 bg-card">
-            <MapPin className="size-3.5" />
-            <span className="max-w-40 truncate">
-              {active?.name ?? "Sve lokacije"}
-            </span>
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            className="h-auto w-full justify-start gap-3 px-2 py-2 text-left"
-          >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              {active ? (
-                <MapPin className="size-4" />
-              ) : (
-                <Building2 className="size-4" />
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs text-muted-foreground">
-                {businessName}
-              </span>
-              <span className="block truncate text-sm font-semibold">
-                {active?.name ?? "Sve lokacije"}
-              </span>
-            </span>
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-          </Button>
-        )}
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={variant === "chip" ? (
+                    <Button variant="outline" size="sm" className="shrink-0 bg-card">
+                      <MapPin className="size-3.5" />
+                      <span className="max-w-40 truncate">
+                        {active?.name ?? "Sve lokacije"}
+                      </span>
+                      <ChevronDown className="size-3.5 text-muted-foreground" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      className="h-auto w-full justify-start gap-3 px-2 py-2 text-left"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                        {active ? (
+                          <MapPin className="size-4" />
+                        ) : (
+                          <Building2 className="size-4" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {businessName}
+                        </span>
+                        <span className="block truncate text-sm font-semibold">
+                          {active?.name ?? "Sve lokacije"}
+                        </span>
+                      </span>
+                      <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+                    </Button>
+                  )} />
       <DropdownMenuContent
         className="w-[min(16rem,calc(100vw-2rem))]"
         align={variant === "chip" ? "end" : "start"}
         side={isMobile || variant === "chip" ? "bottom" : "right"}
         sideOffset={isMobile ? 6 : 4}
       >
-        <DropdownMenuLabel>Aktivna lokacija</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Aktivna lokacija</DropdownMenuLabel>
+        </DropdownMenuGroup>
         {canUseAll && (
-          <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
-            <Link href={locationHref("all")}>
-              <Building2 className="size-4" />
-              <span className="flex-1">Sve lokacije</span>
-              {activeLocationSlug === "all" && <Check className="size-4" />}
-            </Link>
+          <DropdownMenuItem onClick={() => setOpenMobile(false)} render={<Link href={locationHref("all")} />}>
+            <Building2 className="size-4" />
+            <span className="flex-1">Sve lokacije</span>
+            {activeLocationSlug === "all" && <Check className="size-4" />}
           </DropdownMenuItem>
         )}
         {canUseAll && <DropdownMenuSeparator />}
         {locations.map((location) => (
-          <DropdownMenuItem
-            key={location.id}
-            asChild
-            onSelect={() => setOpenMobile(false)}
-          >
-            <Link href={locationHref(location.slug)}>
-              <MapPin className="size-4" />
-              <span className="flex-1 truncate">{location.name}</span>
-              {activeLocationSlug === location.slug && (
-                <Check className="size-4" />
-              )}
-            </Link>
+          <DropdownMenuItem key={location.id} onClick={() => setOpenMobile(false)} render={<Link href={locationHref(location.slug)} />}>
+            <MapPin className="size-4" />
+            <span className="flex-1 truncate">{location.name}</span>
+            {activeLocationSlug === location.slug && (
+              <Check className="size-4" />
+            )}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

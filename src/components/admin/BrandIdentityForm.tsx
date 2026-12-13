@@ -277,7 +277,7 @@ export function BrandIdentityForm({
                 value={value.fontFamily}
                 onValueChange={(fontFamily: BrandIdentity["fontFamily"]) =>
                   setValue({ ...value, fontFamily })
-                }
+                } items={[...BRAND_FONT_FAMILIES.map((font) => ({ value: font, label: <>{BRAND_FONT_LABELS[font]}</> }))]}
               >
                 <SelectTrigger id="brand-font">
                   <SelectValue />

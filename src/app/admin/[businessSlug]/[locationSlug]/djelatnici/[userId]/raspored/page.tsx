@@ -56,10 +56,8 @@ export default async function WorkerSchedulePage({
             smjena.
           </p>
         </div>
-        <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
-          <Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`}>
-            <CalendarRange /> Pregled svih odsutnosti
-          </Link>
+        <Button variant="outline" className="w-full shrink-0 sm:w-auto" render={<Link href={`${adminBase}/odsutnosti?workerId=${worker.id}`} />} nativeButton={false}>
+          <CalendarRange /> Pregled svih odsutnosti
         </Button>
       </div>
       <WorkerScheduleEditor

@@ -18,11 +18,9 @@ const AddWorkerDialog = () => {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="w-full sm:w-auto">
-          <UserPlus2 className="size-4" />
-          Novi djelatnik
-        </Button>
+      <DialogTrigger render={<Button className="w-full sm:w-auto" />}>
+        <UserPlus2 className="size-4" />
+        Novi djelatnik
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-lg">
         <DialogHeader>

@@ -154,15 +154,9 @@ export function AppSidebar({
         {settings && (
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip={settings.title}
-                isActive={activeUrl === settings.url}
-              >
-                <Link href={settings.url}>
-                  <settings.icon />
-                  <span>{settings.title}</span>
-                </Link>
+              <SidebarMenuButton tooltip={settings.title} isActive={activeUrl === settings.url} render={<Link href={settings.url} />}>
+                <settings.icon />
+                <span>{settings.title}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

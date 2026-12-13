@@ -64,7 +64,7 @@ export function BusinessProfileForm({
               <Field label="Vrsta">
                 <Select
                   value={value.businessType}
-                  onValueChange={(businessType) => patch({ businessType })}
+                  onValueChange={(businessType) => patch({ businessType })} items={[...BUSINESS_TYPES.map(([id, label]) => ({ value: id, label: <>{label}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -104,7 +104,7 @@ export function BusinessProfileForm({
               <Field label="Valuta">
                 <Select
                   value={value.currency}
-                  onValueChange={(currency) => patch({ currency })}
+                  onValueChange={(currency) => patch({ currency })} items={[{ value: "EUR", label: <>EUR (€)</> }, { value: "USD", label: <>USD ($)</> }, { value: "GBP", label: <>GBP (£)</> }, { value: "CHF", label: <>CHF</> }]}
                 >
                   <SelectTrigger>
                     <SelectValue />

@@ -1,6 +1,6 @@
 "use client";
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -218,14 +218,10 @@ export function PortalSearchDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-60 bg-sloth-ink/35 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            inputRef.current?.focus();
-          }}
-          aria-describedby={undefined}
-          className="portal-theme fixed inset-0 z-60 flex flex-col overflow-hidden bg-[#fffdf8] text-sloth-ink shadow-[0_40px_120px_-30px_rgba(24,49,38,0.55)] duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-6 sm:inset-x-4 sm:bottom-auto sm:top-[5vh] sm:mx-auto sm:h-[min(88vh,880px)] sm:max-w-3xl sm:rounded-4xl sm:ring-1 sm:ring-sloth-ink/10"
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-60 bg-sloth-ink/35 backdrop-blur-[6px] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0" />
+        <DialogPrimitive.Popup
+          initialFocus={inputRef}
+          className="portal-theme fixed inset-0 z-60 flex flex-col overflow-hidden bg-[#fffdf8] text-sloth-ink shadow-[0_40px_120px_-30px_rgba(24,49,38,0.55)] duration-300 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-open:slide-in-from-bottom-6 sm:inset-x-4 sm:bottom-auto sm:top-[5vh] sm:mx-auto sm:h-[min(88vh,880px)] sm:max-w-3xl sm:rounded-4xl sm:ring-1 sm:ring-sloth-ink/10"
         >
           <DialogPrimitive.Title className="sr-only">Pretraga salona i usluga</DialogPrimitive.Title>
 
@@ -471,7 +467,7 @@ export function PortalSearchDialog({
               <Kbd>esc</Kbd> zatvori
             </span>
           </div>
-        </DialogPrimitive.Content>
+        </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

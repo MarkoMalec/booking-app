@@ -269,11 +269,9 @@ function CreateTransferDialog({
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="size-4" />
-          Novi transfer
-        </Button>
+      <DialogTrigger render={<Button />}>
+        <Plus className="size-4" />
+        Novi transfer
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-xl">
         <DialogHeader>
@@ -312,7 +310,7 @@ function CreateTransferDialog({
               <Field label="Izvorna lokacija">
                 <Select
                   value={ownerSourceLocationId}
-                  onValueChange={changeOwnerSource}
+                  onValueChange={changeOwnerSource} items={[...locations.map((location) => ({ value: location.id, label: <>{location.name}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Odaberite izvor" />
@@ -329,7 +327,11 @@ function CreateTransferDialog({
               <Field label="Odredišna lokacija">
                 <Select
                   value={ownerDestinationLocationId}
-                  onValueChange={setOwnerDestinationLocationId}
+                  onValueChange={setOwnerDestinationLocationId} items={[...locations
+                                                        .filter(
+                                                          (location) => location.id !== ownerSourceLocationId,
+                                                        )
+                                                        .map((location) => ({ value: location.id, label: <>{location.name}</> }))]}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Odaberite odredište" />
@@ -360,7 +362,7 @@ function CreateTransferDialog({
                 onValueChange={(value) => {
                   setOtherLocationId(value);
                   setWorkerId("");
-                }}
+                }} items={[...otherLocations.map((location) => ({ value: location.id, label: <>{location.name}</> }))]}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Odaberite lokaciju" />
@@ -380,6 +382,10 @@ function CreateTransferDialog({
               value={workerId}
               onValueChange={setWorkerId}
               disabled={!sourceLocationId}
+              items={eligibleWorkers.map((worker) => ({
+                value: String(worker.id),
+                label: worker.name,
+              }))}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Odaberite djelatnika" />
@@ -546,27 +552,19 @@ function TransferRow({
           <Badge variant={status.tone}>{status.label}</Badge>
           {(transfer.canCancel || transfer.canRevoke) && (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="size-8"
-                  disabled={saving}
-                  aria-label={`Više za transfer: ${transfer.workerName}`}
-                >
-                  <MoreHorizontal />
-                </Button>
+              <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-8" disabled={saving} aria-label={`Više za transfer: ${transfer.workerName}`} />}>
+                <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {transfer.canCancel && (
-                  <DropdownMenuItem onSelect={() => void decide("CANCEL")}>
+                  <DropdownMenuItem onClick={() => void decide("CANCEL")}>
                     Otkaži zahtjev
                   </DropdownMenuItem>
                 )}
                 {transfer.canRevoke && (
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    onSelect={() => setAsking("REVOKE")}
+                    onClick={() => setAsking("REVOKE")}
                   >
                     Opozovi transfer
                   </DropdownMenuItem>

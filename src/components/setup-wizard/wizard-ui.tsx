@@ -76,16 +76,9 @@ export function WhereToFindLater({
           <span className="font-medium text-foreground">{label}</span>.
         </span>
       </p>
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        className="shrink-0 self-start text-primary hover:text-primary sm:self-auto"
-      >
-        <Link href={href} target="_blank" rel="noreferrer">
-          Otvori
-          <ArrowUpRight className="size-4" />
-        </Link>
+      <Button variant="ghost" size="sm" className="shrink-0 self-start text-primary hover:text-primary sm:self-auto" render={<Link href={href} target="_blank" rel="noreferrer" />} nativeButton={false}>
+        Otvori
+        <ArrowUpRight className="size-4" />
       </Button>
     </div>
   );

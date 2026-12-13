@@ -246,10 +246,8 @@ export function WidgetInstallationBuilder({
             drugu web stranicu.
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href={scopedAdminPath("postavke/booking")}>
-            Uredi izgled forme <ExternalLink className="size-4" />
-          </Link>
+        <Button variant="outline" render={<Link href={scopedAdminPath("postavke/booking")} />} nativeButton={false}>
+          Uredi izgled forme <ExternalLink className="size-4" />
         </Button>
       </div>
 
@@ -262,9 +260,7 @@ export function WidgetInstallationBuilder({
               aktivnu lokaciju.
             </p>
           </div>
-          <Button asChild variant="outline" className="bg-white">
-            <Link href={scopedAdminPath("postavke/lokacije")}>Otvori lokacije</Link>
-          </Button>
+          <Button variant="outline" className="bg-white" render={<Link href={scopedAdminPath("postavke/lokacije")} />} nativeButton={false}>Otvori lokacije</Button>
         </div>
       )}
 
@@ -327,7 +323,7 @@ export function WidgetInstallationBuilder({
               {lockLocation && (
                 <div className="space-y-2">
                   <Label>Lokacija</Label>
-                  <Select value={locationSlug} onValueChange={setLocationSlug}>
+                  <Select value={locationSlug} onValueChange={setLocationSlug} items={[...locations.map((location) => ({ value: location.slug, label: <>{location.name}</> }))]}>
                     <SelectTrigger>
                       <SelectValue placeholder="Odaberite lokaciju" />
                     </SelectTrigger>
@@ -346,7 +342,7 @@ export function WidgetInstallationBuilder({
                 <div className="space-y-5 border-t pt-5">
                   <div className="space-y-2">
                     <Label>Širina na računalu</Label>
-                    <Select value={maxWidth} onValueChange={setMaxWidth}>
+                    <Select value={maxWidth} onValueChange={setMaxWidth} items={[{ value: "760px", label: <>Uža — 760 px</> }, { value: "980px", label: <>Srednja — 980 px</> }, { value: "1220px", label: <>Široka — 1220 px</> }]}>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
@@ -361,7 +357,7 @@ export function WidgetInstallationBuilder({
                     <Label>Početna visina na računalu</Label>
                     <Select
                       value={desktopHeight}
-                      onValueChange={setDesktopHeight}
+                      onValueChange={setDesktopHeight} items={[{ value: "620", label: <>Kompaktna — 620 px</> }, { value: "720", label: <>Preporučena — 720 px</> }, { value: "900", label: <>Visoka — 900 px</> }]}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -389,7 +385,7 @@ export function WidgetInstallationBuilder({
                       value={position}
                       onValueChange={(value: WidgetPosition) =>
                         setPosition(value)
-                      }
+                      } items={[{ value: "bottom-right", label: <>Dolje desno</> }, { value: "bottom-left", label: <>Dolje lijevo</> }, { value: "top-right", label: <>Gore desno</> }, { value: "top-left", label: <>Gore lijevo</> }]}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -421,7 +417,7 @@ export function WidgetInstallationBuilder({
                       value={buttonStyle}
                       onValueChange={(value: WidgetButtonStyle) =>
                         setButtonStyle(value)
-                      }
+                      } items={[{ value: "icon-text", label: <>Ikona + tekst</> }, { value: "icon", label: <>Samo ikona</> }, { value: "text", label: <>Samo tekst</> }]}
                     >
                       <SelectTrigger>
                         <SelectValue />

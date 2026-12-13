@@ -278,12 +278,10 @@ export default async function SettingsPage() {
             <Progress
               value={(wizard.resolvedTasks / wizard.totalTasks) * 100}
               aria-label="Napredak vodiča"
-              className="mt-2 h-1.5 bg-muted"
+              className="mt-2"
             />
           </div>
-          <Button asChild variant="outline">
-            <Link href={href(SETUP_WIZARD_PATH)}>Nastavi vodič</Link>
-          </Button>
+          <Button variant="outline" render={<Link href={href(SETUP_WIZARD_PATH)} />} nativeButton={false}>Nastavi vodič</Button>
         </Card>
       ) : (
         wizard && (

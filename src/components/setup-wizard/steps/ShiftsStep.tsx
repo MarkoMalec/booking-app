@@ -194,12 +194,10 @@ function WorkerShiftCard({
             razdoblju). Da ništa ne bismo pokvarili, taj raspored uređujete u
             planeru smjena.
           </p>
-          <Button asChild variant="outline">
-            <Link href={`${adminBase}/smjene`} target="_blank" rel="noreferrer">
-              <CalendarClock className="size-4" />
-              Otvori planer smjena
-              <ArrowUpRight className="size-4" />
-            </Link>
+          <Button variant="outline" render={<Link href={`${adminBase}/smjene`} target="_blank" rel="noreferrer" />} nativeButton={false}>
+            <CalendarClock className="size-4" />
+            Otvori planer smjena
+            <ArrowUpRight className="size-4" />
           </Button>
         </div>
       </section>

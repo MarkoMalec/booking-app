@@ -23,11 +23,10 @@ export function EmailSettingsNav() {
 
   return (
     <ToggleGroup
-      type="single"
       variant="segmented"
       size="sm"
-      value={active}
-      onValueChange={(next) => next && router.push(href(next))}
+      value={active ? [active] : []}
+      onValueChange={([next]) => next && router.push(href(next))}
       aria-label="Odjeljak"
     >
       {SECTIONS.map((section) => (

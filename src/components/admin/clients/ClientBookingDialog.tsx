@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { CalendarPlus, CopyPlus, LoaderCircle, Repeat2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,14 @@ type ServiceOption = {
 };
 type Slot = { startTime: string; endTime: string; timeZone: string };
 
+const REPEAT_ITEMS = {
+  "0": "Ne ponavlja se",
+  "1": "Svaki tjedan",
+  "2": "Svaka 2 tjedna",
+  "4": "Svaka 4 tjedna",
+};
+const OCCURRENCE_COUNTS = [2, 3, 4, 5, 6, 8, 10, 12];
+
 export function ClientBookingDialog({
   client,
   services,
@@ -49,7 +57,7 @@ export function ClientBookingDialog({
   businessSlug: string;
   initialServiceId?: number;
   initialWorkerId?: number;
-  trigger?: ReactNode;
+  trigger?: ReactElement;
   closeAfterSave?: boolean;
   initialDescription?: string;
 }) {
@@ -209,14 +217,12 @@ export function ClientBookingDialog({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button>
-            <CalendarPlus />
-            Novi termin
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogTrigger render={trigger ?? (
+                    <Button>
+                      <CalendarPlus />
+                      Novi termin
+                    </Button>
+                  )} />
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
@@ -231,9 +237,12 @@ export function ClientBookingDialog({
         <div className="grid gap-4 py-2 sm:grid-cols-2">
           <Field label="Usluga">
             <Select
+              items={Object.fromEntries(
+                services.map((service) => [String(service.id), service.name]),
+              )}
               value={serviceId}
               onValueChange={(value) => {
-                setServiceId(value);
+                setServiceId(value ?? "");
                 setWorkerId("");
                 setStartTime("");
               }}
@@ -252,8 +261,14 @@ export function ClientBookingDialog({
           </Field>
           <Field label="Djelatnik">
             <Select
+              items={Object.fromEntries(
+                (selectedService?.workers ?? []).map((worker) => [
+                  String(worker.id),
+                  `${worker.name} · ${worker.customDuration} min`,
+                ]),
+              )}
               value={workerId}
-              onValueChange={setWorkerId}
+              onValueChange={(value) => setWorkerId(value ?? "")}
               disabled={!selectedService}
             >
               <SelectTrigger>
@@ -315,29 +330,37 @@ export function ClientBookingDialog({
             </div>
           </div>
           <Field label="Ponavljanje">
-            <Select value={repeatEvery} onValueChange={setRepeatEvery}>
+            <Select
+              items={REPEAT_ITEMS}
+              value={repeatEvery}
+              onValueChange={(value) => setRepeatEvery(value ?? "0")}
+            >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="0">Ne ponavlja se</SelectItem>
-                <SelectItem value="1">Svaki tjedan</SelectItem>
-                <SelectItem value="2">Svaka 2 tjedna</SelectItem>
-                <SelectItem value="4">Svaka 4 tjedna</SelectItem>
+                {Object.entries(REPEAT_ITEMS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </Field>
           <Field label="Broj termina">
             <Select
+              items={Object.fromEntries(
+                OCCURRENCE_COUNTS.map((count) => [String(count), String(count)]),
+              )}
               value={occurrenceCount}
-              onValueChange={setOccurrenceCount}
+              onValueChange={(value) => setOccurrenceCount(value ?? "2")}
               disabled={repeatEvery === "0"}
             >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {[2, 3, 4, 5, 6, 8, 10, 12].map((count) => (
+                {OCCURRENCE_COUNTS.map((count) => (
                   <SelectItem key={count} value={String(count)}>
                     {count}
                   </SelectItem>

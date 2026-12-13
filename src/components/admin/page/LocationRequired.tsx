@@ -32,10 +32,8 @@ export function LocationRequired({
         <p className="mt-1 text-sm text-muted-foreground">{reason}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {locations.map((location) => (
-            <Button key={location.id} asChild variant="outline">
-              <Link href={adminPath(businessSlug, location.slug, path)}>
-                {location.name}
-              </Link>
+            <Button key={location.id} variant="outline" render={<Link href={adminPath(businessSlug, location.slug, path)} />} nativeButton={false}>
+              {location.name}
             </Button>
           ))}
         </div>

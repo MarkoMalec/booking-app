@@ -47,11 +47,9 @@ export function DeleteClientButton({
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="destructive">
-          <Trash2 />
-          Izbriši
-        </Button>
+      <DialogTrigger render={<Button variant="destructive" />}>
+        <Trash2 />
+        Izbriši
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
         <DialogHeader>

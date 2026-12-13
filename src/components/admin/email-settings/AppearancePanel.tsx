@@ -247,7 +247,7 @@ export function AppearancePanel({
               value={design.fontFamily}
               onValueChange={(fontFamily: EmailDesign["fontFamily"]) =>
                 setDesign({ fontFamily })
-              }
+              } items={[{ value: "POPPINS", label: <>Poppins</> }, { value: "SYSTEM", label: <>Sistemski font</> }, { value: "SERIF", label: <>Elegantni serif</> }]}
             >
               <SelectTrigger>
                 <SelectValue />

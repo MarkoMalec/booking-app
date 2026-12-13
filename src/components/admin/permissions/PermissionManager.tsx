@@ -223,153 +223,143 @@ function MemberRow({
   })).filter((group) => group.permissions.length > 0);
 
   return (
-    <Collapsible asChild>
-      <li>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-          <PersonAvatar name={member.name} image={member.image} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">
-              {member.name}
-              {isCurrentUser && (
-                <span className="font-normal text-muted-foreground"> (vi)</span>
-              )}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {member.email}
-            </p>
-          </div>
-          {canManageRoles && !isCurrentUser ? (
-            <Select
-              value={role}
-              disabled={saving !== null}
-              onValueChange={(next: Role) =>
-                next !== role && setPendingRole(next)
-              }
-            >
-              <SelectTrigger
-                className="w-56 bg-card"
-                aria-label={`Uloga: ${member.name}`}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(roleLabels) as Role[]).map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {roleLabels[option]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <span className="w-56 text-sm">{roleLabels[role]}</span>
-          )}
-          <span className="w-24 text-right">
-            {role === "OWNER" ? (
-              <span className="text-xs text-muted-foreground">sve ovlasti</span>
-            ) : exceptions > 0 ? (
-              <Badge variant="warn">
-                {exceptions}{" "}
-                {plural(exceptions, "iznimka", "iznimke", "iznimaka")}
-              </Badge>
-            ) : (
-              <span className="text-xs text-muted-foreground">prema ulozi</span>
+    <Collapsible render={<li />}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+        <PersonAvatar name={member.name} image={member.image} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">
+            {member.name}
+            {isCurrentUser && (
+              <span className="font-normal text-muted-foreground"> (vi)</span>
             )}
-          </span>
-          {role !== "OWNER" && (
-            <CollapsibleTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="group size-8"
-                aria-label={`Ovlasti: ${member.name}`}
-              >
-                <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
-              </Button>
-            </CollapsibleTrigger>
-          )}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {member.email}
+          </p>
         </div>
-        {role !== "OWNER" && (
-          <CollapsibleContent className="space-y-4 bg-muted/30 px-5 pb-5 pt-2 sm:pl-17">
-            <p className="text-xs text-muted-foreground">
-              Iznimke vrijede samo za lokaciju {location.name}.
-              {member.workerLocations.length > 0 &&
-                ` Radi na: ${member.workerLocations.join(", ")}.`}
-            </p>
-            {member.canEditPermissions ? (
-              groups.map((group) => (
-                <div key={group.label}>
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {group.label}
-                  </p>
-                  <ul className="mt-1 divide-y">
-                    {group.permissions.map((permission) => (
-                      <li
-                        key={permission.key}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2"
-                      >
-                        <span
-                          className="text-sm"
-                          title={permission.description}
-                        >
-                          {permission.label}
-                        </span>
-                        <ToggleGroup
-                          type="single"
-                          variant="segmented"
-                          size="sm"
-                          disabled={saving !== null}
-                          value={permission.overrideEffect ?? "ROLE"}
-                          onValueChange={(next) =>
-                            next &&
-                            void setPermission(
-                              permission,
-                              next === "ROLE"
-                                ? null
-                                : (next as "ALLOW" | "DENY"),
-                            )
-                          }
-                          aria-label={permission.label}
-                        >
-                          <ToggleGroupItem value="ROLE">
-                            Prema ulozi {permission.defaultEnabled ? "✓" : "✗"}
-                          </ToggleGroupItem>
-                          <ToggleGroupItem value="ALLOW">
-                            Dopušteno
-                          </ToggleGroupItem>
-                          <ToggleGroupItem value="DENY">
-                            Zabranjeno
-                          </ToggleGroupItem>
-                        </ToggleGroup>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Nemate pravo mijenjati ovlasti ovog člana.
-              </p>
-            )}
-          </CollapsibleContent>
+        {canManageRoles && !isCurrentUser ? (
+          <Select
+            value={role}
+            disabled={saving !== null}
+            onValueChange={(next: Role) =>
+              next !== role && setPendingRole(next)
+            } items={[...(Object.keys(roleLabels) as Role[]).map((option) => ({ value: option, label: <>{roleLabels[option]}</> }))]}
+          >
+            <SelectTrigger
+              className="w-56 bg-card"
+              aria-label={`Uloga: ${member.name}`}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(roleLabels) as Role[]).map((option) => (
+                <SelectItem key={option} value={option}>
+                  {roleLabels[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="w-56 text-sm">{roleLabels[role]}</span>
         )}
-        <ConfirmDialog
-          open={pendingRole !== null}
-          onOpenChange={(open) => !open && setPendingRole(null)}
-          title={
-            pendingRole === "OWNER"
-              ? `Postaviti ${member.name} za vlasnika?`
-              : `Promijeniti ulogu: ${member.name}?`
-          }
-          description={pendingRole ? consequence[pendingRole] : ""}
-          confirmLabel={
-            pendingRole === "OWNER"
-              ? "Da, postavi za vlasnika"
-              : `Da, postavi: ${pendingRole ? roleLabels[pendingRole] : ""}`
-          }
-          destructive={role === "OWNER"}
-          onConfirm={() => (pendingRole ? changeRole(pendingRole) : undefined)}
-        />
-      </li>
+        <span className="w-24 text-right">
+          {role === "OWNER" ? (
+            <span className="text-xs text-muted-foreground">sve ovlasti</span>
+          ) : exceptions > 0 ? (
+            <Badge variant="warn">
+              {exceptions}{" "}
+              {plural(exceptions, "iznimka", "iznimke", "iznimaka")}
+            </Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">prema ulozi</span>
+          )}
+        </span>
+        {role !== "OWNER" && (
+          <CollapsibleTrigger render={<Button variant="ghost" size="icon" className="group size-8" aria-label={`Ovlasti: ${member.name}`} />}>
+            <ChevronDown className="size-4 transition-transform group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
+        )}
+      </div>
+      {role !== "OWNER" && (
+        <CollapsibleContent className="space-y-4 bg-muted/30 px-5 pb-5 pt-2 sm:pl-17">
+          <p className="text-xs text-muted-foreground">
+            Iznimke vrijede samo za lokaciju {location.name}.
+            {member.workerLocations.length > 0 &&
+              ` Radi na: ${member.workerLocations.join(", ")}.`}
+          </p>
+          {member.canEditPermissions ? (
+            groups.map((group) => (
+              <div key={group.label}>
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {group.label}
+                </p>
+                <ul className="mt-1 divide-y">
+                  {group.permissions.map((permission) => (
+                    <li
+                      key={permission.key}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <span
+                        className="text-sm"
+                        title={permission.description}
+                      >
+                        {permission.label}
+                      </span>
+                      <ToggleGroup
+                        variant="segmented"
+                        size="sm"
+                        disabled={saving !== null}
+                        value={[permission.overrideEffect ?? "ROLE"]}
+                        onValueChange={([next]) =>
+                          next &&
+                          void setPermission(
+                            permission,
+                            next === "ROLE"
+                              ? null
+                              : (next as "ALLOW" | "DENY"),
+                          )
+                        }
+                        aria-label={permission.label}
+                      >
+                        <ToggleGroupItem value="ROLE">
+                          Prema ulozi {permission.defaultEnabled ? "✓" : "✗"}
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="ALLOW">
+                          Dopušteno
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="DENY">
+                          Zabranjeno
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Nemate pravo mijenjati ovlasti ovog člana.
+            </p>
+          )}
+        </CollapsibleContent>
+      )}
+      <ConfirmDialog
+        open={pendingRole !== null}
+        onOpenChange={(open) => !open && setPendingRole(null)}
+        title={
+          pendingRole === "OWNER"
+            ? `Postaviti ${member.name} za vlasnika?`
+            : `Promijeniti ulogu: ${member.name}?`
+        }
+        description={pendingRole ? consequence[pendingRole] : ""}
+        confirmLabel={
+          pendingRole === "OWNER"
+            ? "Da, postavi za vlasnika"
+            : `Da, postavi: ${pendingRole ? roleLabels[pendingRole] : ""}`
+        }
+        destructive={role === "OWNER"}
+        onConfirm={() => (pendingRole ? changeRole(pendingRole) : undefined)}
+      />
     </Collapsible>
   );
 }

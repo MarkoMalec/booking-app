@@ -1648,7 +1648,7 @@ function ShiftEditDialog({
                 if (value === "CUSTOM" && breaks.length === 0) {
                   setBreaks([suggestedBreak(startsAt, endsAt)]);
                 }
-              }}
+              }} items={[{ value: "INHERIT", label: <>Uobičajena pauza</> }, { value: "CUSTOM", label: <>Prilagođena pauza</> }, { value: "NONE", label: <>Bez pauze</> }]}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -1758,7 +1758,7 @@ function ShiftEditDialog({
               <Label className="mb-1.5 block">Primijeni promjenu</Label>
               <Select
                 value={scope}
-                onValueChange={(value: ChangeScope) => setScope(value)}
+                onValueChange={(value: ChangeScope) => setScope(value)} items={[{ value: "OCCURRENCE", label: <>Samo ovaj dan</> }, { value: "FUTURE", label: <>Ovaj i budući termini</> }, { value: "SERIES", label: <>Cijeli obrazac</> }]}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -1845,7 +1845,7 @@ function ShiftDeleteDialog({
             <Label className="mb-1.5 block">Što želite ukloniti?</Label>
             <Select
               value={scope}
-              onValueChange={(value: ChangeScope) => setScope(value)}
+              onValueChange={(value: ChangeScope) => setScope(value)} items={[{ value: "OCCURRENCE", label: <>Samo ovaj dan</> }, { value: "FUTURE", label: <>Ovaj i budući termini</> }, { value: "SERIES", label: <>Cijeli obrazac</> }]}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -2077,7 +2077,7 @@ function BulkShiftDeleteDialog({
               onValueChange={(value: BulkDeleteScope) => {
                 setScope(value);
                 invalidatePreview();
-              }}
+              }} items={[...BULK_DELETE_SCOPES.map((option) => ({ value: option.value, label: <>{option.label}</> }))]}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -2906,7 +2906,7 @@ function RangeAssignmentForm({
             <Label className="mb-1.5 block text-xs">Predložak smjene</Label>
             <Select
               value={presetId?.toString() ?? ""}
-              onValueChange={(value) => setPresetId(Number(value))}
+              onValueChange={(value) => setPresetId(Number(value))} items={[...presets.map((preset) => ({ value: preset.id.toString(), label: <>{preset.name} · {preset.startsAt}–{preset.endsAt}</> }))]}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Odaberite smjenu" />
@@ -2932,7 +2932,7 @@ function RangeAssignmentForm({
             <Label className="mb-1.5 block text-xs">Trajanje plana</Label>
             <Select
               value={scope}
-              onValueChange={(value: RangeScope) => setScope(value)}
+              onValueChange={(value: RangeScope) => setScope(value)} items={[{ value: "DAY", label: <>Jedan dan</> }, { value: "WEEK", label: <>Jedan tjedan</> }, { value: "MONTH", label: <>Jedan mjesec</> }, { value: "YEAR", label: <>Jedna godina</> }, { value: "CUSTOM", label: <>Prilagođeni završetak</> }, { value: "INDEFINITE", label: <>Bez završnog datuma</> }]}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -2973,7 +2973,7 @@ function RangeAssignmentForm({
               <Label className="mb-1.5 block text-xs">Vrsta ponavljanja</Label>
               <Select
                 value={kind}
-                onValueChange={(value: "WEEKLY" | "DAILY") => setKind(value)}
+                onValueChange={(value: "WEEKLY" | "DAILY") => setKind(value)} items={[{ value: "WEEKLY", label: <>Odabrani dani u tjednu</> }, { value: "DAILY", label: <>Svaki broj dana</> }]}
               >
                 <SelectTrigger>
                   <SelectValue />

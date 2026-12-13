@@ -433,22 +433,17 @@ export function SchedulerClientCard({
       </div>
 
       <Collapsible open={appointmentsOpen} onOpenChange={setAppointmentsOpen}>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between border-t bg-muted/20 px-3.5 py-2.5 text-left text-xs font-medium transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span className="flex items-center gap-2">
-              <CalendarDays className="size-3.5 text-muted-foreground" />
-              Prethodni i budući termini
-            </span>
-            <ChevronDown
-              className={cn(
-                "size-4 text-muted-foreground transition-transform",
-                appointmentsOpen && "rotate-180",
-              )}
-            />
-          </button>
+        <CollapsibleTrigger render={<button type="button" className="flex w-full items-center justify-between border-t bg-muted/20 px-3.5 py-2.5 text-left text-xs font-medium transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />}>
+          <span className="flex items-center gap-2">
+            <CalendarDays className="size-3.5 text-muted-foreground" />
+            Prethodni i budući termini
+          </span>
+          <ChevronDown
+            className={cn(
+              "size-4 text-muted-foreground transition-transform",
+              appointmentsOpen && "rotate-180",
+            )}
+          />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ScrollArea className="h-56 border-t">
@@ -471,16 +466,9 @@ export function SchedulerClientCard({
       </Collapsible>
 
       <div className="flex justify-end border-t px-3.5 py-2">
-        <Button
-          asChild
-          variant="link"
-          size="sm"
-          className="h-7 px-0 text-[11px]"
-        >
-          <Link href={adminPath(`klijenti/${detail.id}`)} target="_blank">
-            Otvori profil
-            <ExternalLink className="ml-1 size-3" />
-          </Link>
+        <Button variant="link" size="sm" className="h-7 px-0 text-[11px]" render={<Link href={adminPath(`klijenti/${detail.id}`)} target="_blank" />} nativeButton={false}>
+          Otvori profil
+          <ExternalLink className="ml-1 size-3" />
         </Button>
       </div>
     </section>

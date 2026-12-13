@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, MapPin } from "lucide-react";
 import { useState } from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { cn } from "~/lib/utils";
 import { pluralHr } from "~/lib/portal/types";
 import { usePortalSearch } from "./search-context";
@@ -40,10 +40,9 @@ export function CityPicker({
         />
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          align="end"
-          sideOffset={8}
-          className="z-70 w-64 rounded-2xl border border-sloth-ink/10 bg-[#fffdf8] p-1.5 text-sloth-ink shadow-[0_24px_60px_-20px_rgba(24,49,38,0.35)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+        <PopoverPrimitive.Positioner align="end" sideOffset={8} className="z-70">
+        <PopoverPrimitive.Popup
+          className="w-64 rounded-2xl border border-sloth-ink/10 bg-[#fffdf8] p-1.5 text-sloth-ink shadow-[0_24px_60px_-20px_rgba(24,49,38,0.35)] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-open:zoom-in-95"
         >
           <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-sloth-ink/45">
             Gdje tražite?
@@ -76,7 +75,8 @@ export function CityPicker({
               );
             })}
           </ul>
-        </PopoverPrimitive.Content>
+        </PopoverPrimitive.Popup>
+        </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   );
