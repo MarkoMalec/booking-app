@@ -42,6 +42,7 @@ const ABSENCE_LABELS: Record<ShiftPlannerData["absences"][number]["type"], strin
 
 const LABELS: Partial<ShiftSchedulerLabels> = {
   day: "Dan",
+  loading: "Učitavanje smjena",
   twoWeeks: "2 tjedna",
   dayField: "Dan",
   unavailable: "Radije ne bi radio",
@@ -222,6 +223,7 @@ export function ShiftSchedulerPlanner({
   const rangeRef = useRef({ from: initialData.from, to: initialData.to });
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const loadIdRef = useRef(0);
+  const rangeLoadRef = useRef<Promise<unknown>>(undefined);
 
   const presets = useMemo(() => data.presets.filter((preset) => preset.isActive), [data.presets]);
   const templates = useMemo<ShiftTemplate[]>(
@@ -406,9 +408,13 @@ export function ShiftSchedulerPlanner({
         onVisibleRangeChange={({ startDate, endDate }) => {
           // One extra week back keeps "copy last week" and rest warnings accurate.
           const next = { from: addDays(startDate, -7), to: endDate };
-          if (next.from === rangeRef.current.from && next.to === rangeRef.current.to) return;
+          if (next.from === rangeRef.current.from && next.to === rangeRef.current.to) {
+            return rangeLoadRef.current;
+          }
           rangeRef.current = next;
-          void load().catch(() => toast.error("Smjene se nisu učitale."));
+          // Returned so the planner shows skeletons until the shifts arrive.
+          rangeLoadRef.current = load().catch(() => toast.error("Smjene se nisu učitale."));
+          return rangeLoadRef.current;
         }}
         onShiftsCreate={(drafts) => {
           setShifts((current) => [
