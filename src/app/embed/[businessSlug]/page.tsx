@@ -15,7 +15,11 @@ export default async function EmbeddedBookingPage({
   searchParams,
 }: {
   params: Promise<{ businessSlug: string }>;
-  searchParams: Promise<{ parentOrigin?: string; locationSlug?: string }>;
+  searchParams: Promise<{
+    parentOrigin?: string;
+    locationSlug?: string;
+    layout?: string;
+  }>;
 }) {
   const [{ businessSlug }, query] = await Promise.all([params, searchParams]);
   const catalog = await getPublicBookingCatalog(
@@ -46,6 +50,7 @@ export default async function EmbeddedBookingPage({
           }
           parentOrigin={parentOrigin}
           embedded
+          fullscreen={query.layout === "fullscreen"}
         />
       </main>
     </EmbedMessenger>

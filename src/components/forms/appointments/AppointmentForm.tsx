@@ -17,6 +17,8 @@ type AppointmentFormProps = {
   requireLocationSelection?: boolean;
   parentOrigin?: string;
   embedded?: boolean;
+  /** Widget opened as a fullscreen overlay: fill the screen, centre the card. */
+  fullscreen?: boolean;
 };
 
 const AppointmentForm = ({
@@ -24,6 +26,7 @@ const AppointmentForm = ({
   requireLocationSelection = false,
   parentOrigin,
   embedded = false,
+  fullscreen = false,
 }: AppointmentFormProps) => {
   const flow = useBookingFlow({
     initialCatalog,
@@ -44,7 +47,7 @@ const AppointmentForm = ({
     ["--booking-summary" as string]: appearance.summaryColor,
   } as CSSProperties;
 
-  return (
+  const formEl = (
     <div
       className={`booking-form container mt-0 ${
         appearance.density === "COMPACT" ? "max-w-[1040px]" : "max-w-[1220px]"
@@ -60,9 +63,10 @@ const AppointmentForm = ({
         }`}
         style={{
           borderRadius: appearance.cornerRadius,
-          boxShadow: appearance.cardShadow
-            ? "0 10px 30px rgba(15, 23, 42, 0.09)"
-            : "none",
+          boxShadow:
+            appearance.cardShadow && !fullscreen
+              ? "0 10px 30px rgba(15, 23, 42, 0.09)"
+              : "none",
         }}
       >
         <Form {...form}>
@@ -82,7 +86,9 @@ const AppointmentForm = ({
 
               <AppointmentSummary
                 businessName={catalog.business.name}
-                location={flow.locationChosen ? catalog.business.location : null}
+                location={
+                  flow.locationChosen ? catalog.business.location : null
+                }
                 currency={catalog.business.currency}
                 appearance={appearance}
                 selectedServices={flow.selectedServices}
@@ -100,6 +106,16 @@ const AppointmentForm = ({
           </form>
         </Form>
       </div>
+    </div>
+  );
+
+  if (!fullscreen) return formEl;
+  return (
+    <div
+      className="md:flex md:min-h-dvh md:items-center md:py-8"
+      style={{ backgroundColor: appearance.surfaceColor }}
+    >
+      {formEl}
     </div>
   );
 };
