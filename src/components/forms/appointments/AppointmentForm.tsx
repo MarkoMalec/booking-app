@@ -48,13 +48,16 @@ const AppointmentForm = ({
     <div
       className={`booking-form container mt-0 ${
         appearance.density === "COMPACT" ? "max-w-[1040px]" : "max-w-[1220px]"
-      } ${embedded ? "booking-form--embedded h-dvh min-h-0 px-0! md:h-auto md:min-h-[620px] md:pt-0" : "min-h-[620px] md:mt-8"}`}
+      } ${embedded ? "booking-form--embedded h-dvh min-h-0 px-0! md:h-auto md:pt-0" : "min-h-[620px] md:mt-8"}`}
       style={bookingStyle}
     >
       <div
         className={`booking-form__panel bg-card px-4 py-4 md:px-3 ${
           embedded ? "h-full overflow-hidden md:h-auto md:overflow-visible" : ""
-        } ${appearance.density === "COMPACT" ? "md:py-6" : "md:py-10"}`}
+        } ${appearance.density === "COMPACT" ? "md:py-6" : "md:py-10"} ${
+          // The basket badge hangs 48px above the summary; an iframe would clip it.
+          embedded ? "md:pt-16" : ""
+        }`}
         style={{
           borderRadius: appearance.cornerRadius,
           boxShadow: appearance.cardShadow

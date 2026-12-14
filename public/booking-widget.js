@@ -320,9 +320,11 @@
         '.emm-overlay{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:32px;background:rgba(9,9,11,.62);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:contain}.emm-overlay[hidden]{display:none}.emm-dialog{position:relative;width:min(1120px,100%);height:min(820px,calc(100vh - 64px));height:min(820px,calc(100dvh - 64px));overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 28px 90px rgba(0,0,0,.28)}' +
         ".emm-overlay--fullscreen{padding:0}" +
         ".emm-dialog--side-panel{position:absolute;top:0;right:0;width:min(620px,100%);height:100%;height:100dvh;border-radius:0;box-shadow:-24px 0 70px rgba(0,0,0,.24)}.emm-dialog--fullscreen{width:100%;height:100%;border-radius:0;box-shadow:none;opacity:0}" +
+        // Modal: hugs the booking content (height sent by the iframe), close button sits above the card so it never covers it.
+        ".emm-overlay--modal{padding:76px 32px 32px}.emm-dialog--modal{height:min(var(--emm-content-height,620px),calc(100vh - 108px));height:min(var(--emm-content-height,620px),calc(100dvh - 108px));overflow:visible;transition:height .3s cubic-bezier(.32,.72,0,1)}.emm-dialog--modal.emm-dialog--ready{background:transparent;box-shadow:0 28px 90px rgba(0,0,0,.32)}.emm-dialog--modal .emm-frame{border-radius:inherit;background:transparent}.emm-dialog--modal .emm-close{top:-56px;right:0;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;box-shadow:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s ease,transform .15s ease}.emm-dialog--modal .emm-close:hover{background:rgba(255,255,255,.26)}.emm-close:active{transform:scale(.94)}.emm-close:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
         ".emm-frame{display:block;width:100%;height:100%;border:0;background:#fff}.emm-close{position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;width:42px;height:42px;align-items:center;justify-content:center;border:1px solid rgba(24,24,27,.12);border-radius:999px;background:rgba(255,255,255,.94);color:#18181b;box-shadow:0 5px 20px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}.emm-close:hover{background:#fff}" +
-        "@media(max-width:767px){.emm-trigger{min-height:50px;padding:0 17px}.emm-trigger--icon{width:54px;height:54px;padding:0}.emm-overlay{padding:0}.emm-dialog,.emm-dialog--side-panel{width:100%;height:100%;height:100dvh;border-radius:0}.emm-close{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}}" +
-        "@media(prefers-reduced-motion:reduce){.emm-trigger{transition:none}}";
+        "@media(max-width:767px){.emm-trigger{min-height:50px;padding:0 17px}.emm-trigger--icon{width:54px;height:54px;padding:0}.emm-overlay,.emm-overlay--modal{padding:0}.emm-dialog,.emm-dialog--side-panel,.emm-dialog--modal{width:100%;height:100%;height:100dvh;border-radius:0;overflow:hidden}.emm-dialog--modal.emm-dialog--ready{background:#fff}.emm-close,.emm-dialog--modal .emm-close{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));border-color:rgba(24,24,27,.12);background:rgba(255,255,255,.94);color:#18181b}}" +
+        "@media(prefers-reduced-motion:reduce){.emm-trigger,.emm-dialog--modal,.emm-close{transition:none}}";
 
       var overlay = document.createElement("div");
       overlay.className = "emm-overlay emm-overlay--" + opening;
@@ -709,6 +711,18 @@
       ) {
         desktopHeight = clampHeight(message.height);
         root.style.height = desktopHeight + "px";
+      }
+      if (
+        opening === "modal" &&
+        message.type === "booking:resize" &&
+        typeof message.height === "number" &&
+        message.height > 0
+      ) {
+        dialog.style.setProperty(
+          "--emm-content-height",
+          Math.ceil(message.height) + "px",
+        );
+        dialog.classList.add("emm-dialog--ready");
       }
       if (
         message.type === "booking:success" &&

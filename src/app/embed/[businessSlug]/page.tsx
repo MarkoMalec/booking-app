@@ -37,7 +37,7 @@ export default async function EmbeddedBookingPage({
 
   return (
     <EmbedMessenger parentOrigin={parentOrigin}>
-      <main className="h-dvh min-h-0 overflow-hidden bg-transparent p-0 md:h-auto md:min-h-[620px] md:overflow-visible">
+      <main className="h-dvh min-h-0 overflow-hidden bg-transparent p-0 md:h-auto md:overflow-visible">
         {catalog.business.demoMode && <DemoRibbon />}
         <AppointmentForm
           initialCatalog={catalog}
