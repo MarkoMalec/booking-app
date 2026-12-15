@@ -7,7 +7,6 @@ import {
   type ShiftAbsence,
   type ShiftDraft,
   type ShiftOpeningHours,
-  type ShiftSchedulerLabels,
   type ShiftSeriesScope,
   type ShiftTemplate,
   type ShiftWorker,
@@ -26,105 +25,18 @@ import {
   formatScheduleDate,
   weekdayForScheduleDate,
 } from "~/lib/scheduling/shiftRecurrence";
+import { schedulerLocale } from "~/lib/scheduling/schedulerLocale";
 
 type Rule = ShiftPlannerData["shifts"][number];
 type Occurrence = Shift<{ rule: Rule }>;
 
 const API = "/api/admin/scheduling/shift-assignments";
-const number = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 1 });
 
 const ABSENCE_LABELS: Record<ShiftPlannerData["absences"][number]["type"], string> = {
   VACATION: "Godišnji odmor",
   SICKNESS: "Bolovanje",
   TIME_OFF: "Slobodan dan",
   TRAINING: "Edukacija",
-};
-
-const LABELS: Partial<ShiftSchedulerLabels> = {
-  day: "Dan",
-  loading: "Učitavanje smjena",
-  twoWeeks: "2 tjedna",
-  dayField: "Dan",
-  unavailable: "Radije ne bi radio",
-  openShifts: "Otvorene smjene",
-  openShiftShort: "Otvorena",
-  choosePerson: "Odaberite djelatnika…",
-  monthHint: "Kliknite dan da dodate djelatnika, ili kliknite datum za detaljno planiranje. Povucite smjenu na drugi dan da je premjestite, uz Alt (⌥) da je kopirate.",
-  unassigned: "Nedodijeljeno (otvorena smjena)",
-  status: "Status",
-  draft: "Nacrt",
-  published: "Objavljeno",
-  locked: "Zaključano",
-  repeat: "Ponavljanje",
-  doesNotRepeat: "Ne ponavlja se",
-  until: "Do",
-  applyTo: "Primijeni na",
-  scopeOccurrence: "Samo ovaj dan",
-  scopeFollowing: "Ovaj i sljedeće",
-  scopeSeries: "Cijeli niz",
-  copyPreviousTwoWeeks: "Kopiraj prošla 2 tjedna",
-  onLockedDay: "Ovaj dan je zaključan.",
-  required: "Ispunite obavezna polja.",
-  prefersNotToWork: (label) => `Radije ne bi radio: ${label}`,
-  shortfall: (item) => `Fali ${item.missing} ${item.start}–${item.end}`,
-  openShiftCount: (count) => `Otvorenih: ${count}`,
-  publish: (count) => `Objavi ${count}`,
-  repeatEvery: (frequency, interval) =>
-    frequency === "daily"
-      ? interval === 1
-        ? "Svaki dan"
-        : `Svakih ${interval} dana`
-      : interval === 1
-        ? "Svaki tjedan"
-        : `Svaka ${interval} tjedna`,
-  week: "Tjedan",
-  month: "Mjesec",
-  today: "Danas",
-  previous: "Prethodno razdoblje",
-  next: "Sljedeće razdoblje",
-  chooseDate: "Odaberite datum",
-  fullscreen: "Cijeli zaslon",
-  exitFullscreen: "Izađi iz cijelog zaslona",
-  worker: "Djelatnik",
-  total: "Sati",
-  coverage: "Pokrivenost",
-  closed: "Zatvoreno",
-  absence: "Odsutnost",
-  shift: "Smjena",
-  addShift: "Dodaj smjenu",
-  editShift: "Uredi smjenu",
-  customTime: "Prilagođeno vrijeme",
-  start: "Početak",
-  end: "Kraj",
-  breakMinutes: "Pauza (min)",
-  note: "Napomena",
-  moveTo: "Djelatnik",
-  save: "Spremi",
-  delete: "Obriši",
-  confirmDelete: "Potvrdi brisanje",
-  cancel: "Odustani",
-  close: "Zatvori",
-  copyPreviousWeek: "Kopiraj prošli tjedan",
-  nothingToCopy: "Iz prošlog razdoblja nema smjena koje ovdje stanu.",
-  covered: "Pokriveno",
-  nobodyScheduled: "Nitko ne radi",
-  noWorkers: "Na ovoj lokaciji još nema djelatnika.",
-  dragHint:
-    "Povucite smjenu u drugo polje da je premjestite, uz Alt (⌥) da je kopirate. Povlačenjem preko više praznih dana planirate ih odjednom.",
-  overlap: "Preklapa se s drugom smjenom.",
-  onAbsence: "Djelatnik je taj dan odsutan.",
-  onClosedDay: "Lokacija je taj dan zatvorena.",
-  onePerDay: "Djelatnik taj dan već ima smjenu.",
-  invalidTime: "Unesite ispravno vrijeme početka i kraja.",
-  shortRest: (hours) => `Manje od ${number.format(hours)} h odmora prije ove smjene.`,
-  overTarget: "Iznad ugovorenih sati",
-  staffCount: (count) =>
-    count === 1 ? "1 osoba" : count >= 2 && count <= 4 ? `${count} osobe` : `${count} osoba`,
-  needsStaff: (count) => `Potrebno ${count}`,
-  gap: (range) => `Prazno ${range.start}–${range.end}`,
-  rangeOfDays: (count) => `${count} dana`,
-  hours: (minutes) => `${number.format(minutes / 60)} h`,
-  copiedShifts: (count) => `Kopirano smjena: ${count}.`,
 };
 
 function addDays(date: string, amount: number) {
@@ -377,13 +289,14 @@ export function ShiftSchedulerPlanner({
         absences={absences}
         openingHours={openingHours}
         minRestHours={11}
-        locale="hr-HR"
+        locale={schedulerLocale}
         timeZone={data.timezone}
         defaultDate={today}
-        labels={LABELS}
         ariaLabel="Planer smjena"
-        views={["day", "week", "two-weeks", "month"]}
+        views={["day", "week", "timeline-week", "month"]}
         defaultView="week"
+        allowSwap
+        swapAcrossDays
         showBreakField={false}
         toolbarActions={
           <button
@@ -486,3 +399,4 @@ export function ShiftSchedulerPlanner({
     </PageContainer>
   );
 }
+

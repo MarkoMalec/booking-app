@@ -42,6 +42,7 @@ import {
   SELECTABLE_APPOINTMENT_STATUSES,
 } from "~/lib/scheduling/appointmentStatus";
 import { occupiedIntervals } from "~/lib/scheduling/unattendedWindow";
+import { schedulerLocale } from "~/lib/scheduling/schedulerLocale";
 
 const CANCELLED_STATUSES = new Set(["CANCELLED_CLIENT", "CANCELLED_SALON"]);
 const BLOCKING_STATUSES = new Set([
@@ -1106,54 +1107,17 @@ export function SchedulerPreviewClient({
         settings={{
           resourceGrouping: {
             enabled: true,
-            labels: {
-              title: "Grupiranje",
-              description:
-                "Odaberite po kojim se resursima raspored vizualno razdvaja.",
-              grouped: "Prikazano",
-              ungrouped: "Skriveno",
-              atLeastOneResource:
-                "Najmanje jedna razina resursa mora ostati prikazana.",
-              chooseResourcesTitle: "Odaberite podatke termina",
-              chooseResourcesDescription:
-                "Odaberite uslugu potrebnu za stvaranje termina.",
-              createEvent: "Stvori termin",
-              cancel: "Odustani",
-            },
           },
           resourceSeparators: {
             enabled: true,
-            labels: {
-              title: "Razdjelnici resursa",
-              description:
-                "Dodajte jasnu granicu pri promjeni odabrane grupe resursa.",
-              showSeparators: "Prikaži razdjelnike",
-              separatorResource: "Razdvoji prema",
-              separatorThickness: "Debljina",
-              separatorColor: "Boja",
-              on: "Uključeno",
-              off: "Isključeno",
-            },
           },
           persistenceKey: "booking-app:scheduler-preview:settings",
-          labels: {
-            title: "Postavke rasporeda",
-            description: "Prilagodite način prikaza rasporeda na ovom uređaju.",
-            settingsButton: "Postavke rasporeda",
-            close: "Zatvori",
-          },
         }}
         notifications={{
           notification: schedulerNotification,
           maxVisible: 4,
-          closeLabel: "Zatvori obavijest",
           onDismiss: handleSchedulerNotificationDismiss,
         }}
-        todayLabel="Danas"
-        previousLabel="Prethodno razdoblje"
-        nextLabel="Sljedeće razdoblje"
-        fullscreenLabel="Prikaži preko cijelog zaslona"
-        exitFullscreenLabel="Izađi iz prikaza preko cijelog zaslona"
         startTime="00:00"
         endTime="23:59"
         slotDuration={slotDuration}
@@ -1162,7 +1126,7 @@ export function SchedulerPreviewClient({
         minContentWidth={375}
         height="min(88vh, 1020px)"
         initialScrollTime={initialScrollTime}
-        locale="hr-HR"
+        locale={schedulerLocale}
         timeZone={timeZone}
         hour12={false}
         eventLayout="stack"
@@ -1179,23 +1143,6 @@ export function SchedulerPreviewClient({
             ? {
                 resourceFieldMode: "separate",
                 mode: "sidebar",
-                labels: {
-                  title: "Uredi termin",
-                  edit: "Uredi",
-                  name: "Ime",
-                  resource: "Djelatnik i usluga",
-                  start: "Početak",
-                  end: "Završetak",
-                  save: "Spremi",
-                  delete: "Otkaži termin",
-                  deleteConfirm: "Želite li otkazati ovaj termin?",
-                  confirmDelete: "Nastavi…",
-                  keepEvent: "Zadrži termin",
-                  cancel: "Odustani",
-                  close: "Zatvori uređivanje",
-                  invalidRange: "Završetak mora biti nakon početka.",
-                  required: "Ispunite sva obavezna polja.",
-                },
                 fields: [
                   {
                     name: "notifyClient",
@@ -1446,10 +1393,10 @@ export function SchedulerPreviewClient({
           />
         </ResourcesDirective>
         <ViewsDirective>
-          <ViewDirective option="Day" label="Dan" />
-          <ViewDirective option="Week" label="Tjedan" />
-          <ViewDirective option="TimelineDay" label="Dan vremenske trake" />
-          <ViewDirective option="TimelineWeek" label="Tjedan vremenske trake" />
+          <ViewDirective option="Day" />
+          <ViewDirective option="Week" />
+          <ViewDirective option="TimelineDay" />
+          <ViewDirective option="TimelineWeek" />
         </ViewsDirective>
       </Scheduler>
     </div>
