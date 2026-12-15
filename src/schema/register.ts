@@ -54,3 +54,18 @@ export const acceptInvitationSchema = z
 
 export type AcceptInvitationSchema = z.infer<typeof acceptInvitationSchema>;
 export const AcceptInvitationResolver = zodResolver(acceptInvitationSchema);
+
+/** Account settings: the name shown across the dashboard. */
+export const profileSchema = z.object({ name: nameField });
+export type ProfileSchema = z.infer<typeof profileSchema>;
+export const ProfileResolver = zodResolver(profileSchema);
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Upišite trenutnu lozinku."),
+    password: passwordField,
+    confirmPassword: z.string(),
+  })
+  .refine(passwordsMatch.check, passwordsMatch.error);
+export type ChangePasswordSchema = z.infer<typeof changePasswordSchema>;
+export const ChangePasswordResolver = zodResolver(changePasswordSchema);

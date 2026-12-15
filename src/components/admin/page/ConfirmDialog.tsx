@@ -68,6 +68,8 @@ export function ConfirmDialog({
               try {
                 await onConfirm();
                 onOpenChange(false);
+              } catch {
+                // A rejected confirm keeps the dialog open; the caller shows why.
               } finally {
                 setBusy(false);
               }

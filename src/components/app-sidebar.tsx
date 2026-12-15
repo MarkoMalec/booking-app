@@ -47,9 +47,12 @@ export function AppSidebar({
   setupWizard,
   capabilities,
   settingsNav,
+  twoFactorEnabled,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name?: string | null; email?: string | null; image?: string | null };
+  /** Off: the account menu carries a dot until two-step sign-in is on. */
+  twoFactorEnabled: boolean;
   businessSlug: string;
   businessName?: string;
   locations: Array<{ id: string; name: string; slug: string }>;
@@ -144,6 +147,7 @@ export function AppSidebar({
         activeUrl={activeUrl}
         moreBadge={
           !!setupWizard ||
+          !twoFactorEnabled ||
           items.some((item) => item.badge && !tabs.includes(item))
         }
       />
@@ -224,6 +228,8 @@ export function AppSidebar({
             </SidebarMenu>
           )}
           <NavUser
+            accountHref={`${base}/racun`}
+            twoFactorEnabled={twoFactorEnabled}
             user={{
               name: user.name ?? "Korisnik",
               email: user.email ?? "",

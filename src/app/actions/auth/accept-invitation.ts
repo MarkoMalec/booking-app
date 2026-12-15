@@ -1,9 +1,9 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "~/lib/prisma";
-import { signIn } from "~/server/auth";
+import { hashPassword } from "~/lib/auth/password";
+import { completeSignIn } from "~/lib/auth/twoFactor";
 import { checkLimit } from "~/lib/billing/access";
 import {
   acceptInvitationSchema,
@@ -48,17 +48,18 @@ export async function acceptWorkerInvitation(
   }
 
   const { name, password } = parsed.data;
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await hashPassword(password);
 
+  let userId: string;
   try {
-    await prisma.$transaction(async (tx) => {
+    userId = await prisma.$transaction(async (tx) => {
       // Claim first so a double submit cannot use the link twice.
       const { count } = await tx.workerInvitation.updateMany({
         where: { id: invitation.id, acceptedAt: null, revokedAt: null },
         data: { acceptedAt: new Date() },
       });
       if (count === 0) throw new InvitationUsedError();
-      await createWorkerAccount(tx, {
+      const user = await createWorkerAccount(tx, {
         businessId: invitation.businessId,
         locationId: invitation.locationId,
         name,
@@ -68,6 +69,7 @@ export async function acceptWorkerInvitation(
         // Only the invitee's mailbox received the link.
         emailVerified: new Date(),
       });
+      return user.id;
     });
   } catch (error) {
     if (error instanceof InvitationUsedError) return { error: UNAVAILABLE };
@@ -83,14 +85,8 @@ export async function acceptWorkerInvitation(
     return { error: "Pridruživanje nije uspjelo. Pokušajte ponovno." };
   }
 
-  try {
-    await signIn("credentials", {
-      redirect: false,
-      email: invitation.email,
-      password,
-    });
-  } catch (error) {
-    console.error("Post-invitation sign-in failed:", error);
+  // Invitees often join from a shared salon device: no long session here.
+  if (!(await completeSignIn(userId, false))) {
     return {
       error: "Račun je otvoren, ali prijava nije uspjela. Prijavite se ručno.",
     };

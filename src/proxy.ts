@@ -27,7 +27,12 @@ const proxy = auth((req) => {
     pathname.startsWith("/admin") || pathname.startsWith(ONBOARDING_PATH);
 
   if (isProtectedPage && !isLoggedIn) {
-    return NextResponse.redirect(new URL("/prijava", nextUrl.origin));
+    // Back to the page that was asked for once signed in.
+    const signIn = new URL("/prijava", nextUrl.origin);
+    if (pathname !== "/admin") {
+      signIn.searchParams.set("callbackUrl", pathname + nextUrl.search);
+    }
+    return NextResponse.redirect(signIn);
   }
 
   const routeScope = parseAdminPathname(pathname);

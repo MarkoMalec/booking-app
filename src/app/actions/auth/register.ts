@@ -1,10 +1,10 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { registerSchema, type RegisterSchema } from "~/schema/register";
 import { prisma } from "~/lib/prisma";
-import { signIn } from "~/server/auth";
+import { hashPassword } from "~/lib/auth/password";
+import { completeSignIn } from "~/lib/auth/twoFactor";
 import {
   guardAuthAttempt,
   REGISTER_THROTTLE,
@@ -16,8 +16,6 @@ import {
   emailVerificationUrl,
 } from "~/lib/auth/verification";
 import { sendEmailVerification } from "~/lib/email/account";
-
-const BCRYPT_COST = 12;
 
 export type RegisterResult =
   | { success: true }
@@ -59,10 +57,11 @@ export async function register(formData: RegisterSchema): Promise<RegisterResult
     return { error: "Registracija trenutno nije moguća. Pokušajte kasnije." };
   }
 
-  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const passwordHash = await hashPassword(password);
 
+  let userId: string;
   try {
-    await prisma.user.create({
+    ({ id: userId } = await prisma.user.create({
       data: {
         name,
         email,
@@ -70,7 +69,7 @@ export async function register(formData: RegisterSchema): Promise<RegisterResult
         roleId: adminRole.id,
       },
       select: { id: true },
-    });
+    }));
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -103,10 +102,8 @@ export async function register(formData: RegisterSchema): Promise<RegisterResult
 
   await Promise.all(keys.map(resetAttempts));
 
-  try {
-    await signIn("credentials", { redirect: false, email, password });
-  } catch (error) {
-    console.error("Post-registration sign-in failed:", error);
+  // A new owner is on their own device, setting up: keep them signed in.
+  if (!(await completeSignIn(userId, true))) {
     return {
       error: "Račun je otvoren, ali prijava nije uspjela. Prijavite se ručno.",
     };

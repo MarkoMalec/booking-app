@@ -246,9 +246,15 @@ export function EmailVerificationEmail(data: EmailVerificationData) {
 function AccountEmail({
   name,
   url,
+  code,
   imageUrl,
   copy,
-}: EmailVerificationData & { copy: AccountEmailCopy }) {
+}: Omit<EmailVerificationData, "url"> & {
+  copy: AccountEmailCopy;
+  /** A link e-mail shows a button; a code e-mail shows the code instead. */
+  url?: string;
+  code?: string;
+}) {
   const firstName = name.trim().split(/\s+/)[0] ?? "";
   const greeting = firstName ? `Bok ${firstName},` : "Bok,";
   const theme = ACCOUNT_EMAIL_THEME;
@@ -297,9 +303,28 @@ function AccountEmail({
             <tbody>
               <tr>
                 <td style={{ padding: "25px 0" }}>
-                  <ActionButton theme={theme} href={url}>
-                    {copy.button}
-                  </ActionButton>
+                  {code ? (
+                    <span
+                      style={{
+                        display: "block",
+                        fontFamily: "'SF Mono', Menlo, Consolas, monospace",
+                        fontSize: "34px",
+                        fontWeight: 700,
+                        letterSpacing: "10px",
+                        textAlign: "center",
+                        color: "#183126",
+                        backgroundColor: "#F3ECDD",
+                        borderRadius: "12px",
+                        padding: "18px 0",
+                      }}
+                    >
+                      {code}
+                    </span>
+                  ) : (
+                    <ActionButton theme={theme} href={url ?? "#"}>
+                      {copy.button}
+                    </ActionButton>
+                  )}
                 </td>
               </tr>
             </tbody>
@@ -350,21 +375,26 @@ function AccountEmail({
             </tbody>
           </table>
 
-          <p
-            style={{
-              margin: "22px 0 0",
-              fontFamily: theme.fontStack,
-              fontSize: "11px",
-              lineHeight: 1.65,
-              color: "#7C8A83",
-            }}
-          >
-            Gumb ne radi? Kopirajte ovu poveznicu u preglednik:
-            <br />
-            <a href={url} style={{ color: "#D86F3D", wordBreak: "break-all" }}>
-              {url}
-            </a>
-          </p>
+          {url && (
+            <p
+              style={{
+                margin: "22px 0 0",
+                fontFamily: theme.fontStack,
+                fontSize: "11px",
+                lineHeight: 1.65,
+                color: "#7C8A83",
+              }}
+            >
+              Gumb ne radi? Kopirajte ovu poveznicu u preglednik:
+              <br />
+              <a
+                href={url}
+                style={{ color: "#D86F3D", wordBreak: "break-all" }}
+              >
+                {url}
+              </a>
+            </p>
+          )}
         </CardBody>
       </CardShell>
       <Spacer height={3} />
@@ -446,6 +476,45 @@ export function renderWorkerInvitation(data: WorkerInvitationEmailData): {
       "",
       "Prihvatite pozivnicu otvaranjem poveznice:",
       data.url,
+      "",
+      copy.note,
+      copy.noteDetail,
+      "",
+      "Sloth · sustav za online rezervacije",
+    ].join("\n"),
+  };
+}
+
+/** The six-digit sign-in code (two-step sign-in, and confirming the e-mail method). */
+export function renderTwoFactorCode(data: { name: string; code: string }): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const copy: AccountEmailCopy = {
+    subject: `${data.code} je vaš Sloth kod za prijavu`,
+    preview: "Upišite ovaj kod kako biste dovršili prijavu.",
+    eyebrow: "Kod za prijavu",
+    heading: "Evo vašeg koda.",
+    lede: "Upišite ga u Sloth kako biste dovršili prijavu.",
+    body: "Netko (nadamo se vi) prijavljuje se u vaš Sloth račun. Upišite ovaj kod:",
+    button: "",
+    note: "Kod vrijedi 10 minuta i može se iskoristiti jednom.",
+    noteDetail:
+      "Niste se vi prijavljivali? Netko zna vašu lozinku: promijenite je u postavkama računa. Bez ovog koda ne može ući.",
+    footer: "Ova poruka poslana je jer je za vaš Sloth račun zatražen kod.",
+  };
+  const firstName = data.name.trim().split(/\s+/)[0] ?? "";
+
+  return {
+    subject: copy.subject,
+    html: `<!DOCTYPE html>${renderToStaticMarkup(
+      <AccountEmail name={data.name} code={data.code} copy={copy} />,
+    )}`,
+    text: [
+      firstName ? `Bok ${firstName},` : "Bok,",
+      "",
+      `Vaš kod za prijavu: ${data.code}`,
       "",
       copy.note,
       copy.noteDetail,

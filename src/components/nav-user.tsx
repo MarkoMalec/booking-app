@@ -1,6 +1,7 @@
 "use client"
 
-import { ChevronsUpDown, LogOut } from "lucide-react"
+import Link from "next/link"
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react"
 
 import {
   Avatar,
@@ -27,14 +28,19 @@ import { ThemeMenuItem } from "./theme-switcher"
 
 export function NavUser({
   user,
+  accountHref,
+  twoFactorEnabled,
 }: {
   user: {
     name: string
     email: string
     avatar: string
   }
+  accountHref: string
+  /** Off: a dot on the avatar and on "Račun" until it is turned on. */
+  twoFactorEnabled: boolean
 }) {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
   const initials = user.name
     .split(/\s+/)
     .map((part) => part[0])
@@ -47,10 +53,17 @@ export function NavUser({
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground" />}>
-            <Avatar className="h-8 w-8 rounded-lg">
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-            </Avatar>
+            <span className="relative shrink-0">
+              <Avatar className="h-8 w-8 rounded-lg">
+                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+              </Avatar>
+              {!twoFactorEnabled && (
+                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-sidebar">
+                  <span className="sr-only">Račun nije zaštićen dvostrukom provjerom</span>
+                </span>
+              )}
+            </span>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-semibold">{user.name}</span>
               <span className="truncate text-xs">{user.email}</span>
@@ -79,6 +92,15 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => setOpenMobile(false)} render={<Link href={accountHref} />}>
+                <UserRound />
+                <span className="flex-1">Račun</span>
+                {!twoFactorEnabled && (
+                  <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                    Uključi 2FA
+                  </span>
+                )}
+              </DropdownMenuItem>
               <ThemeMenuItem />
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

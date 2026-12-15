@@ -15,6 +15,7 @@ import { cn } from "~/lib/utils";
 /** Pages that are reachable but have no entry in the navigation registry. */
 const UNLISTED_PAGES: Record<string, string> = {
   vodic: "Vodič za postavljanje",
+  racun: "Moj račun",
   termini: "Termini",
 };
 

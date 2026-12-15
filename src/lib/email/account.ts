@@ -1,6 +1,7 @@
 import { getEmailSender, getResendClient } from "~/lib/email/resend";
 import {
   renderEmailVerification,
+  renderTwoFactorCode,
   renderWorkerInvitation,
   type WorkerInvitationEmailData,
 } from "~/emails/account-verification";
@@ -97,5 +98,18 @@ export function sendWorkerInvitation({
     ...data,
     imageUrl: verificationImageUrl(data.url),
   });
+  return send(to, subject, html, text);
+}
+
+export function sendTwoFactorCode({
+  to,
+  name,
+  code,
+}: {
+  to: string;
+  name: string;
+  code: string;
+}): Promise<AccountEmailResult> {
+  const { subject, html, text } = renderTwoFactorCode({ name, code });
   return send(to, subject, html, text);
 }

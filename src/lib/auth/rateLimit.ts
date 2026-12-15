@@ -46,6 +46,23 @@ export const RESEND_VERIFICATION_THROTTLE: ThrottleRule = {
   blockSeconds: 60 * 60,
 };
 
+/**
+ * Guesses at a six-digit code, per account. A million codes against 6 tries a
+ * quarter hour (and app codes that change every 30s) leaves nothing to gain.
+ */
+export const TWO_FACTOR_THROTTLE: ThrottleRule = {
+  limit: 6,
+  windowSeconds: 15 * 60,
+  blockSeconds: 15 * 60,
+};
+
+/** E-mailed codes, per account: each one is a real send. */
+export const EMAIL_CODE_THROTTLE: ThrottleRule = {
+  limit: 5,
+  windowSeconds: 15 * 60,
+  blockSeconds: 15 * 60,
+};
+
 export type ThrottleResult =
   { allowed: true } | { allowed: false; retryAfterSeconds: number };
 

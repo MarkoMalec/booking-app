@@ -11,3 +11,26 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Phone UI
 
 Phones are the primary device for the dashboard. Any change to dashboard UI must follow @MOBILE_UI.md (loaded automatically by Claude; other agents: read that file).
+
+# shadcn/ui: one design system, used as is
+
+Consistency is the top UI priority. `src/components/ui/` is the app's design
+system (shadcn/ui). Build every screen from it, the way shadcn apps are meant
+to be built.
+
+- **Reuse, don't reinvent.** If `ui/` has a component for it (Button, Input,
+  Badge, Card, Dialog, Checkbox, …), use that component. Never hand-roll a
+  styled `<button>`, input, checkbox or dialog. Use `render={<Link … />}` to
+  make a component a link.
+- **Defaults first.** Use the component's own `variant` and `size` props
+  (`variant="outline"`, `size="sm"`, …) and otherwise its defaults: the same
+  heights, paddings, radii and colours as every other screen. Layout classes
+  (`w-full`, `shrink-0`, margins, flex/grid placement) are always fine.
+- **Small tweaks only when truly needed.** A slight call-site adjustment is
+  allowed when a screen really needs it, but it is the exception: no bigger
+  heights "for touch", no custom colours, no restyling to taste.
+- **Leave `ui/` alone.** The design is set. Don't edit the components in `ui/`
+  to fit one screen; change them only when the design itself changes. A
+  missing component is added as the stock shadcn/ui version.
+- The cream sign-in and sign-up screens keep their own brand styling from
+  `src/components/auth/auth-ui.tsx`. Reuse those classes there.

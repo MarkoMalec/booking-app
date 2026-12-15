@@ -52,6 +52,15 @@ model User {
   workerProfile Worker? // Only for users who are workers
   memberships   BusinessMembership[]
 
+  /// Two-step sign-in is on from this moment. With no `totpSecret` the second
+  /// step is a code sent by e-mail; with one, the authenticator app (e-mail
+  /// stays available as the fallback).
+  twoFactorEnabledAt DateTime?
+  /// AES-256-GCM encrypted base32 key (see `lib/auth/twoFactor`).
+  totpSecret         String?
+  /// Last accepted 30-second step, so an app code never works twice.
+  totpLastStep       Int?
+
   roleId Int // Foreign key referencing Role.id (must match Role.id type)
   role   Role @relation(fields: [roleId], references: [id]) // Relation field
 }

@@ -64,10 +64,13 @@ export default async function BusinessDashboardLayout({
       })
     : 0;
 
-  const notificationFailureCount = await countUnseenNotificationFailures(
-    context.business.id,
-    notificationLocations,
-  );
+  const [notificationFailureCount, account] = await Promise.all([
+    countUnseenNotificationFailures(context.business.id, notificationLocations),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { twoFactorEnabledAt: true },
+    }),
+  ]);
 
   // Resolved once, then handed to every menu: the sidebar and the command
   // palette must never disagree about what this person is allowed to open.
@@ -97,6 +100,7 @@ export default async function BusinessDashboardLayout({
                 canUseAllLocations={canUseAllLocations}
                 capabilities={capabilities}
                 settingsNav={settingsNavigation(context)}
+                twoFactorEnabled={!!account?.twoFactorEnabledAt}
                 waitlistOpenCount={waitlistOpenCount}
                 notificationFailureCount={notificationFailureCount}
                 setupWizard={

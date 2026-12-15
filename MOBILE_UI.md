@@ -47,7 +47,9 @@ version so it can be copied over screen by screen.
 
 ## Touch and accessibility (non-negotiable)
 
-- Touch targets: 44px minimum. Primary navigation is 56px (`h-14`).
+- Touch targets: use the default shadcn/ui sizes (see AGENTS.md); never
+  enlarge a `Button` or `Input` per call site to reach 44px. Primary
+  navigation (the island) is 56px (`h-14`).
 - Every control has a pressed state (`active:scale-[0.92]` to `[0.97]`, or a
   background change). Nothing may depend on hover alone.
 - Icon-only buttons get an `aria-label` in Croatian. Nav uses `<nav aria-label>`

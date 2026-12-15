@@ -1,7 +1,7 @@
 import { type Metadata } from "next";
 import { redirect } from "next/navigation";
 import { RegisterForm } from "~/components/auth/RegisterForm";
-import { auth } from "~/server/auth";
+import { getOnboardingState } from "~/lib/onboarding/status";
 
 export const metadata: Metadata = {
   title: "Registracija",
@@ -9,7 +9,12 @@ export const metadata: Metadata = {
 };
 
 export default async function RegisterPage() {
-  const session = await auth();
-  if (session?.user) redirect("/admin");
+  // Only accounts with a workspace are sent on. A brand-new account stays:
+  // signing in re-renders this page, and the form still has the two-step
+  // offer to show before onboarding.
+  const state = await getOnboardingState();
+  if (state.status === "READY" || state.status === "NEEDS_LOCATION") {
+    redirect("/admin");
+  }
   return <RegisterForm />;
 }

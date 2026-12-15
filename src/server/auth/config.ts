@@ -3,34 +3,31 @@ import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "~/lib/prisma";
-import bcrypt from "bcrypt-edge";
+import { redeemSignInTicket } from "~/lib/auth/tokens";
 
-/**
- * Compared against when no user (or no password) matches, so a miss costs the
- * same as a wrong password. Without it, response time reveals which e-mail
- * addresses have accounts.
- */
-const TIMING_EQUALIZER_HASH =
-  "$2a$12$6zhL.o/koHeJ823SENYLw.hYGAwwvF/AGsNbi299eYOYzmPxDEq1q";
+const DAY = 24 * 60 * 60;
+/** "Zapamti me": the session, and the browser's two-step trust, last this long. */
+export const REMEMBER_SECONDS = 90 * DAY;
+/** Without "Zapamti me" a session ends after one working day. */
+export const SHORT_SESSION_SECONDS = DAY / 2;
 
 export const authConfig = {
   adapter: PrismaAdapter(prisma),
   providers: [
     Credentials({
-      credentials: {
-        email: { label: "Email", type: "text" },
-        password: { label: "Password", type: "password" },
-      },
+      // NextAuth exposes this endpoint publicly, so it never takes an e-mail
+      // and password -- that would skip the second step. It only accepts the
+      // one-minute ticket `completeSignIn` mints once every check has passed.
+      credentials: { ticket: {} },
       authorize: async (credentials) => {
-        if (!credentials?.email || !credentials?.password) {
-          return null;
-        }
+        if (typeof credentials?.ticket !== "string") return null;
 
         try {
+          const ticket = await redeemSignInTicket(credentials.ticket);
+          if (!ticket) return null;
+
           const user = await prisma.user.findUnique({
-            where: {
-              email: (credentials.email as string).trim().toLowerCase(),
-            },
+            where: { id: ticket.userId },
             include: {
               role: true,
               memberships: {
@@ -41,25 +38,16 @@ export const authConfig = {
               },
             },
           });
-
-          // Always run one comparison, even on a miss, to keep the response
-          // time independent of whether the account exists.
-          const isPasswordValid = bcrypt.compareSync(
-            credentials.password as string,
-            user?.password ?? TIMING_EQUALIZER_HASH,
-          );
-
-          if (!user || !user.password || !isPasswordValid) {
-            return null;
-          }
+          if (!user?.email) return null;
 
           const membership = user.memberships[0];
           return {
             id: user.id,
-            email: user.email!,
+            email: user.email,
             name: user.name ?? "",
             role: membership?.role.name ?? user.role.name,
             businessId: membership?.businessId,
+            remember: ticket.remember,
           };
         } catch (error) {
           console.error("Error during authentication:", error);
@@ -74,7 +62,8 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 60 * 60 * 24 * 14,
+    // The cookie's ceiling; each token carries its own end (`expiresAt`).
+    maxAge: REMEMBER_SECONDS,
     updateAge: 60 * 60 * 24,
   },
   callbacks: {
@@ -89,6 +78,13 @@ export const authConfig = {
         token.name = user.name;
         token.role = user.role;
         token.businessId = user.businessId;
+        token.expiresAt =
+          Date.now() +
+          (user.remember ? REMEMBER_SECONDS : SHORT_SESSION_SECONDS) * 1000;
+      }
+      // Returning null ends the session.
+      if (typeof token.expiresAt === "number" && Date.now() > token.expiresAt) {
+        return null;
       }
       return token;
     },

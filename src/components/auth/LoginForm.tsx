@@ -15,6 +15,8 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import { TwoFactorStep } from "~/components/auth/TwoFactorStep";
 import { FormError } from "~/components/auth/FormError";
 import { FormSuccess } from "~/components/auth/FormSuccess";
 import {
@@ -26,14 +28,16 @@ import {
   authSubmitClass,
 } from "~/components/auth/auth-ui";
 import { LoginResolver, type LoginSchema } from "~/schema/login";
-import { login } from "~/app/actions/auth/login";
+import { login, type TwoFactorChallenge } from "~/app/actions/auth/login";
 import { cn } from "~/lib/utils";
 
-export const LoginForm = () => {
+/** `callbackUrl` is validated by the page: always a same-site path. */
+export const LoginForm = ({ callbackUrl }: { callbackUrl: string }) => {
   const [error, setError] = useState<string | undefined>();
   const [success, setSuccess] = useState<string | undefined>();
   const [showPassword, setShowPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const accessMessage =
@@ -43,26 +47,28 @@ export const LoginForm = () => {
       : undefined;
 
   const form = useForm<LoginSchema>({
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "", password: "", remember: false },
     resolver: LoginResolver,
   });
 
+  const enter = () => {
+    setSuccess("Prijava uspješna");
+    router.replace(callbackUrl);
+    router.refresh();
+  };
+
   const onSubmit = (formData: LoginSchema) => {
-    startTransition(() => {
+    startTransition(async () => {
       setError(undefined);
       setSuccess(undefined);
-      login(formData)
-        .then((data) => {
-          if (data.success) {
-            setSuccess(data.success);
-            router.push("/admin");
-          } else if (data.error) {
-            setError(data.error);
-          }
-        })
-        .catch(() => {
-          setError("Prijava nije uspjela. Pokušajte ponovno.");
-        });
+      try {
+        const result = await login(formData);
+        if ("success" in result) enter();
+        else if ("twoFactor" in result) setChallenge(result.twoFactor);
+        else setError(result.error);
+      } catch {
+        setError("Prijava nije uspjela. Pokušajte ponovno.");
+      }
     });
   };
 
@@ -76,6 +82,20 @@ export const LoginForm = () => {
         "Automatski podsjetnici na email",
       ]}
     >
+      {challenge ? (
+        <TwoFactorStep
+          email={form.getValues("email")}
+          remember={form.getValues("remember")}
+          challenge={challenge}
+          onSuccess={enter}
+          onRestart={(message) => {
+            setChallenge(null);
+            form.setValue("password", "");
+            setError(message);
+          }}
+        />
+      ) : (
+      <>
       <div>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.045em] text-[#183126]">
           Prijavi se
@@ -143,6 +163,29 @@ export const LoginForm = () => {
             />
           </div>
 
+          <FormField
+            control={form.control}
+            name="remember"
+            render={({ field }) => (
+              <FormItem className="mt-4">
+                <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm text-[#183126]/70 select-none">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={isPending}
+                      className="size-5 rounded-md border-[#183126]/25 data-checked:border-[#d86f3d] data-checked:bg-[#d86f3d] focus-visible:ring-[#d86f3d]/30"
+                    />
+                  </FormControl>
+                  <span>
+                    Zapamti me
+                    <span className="text-[#183126]/40"> · 90 dana</span>
+                  </span>
+                </label>
+              </FormItem>
+            )}
+          />
+
           <Button
             type="submit"
             disabled={isPending}
@@ -178,6 +221,8 @@ export const LoginForm = () => {
           Ne dijelite svoju lozinku ni sa kim.
         </p>
       </Form>
+      </>
+      )}
     </AuthShell>
   );
 };

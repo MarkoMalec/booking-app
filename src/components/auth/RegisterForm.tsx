@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+import { TwoFactorSetup } from "~/components/account/TwoFactorSetup";
 import {
   Form,
   FormControl,
@@ -17,7 +18,6 @@ import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { FormError } from "~/components/auth/FormError";
-import { FormSuccess } from "~/components/auth/FormSuccess";
 import {
   AuthShell,
   PasswordToggle,
@@ -32,11 +32,13 @@ import { cn } from "~/lib/utils";
 
 export const RegisterForm = () => {
   const [error, setError] = useState<string | undefined>();
-  const [success, setSuccess] = useState<string | undefined>();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [registered, setRegistered] = useState(false);
   const router = useRouter();
+  // Straight into onboarding: the account has no business yet.
+  const continueToOnboarding = () => router.push("/pokretanje");
 
   const form = useForm<RegisterSchema>({
     defaultValues: {
@@ -52,14 +54,11 @@ export const RegisterForm = () => {
   const onSubmit = (formData: RegisterSchema) => {
     startTransition(() => {
       setError(undefined);
-      setSuccess(undefined);
       register(formData)
         .then((data) => {
           if ("success" in data) {
-            setSuccess("Račun je otvoren. Pripremamo vaš prostor…");
-            // Straight into onboarding: the account has no business yet.
-            router.push("/pokretanje");
-            router.refresh();
+            // Offer two-step sign-in first; it is one tap to skip.
+            setRegistered(true);
             return;
           }
           setError(data.error);
@@ -88,6 +87,37 @@ export const RegisterForm = () => {
         "Prvi termin možete primiti već danas",
       ]}
     >
+      {registered ? (
+        <div>
+          <span
+            aria-hidden
+            className="grid size-11 place-items-center rounded-xl bg-[#d86f3d]/10 text-[#d86f3d]"
+          >
+            <ShieldCheck className="size-5" />
+          </span>
+          <h1 className="mt-4 text-[1.75rem] leading-tight font-semibold tracking-[-0.045em] text-[#183126]">
+            Zaštitite svoj račun
+          </h1>
+          <p className="mt-1.5 mb-6 text-sm leading-relaxed text-[#183126]/60">
+            Uključite dvostruku provjeru: uz lozinku, pri prijavi s novog
+            uređaja tražit ćemo i kod. Traje manje od minute.
+          </p>
+          <TwoFactorSetup
+            email={form.getValues("email")}
+            onDone={continueToOnboarding}
+            chooseFooter={
+              <button
+                type="button"
+                onClick={continueToOnboarding}
+                className="mx-auto mt-1 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-[#183126]/55 transition-colors hover:bg-[#183126]/5 hover:text-[#183126] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#d86f3d]/40 active:scale-[0.97]"
+              >
+                Preskoči za sada
+              </button>
+            }
+          />
+        </div>
+      ) : (
+      <>
       <div>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.045em] text-[#183126]">
           Otvorite račun
@@ -251,7 +281,6 @@ export const RegisterForm = () => {
 
         <div className="mt-5 space-y-3">
           <FormError message={error} />
-          <FormSuccess message={success} />
         </div>
 
         <p className="mt-5 border-t border-[#183126]/10 pt-5 text-sm text-[#183126]/55">
@@ -262,6 +291,8 @@ export const RegisterForm = () => {
           .
         </p>
       </Form>
+      </>
+      )}
     </AuthShell>
   );
 };
