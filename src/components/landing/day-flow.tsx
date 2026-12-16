@@ -3,49 +3,75 @@
 import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { Eyebrow } from "~/components/landing/eyebrow";
 import { TitleH2 } from "~/components/ui/title-h2";
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
-
-const MOTION_OK = "(prefers-reduced-motion: no-preference)";
-
-/* ------------------------------------------------------------------ */
-/*  4. DayFlow — one salon day drawn down an orange line               */
-/* ------------------------------------------------------------------ */
+gsap.registerPlugin(useGSAP);
 
 const dayEvents = [
   {
     time: "09:00",
-    title: "Gel nokti · Ana",
-    note: "Rezervirano sinoć u 23:41 — dok ste spavali.",
-    tone: "border-[#d86f3d]/20 bg-[#d86f3d]/15",
+    title: "Ana je već u rasporedu.",
+    note: "Termin za gel nokte rezervirala je sinoć u 23:41, dok ste spavali.",
+    drawing: (
+      <>
+        <path d="M12 61H88M24 70H76M39 79H61M28 61a22 22 0 0 1 44 0" />
+        {[0, 30, 60, 90, 120, 150, 180].map((angle) => (
+          <path
+            key={angle}
+            transform={`rotate(${angle} 50 61)`}
+            d="M18 61H10"
+          />
+        ))}
+      </>
+    ),
+    curve: "M20 0 C20 60 80 40 80 100",
+    narrow: "M50 0 C50 42 5 54 50 100",
   },
   {
     time: "11:30",
-    title: "Šišanje · Marko",
-    note: "Novi klijent. Pronašao vas je online, sam.",
-    tone: "border-[#9ab9ae]/40 bg-[#9ab9ae]/25",
+    title: "Marko želi kao prošli put.",
+    note: "U bilješkama s prošlog šišanja piše točno koliko skratiti sa strane.",
+    drawing: (
+      <>
+        <circle cx="29" cy="71" r="11" />
+        <circle cx="71" cy="71" r="11" />
+        <path d="M37 63 77 17Q78 29 66 40L55 50M63 63 23 17Q22 29 34 40L45 50" />
+      </>
+    ),
+    curve: "M80 0 C80 54 36 83 36 49 C36 21 78 54 20 100",
+    narrow: "M50 0 C99 37 97 66 47 60 C-12 53 24 26 70 47 Q100 63 50 100",
   },
   {
     time: "14:00",
-    title: "Termin pomaknut",
-    note: "Iva je pomaknula termin. Raspored se složio sam.",
-    tone: "border-[#183126]/15 bg-[#183126]/[0.07]",
+    title: "Iva stiže sat kasnije.",
+    note: "Čim Iva pomakne termin, cijeli tim vidi promjenu u rasporedu.",
+    drawing: (
+      <path d="M21 45a30 30 0 0 1 55-10M76 18v18H58M79 55a30 30 0 0 1-55 10M24 82V64h18M50 34v17l11 6" />
+    ),
+    curve: "M20 0 C-8 43 80 47 80 100",
+    narrow: "M50 0 C-2 34 5 70 50 100",
   },
   {
     time: "17:30",
-    title: "Podsjetnici poslani",
-    note: "Nitko nije zaboravio. Nitko nije morao zvati.",
-    tone: "border-[#d86f3d]/20 bg-[#d86f3d]/15",
+    title: "Podsjetnici su poslani.",
+    note: "Dok vi završavate tretman, klijentima stižu podsjetnici za sutra.",
+    drawing: (
+      <g transform="rotate(15 50 50)">
+        <path d="M20 67Q29 59 29 43a21 21 0 0 1 42 0Q71 59 80 67ZM41 74q9 14 18 0M50 16v6M13 40q0-12 10-22M87 40q0-12-10-22" />
+      </g>
+    ),
+    curve: "M80 0 C80 70 20 23 20 100",
+    narrow: "M50 0 C99 30 96 65 50 100",
   },
   {
     time: "20:00",
-    title: "Dan je gotov",
-    note: "Sutra je već popunjeno. Laku noć.",
-    tone: "border-[#9ab9ae]/40 bg-[#9ab9ae]/25",
+    title: "Gasite svjetla.",
+    note: "Salon je zatvoren, ali rezervacije su otvorene. Baš kao sinoć u 23:41.",
+    drawing: (
+      <path d="M49 18A33 33 0 1 0 82 59 30 30 0 0 1 49 18ZM69 14Q69 30 56 30Q69 30 69 44Q69 30 82 30Q69 30 69 14Z" />
+    ),
   },
 ];
 
@@ -55,37 +81,102 @@ export function DayFlow() {
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        gsap.fromTo(
-          "[data-day-line]",
-          { scaleY: 0 },
-          {
-            scaleY: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: "[data-day-list]",
-              start: "top 72%",
-              end: "bottom 55%",
-              scrub: 1,
-            },
-          },
-        );
+      mm.add(
+        "(prefers-reduced-motion: no-preference) and (min-height: 680px) and (min-width: 350px)",
+        () => {
+          const section = rootRef.current!;
+          const bridge = section.querySelector<SVGSVGElement>("[data-bridge]")!;
+          const stamp =
+            section.querySelector<HTMLElement>("[data-stamp]")!.parentElement!;
+          const thread =
+            section.previousElementSibling?.querySelector<SVGSVGElement>(
+              "[data-thread]",
+            );
+          if (!thread) return;
+          const connect = () => {
+            const start = bridge.getBoundingClientRect();
+            const end = stamp.getBoundingClientRect();
+            const x = end.left + end.width / 2 - start.left;
+            const h = end.top + end.height / 2 - start.top;
+            const mid = start.width / 2;
+            const bend = Math.min(mid * 0.44, 220);
+            // Continue the upper cubic's final tangent in screen pixels.
+            // Its last handle spans 120/300 of the width and 60/100 of the height.
+            const upper = thread.getBoundingClientRect();
+            const slope = (upper.width * 0.4) / (upper.height * 0.6);
+            const reach = Math.min(h * 0.16, bend / slope);
+            const turn = x < mid / 2 ? 0.65 : 0.7;
+            bridge.setAttribute("height", String(h));
+            bridge.firstElementChild!.setAttribute(
+              "d",
+              `M${mid + slope * 2} 2 C${mid - reach * slope} ${reach + 4} ${mid - bend * 1.5} ${h * 0.24} ${mid - bend} ${h * 0.4}
+             S${mid + bend * 1.65} ${h * 0.56} ${mid + bend * 0.55} ${h * turn}
+             S${x} ${h * 0.81} ${x} ${h}`,
+            );
+          };
+          const resize = new ResizeObserver(connect);
+          resize.observe(thread);
+          resize.observe(section);
+          resize.observe(stamp.closest("ol")!);
+          connect();
+          return () => {
+            resize.disconnect();
+            bridge.firstElementChild!.removeAttribute("d");
+          };
+        },
+      );
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const list = rootRef.current?.querySelector("ol");
+        if (!list) return;
 
-        gsap.utils.toArray<HTMLElement>("[data-day-event]").forEach((item) => {
-          gsap.from(item, {
-            autoAlpha: 0,
-            y: 56,
-            duration: 0.9,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: item,
-              start: "top 80%",
-              toggleActions: "play none none reverse",
-            },
+        const rows = Array.from(list.children, (item) => ({
+          ink: item.querySelector("[data-ink]"),
+          stamp: gsap.from(item.querySelector("[data-stamp]"), {
+            paused: true,
+            scale: 0.74,
+            rotation: -22,
+            backgroundColor: "#e7dfd1",
+            color: "#66776c",
+            duration: 0.55,
+            ease: "back.out(1.7)",
+          }),
+        }));
+
+        // The pinned chapters above can shift this list after initial layout.
+        // Measure once per scroll, using the equal-height grid as our ruler.
+        const draw = () => {
+          const { top, height } = list.getBoundingClientRect();
+          const progress =
+            (window.innerHeight * 0.62 - top) / (height / rows.length) - 0.5;
+          rows.forEach(({ ink, stamp }, index) => {
+            const offset = gsap.utils.clamp(0, 1, index + 1 - progress);
+            ink?.setAttribute("stroke-dashoffset", String(offset));
+            if (progress >= index - 0.06) stamp.play();
+            else stamp.reverse();
           });
-        });
-      });
+        };
 
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            if (entry?.isIntersecting) {
+              draw();
+              window.addEventListener("scroll", draw, { passive: true });
+              window.addEventListener("resize", draw);
+            } else {
+              window.removeEventListener("scroll", draw);
+              window.removeEventListener("resize", draw);
+            }
+          },
+          { rootMargin: "200px" },
+        );
+        observer.observe(list);
+        return () => {
+          observer.disconnect();
+          window.removeEventListener("scroll", draw);
+          window.removeEventListener("resize", draw);
+          rows.forEach(({ ink }) => ink?.removeAttribute("stroke-dashoffset"));
+        };
+      });
       return () => mm.revert();
     },
     { scope: rootRef },
@@ -95,82 +186,111 @@ export function DayFlow() {
     <section
       ref={rootRef}
       aria-labelledby="dayflow-title"
-      className="relative overflow-hidden py-28 sm:py-36 lg:py-44"
+      className="relative isolate py-24 text-[#183126] sm:py-32"
     >
-      <div
-        className="pointer-events-none absolute left-1/2 top-24 h-144 w-xl -translate-x-1/2 rounded-full bg-[#9ab9ae]/20 blur-[120px]"
+      <svg
+        data-bridge
         aria-hidden="true"
-      />
-
-      <div className="container relative">
-        <div className="mx-auto max-w-4xl text-center">
-          <Eyebrow>Jedan dan sa sloth.</Eyebrow>
+        className="pointer-events-none absolute -top-5 left-0 -z-10 w-full overflow-visible [mask-image:linear-gradient(black,black_14%,#0002_32%,#0002_56%,black_75%)]"
+      >
+        <path
+          fill="none"
+          stroke="#d86f3d"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="container">
+        <div className="text-center">
+          <Eyebrow>Jedan dan uz sloth.</Eyebrow>
           <TitleH2
             id="dayflow-title"
-            className="mx-auto mt-7 max-w-[12ch] text-balance text-[clamp(3rem,6vw,6.4rem)] font-semibold leading-[0.9] tracking-[-0.065em] text-[#183126]"
+            className="mt-7 text-[clamp(2.25rem,6vw,6.4rem)] leading-[0.98] font-semibold tracking-[-0.065em]"
           >
             Dok vi radite,
-            <span className="block font-normal italic text-[#d86f3d]">
+            <span className="block font-normal text-[#d86f3d] italic">
               raspored se slaže.
             </span>
           </TitleH2>
         </div>
 
-        <div
-          data-day-list
-          className="relative mx-auto mt-20 max-w-4xl sm:mt-28"
-        >
-          <div
-            data-day-line
-            className="absolute bottom-4 left-[1.15rem] top-4 w-1.5 origin-top rounded-full bg-[#d86f3d] sm:left-1/2 sm:-translate-x-1/2"
-            aria-hidden="true"
-          />
-          <div
-            className="absolute bottom-4 left-[1.15rem] top-4 -z-10 w-1.5 rounded-full bg-[#183126]/10 sm:left-1/2 sm:-translate-x-1/2"
-            aria-hidden="true"
-          />
-
-          <ol className="space-y-14 sm:space-y-20">
-            {dayEvents.map((event, index) => {
-              const onLeft = index % 2 === 0;
-              return (
-                <li
-                  key={event.time}
-                  data-day-event
-                  className="relative grid grid-cols-[3rem_1fr] items-center gap-4 sm:grid-cols-2 sm:gap-0"
-                >
-                  <span
-                    className="absolute left-[1.15rem] top-1/2 z-10 h-4 w-4 translate-x-[-0.33rem] -translate-y-1/2 rounded-full border-[3px] border-[#f3ecdd] bg-[#d86f3d] sm:left-1/2 sm:-translate-x-1/2"
+        <ol className="isolate mx-auto mt-12 grid max-w-5xl auto-rows-fr md:mt-20">
+          {dayEvents.map((event, index) => {
+            const right = index % 2 === 0;
+            return (
+              <li
+                key={event.time}
+                data-day-event
+                className="relative flex items-center py-9 md:py-14"
+              >
+                {event.curve && (
+                  <svg
                     aria-hidden="true"
-                  />
-                  <div
-                    className={`col-start-2 ${
-                      onLeft
-                        ? "sm:col-start-1 sm:row-start-1 sm:pr-14 sm:text-right"
-                        : "sm:col-start-2 sm:row-start-1 sm:pl-14"
-                    }`}
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="absolute top-1/2 left-0 -z-10 h-full w-16 overflow-visible md:left-1/4 md:w-1/2"
+                    fill="none"
+                    strokeWidth="4"
+                    strokeLinecap="round"
                   >
-                    <div
-                      className={`inline-block w-full max-w-md rounded-3xl border p-5 backdrop-blur-xs sm:p-6 ${event.tone} ${
-                        onLeft ? "sm:text-right" : ""
-                      }`}
-                    >
-                      <span className="inline-flex rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#183126]/60">
-                        {event.time}
-                      </span>
-                      <p className="mt-3 text-xl font-semibold tracking-[-0.03em] text-[#183126]">
-                        {event.title}
-                      </p>
-                      <p className="mt-1.5 leading-7 text-[#183126]/55">
-                        {event.note}
-                      </p>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+                    {["track", "ink"].map((layer) => (
+                      <g
+                        key={layer}
+                        data-ink={layer === "ink" ? "" : undefined}
+                        stroke={layer === "ink" ? "#d86f3d" : "#dfd6c6"}
+                        strokeDasharray={layer === "ink" ? "1" : undefined}
+                      >
+                        <path
+                          className="hidden md:block"
+                          strokeWidth="1.6"
+                          pathLength="1"
+                          d={event.curve}
+                        />
+                        <path
+                          className="md:hidden"
+                          pathLength="1"
+                          d={event.narrow}
+                        />
+                      </g>
+                    ))}
+                  </svg>
+                )}
+                <div
+                  aria-hidden="true"
+                  className={`absolute left-8 -translate-x-1/2 ${right ? "md:left-[35%]" : "md:left-[65%]"}`}
+                >
+                  <svg
+                    data-stamp
+                    viewBox="0 0 100 100"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`size-16 rounded-full p-2.5 ring-8 ring-[#f7eee2] md:size-28 md:p-5 ${index === 0 ? "bg-[#d86f3d] text-[#fff5e7]" : index === dayEvents.length - 1 ? "bg-[#183126] text-[#fff5e7]" : "bg-[#a9c8b9]"}`}
+                  >
+                    {event.drawing}
+                  </svg>
+                </div>
+                <div
+                  className={`pl-21 md:w-[48%] md:pl-0 ${right ? "md:ml-auto" : "md:text-right"}`}
+                >
+                  <time className="block text-[clamp(3.2rem,7vw,6.8rem)] leading-none font-medium tracking-[-0.08em] tabular-nums">
+                    {event.time}
+                  </time>
+                  <h3 className="mt-3 text-xl font-semibold tracking-tight md:text-2xl">
+                    {event.title}
+                  </h3>
+                  <p
+                    className={`mt-2 max-w-[34ch] leading-relaxed text-pretty text-[#183126]/75 md:text-lg ${right ? "" : "md:ml-auto"}`}
+                  >
+                    {event.note}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );

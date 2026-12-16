@@ -1,660 +1,321 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useGSAP } from "@gsap/react";
+import { useRef } from "react";
+import Image from "next/image";
 import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { CalendarDays, Check, Clock3, MoonStar, Sunrise } from "lucide-react";
+import { Card } from "~/components/ui/card";
+import styles from "./overnight.module.css";
 
-import {
-  AppScreenshot,
-  appScreenshots,
-} from "~/components/landing/app-screenshot";
-import { EmberField } from "~/components/landing/ember-field";
-import { Eyebrow } from "~/components/landing/eyebrow";
-import { cn } from "~/lib/utils";
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
-
-const MOTION_OK = "(prefers-reduced-motion: no-preference)";
-
-/**
- * The pinned spread has to hold a running head, a two-column spread and the
- * chapter index at once, so it only runs where there is room for all three.
- * Everywhere else — narrow, short, or reduced motion — the exact same markup
- * reads as a plain vertical stack.
- */
-export const PINNABLE = `(min-width: 1024px) and (min-height: 640px) and ${MOTION_OK}`;
-
-/**
- * Scroll budget per chapter, in timeline units. DWELL is the still moment you
- * read in, SWAP is the turn into the next chapter; the section's scroll length
- * is mapped onto (chapters - 1) * STEP + DWELL of them, so the page spends most
- * of its scroll standing still and only a short burst turning over.
- */
-const DWELL = 1;
-const SWAP = 0.62;
-const STEP = DWELL + SWAP;
-
-/**
- * The pin opens on an empty green room: ScheduleCinema hands over its frame,
- * grown to exactly this panel, and chapter one arrives into it.
- */
-const INTRO = 0.55;
-
-/**
- * How far a line travels to clear its mask, in percent of its own height. The
- * masks are padded so diacritics and descenders are not clipped at rest, so a
- * line has to travel past 100% to leave that padding empty too.
- */
-const ROLL = 130;
-
-/* ------------------------------------------------------------------ */
-/*  3. RhythmChapters — pinned vertical chapters in the dark shell     */
-/* ------------------------------------------------------------------ */
-
-const chapters = [
+const moments = [
   {
-    number: "01",
-    label: "Online rezervacije",
-    title: "Klijenti rezerviraju",
-    accent: "sami.",
-    description:
-      "Usluga, osoba, termin — tri dodira, i prije nego što ste stigli pogledati mobitel. Vi za to vrijeme radite svoj posao.",
-    specs: ["Booking widget", "Radi 24/7", "Bez poziva"],
-    screenshot: appScreenshots.bookingForm,
-    caption: "Izgled booking forme — s pregledom uživo",
+    time: "23:41",
+    title: "Vi spavate.",
+    accent: "Ana rezervira.",
+    note: "Ana bira gel nokte za sutra u devet. Ne mora čekati da otvorite salon.",
+    label: "Odabir termina",
+    icon: MoonStar,
   },
   {
-    number: "02",
+    time: "23:42",
+    title: "Jedan poziv",
+    accent: "manje.",
+    note: "Ana ima potvrdu, a vaš tim već vidi rezervaciju u rasporedu.",
     label: "Raspored tima",
-    title: "Tim ostaje",
-    accent: "usklađen.",
-    description:
-      "Svatko vidi svoje termine, nitko ne pita tko je u dva. Preklapanja se jednostavno ne mogu dogoditi.",
-    specs: ["Radna vremena", "Pauze i smjene", "Godišnji"],
-    screenshot: appScreenshots.shiftPlanner,
-    caption: "Planer smjena — tjedni raspored",
+    icon: MoonStar,
   },
   {
-    number: "03",
-    label: "Baza klijenata",
-    title: "Svaki gost,",
-    accent: "zapamćen.",
-    description:
-      "Povijest posjeta, omiljene usluge i bilješke spremne su prije nego što klijent uđe kroz vrata.",
-    specs: ["Povijest posjeta", "Bilješke", "Podsjetnici"],
-    screenshot: appScreenshots.clients,
-    caption: "Imenik klijenata — kontakti i termini",
+    time: "08:00",
+    title: "Dobro jutro.",
+    accent: "Sve je spremno.",
+    note: "Uz prvu kavu vidite tko dolazi, na koji tretman i koliko traje.",
+    label: "Prvi termin danas",
+    icon: Sunrise,
   },
 ];
 
-const TIMELINE_LENGTH = INTRO + (chapters.length - 1) * STEP + DWELL;
-
-export function RhythmChapters() {
-  const rootRef = useRef<HTMLElement>(null);
-  const triggerRef = useRef<ScrollTrigger | null>(null);
-  const [pinned, setPinned] = useState(false);
-  const [active, setActive] = useState(0);
-
-  /* The layout switch lives in state, not in a media query, so that the
-     stacked fallback is what renders on the server and for anyone who cannot
-     use a pinned section. */
-  useEffect(() => {
-    const query = window.matchMedia(PINNABLE);
-    const sync = () => {
-      setPinned(query.matches);
-      if (!query.matches) setActive(0);
-    };
-
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-
-  useGSAP(
-    () => {
-      const root = rootRef.current;
-      if (!root) return;
-
-      if (!pinned) {
-        const mm = gsap.matchMedia();
-        mm.add(MOTION_OK, () => {
-          gsap.utils
-            .toArray<HTMLElement>("[data-chapter]")
-            .forEach((chapter) => {
-              gsap.from(chapter, {
-                autoAlpha: 0,
-                y: 48,
-                duration: 0.9,
-                ease: "power3.out",
-                scrollTrigger: {
-                  trigger: chapter,
-                  start: "top 82%",
-                  toggleActions: "play none none reverse",
-                },
-              });
-            });
-        });
-
-        return () => mm.revert();
-      }
-
-      const panels = gsap.utils.toArray<HTMLElement>("[data-chapter]");
-      const rolls = (panel: HTMLElement) =>
-        gsap.utils.toArray<HTMLElement>(panel.querySelectorAll("[data-roll]"));
-      const softs = (panel: HTMLElement) =>
-        gsap.utils.toArray<HTMLElement>(panel.querySelectorAll("[data-soft]"));
-
-      /* Every chapter waiting below its own masks, the room empty. Every
-         tween below states both ends explicitly and renders nothing up front,
-         so this one function is the single source of the resting state. */
-      const setBaseState = () => {
-        gsap.set("[data-intro]", { autoAlpha: 0 });
-        panels.forEach((panel) => {
-          gsap.set(rolls(panel), { yPercent: ROLL });
-          gsap.set(softs(panel), { autoAlpha: 0, y: 20 });
-          gsap.set(panel.querySelector("[data-media]"), {
-            clipPath: "inset(100% 0% 0% 0%)",
-          });
-          gsap.set(panel.querySelector("[data-media-inner]"), { yPercent: 8 });
-        });
-
-        gsap.set("[data-playhead]", { top: "0%", yPercent: 0 });
-      };
-
-      setBaseState();
-
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: root,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.6,
-          onRefresh: (self) => {
-            /* A refresh reverts every inline style the timeline had written,
-               and a scrubbed timeline only repaints the tweens its playhead
-               crosses — so the chapters waiting off-stage would come back
-               visible, stacked on the standing one. Re-lay the resting state
-               and replay the timeline up to where the reader actually is. */
-            setBaseState();
-            timeline.progress(0).progress(self.progress);
-          },
-          onUpdate: (self) => {
-            /* The index flips at the midpoint of each turn, so the label
-               changes while the chapter is still on its way in. */
-            const time = self.progress * TIMELINE_LENGTH - INTRO;
-            const next = Math.min(
-              panels.length - 1,
-              Math.max(0, Math.floor((time + SWAP / 2) / STEP)),
-            );
-            setActive((current) => (current === next ? current : next));
-          },
-        },
-      });
-
-      triggerRef.current = timeline.scrollTrigger ?? null;
-
-      /* The section overlaps the cinema's last screen, so it stays invisible
-         until its own pin begins — the moment the two panels coincide. */
-      const stage = root.querySelector<HTMLElement>("[data-stage]");
-      gsap.set(stage, { visibility: "hidden" });
-      ScrollTrigger.create({
-        trigger: root,
-        start: "top top",
-        end: "max",
-        onToggle: (self) =>
-          gsap.set(stage, { visibility: self.isActive ? "visible" : "hidden" }),
-      });
-
-      /* Intro: the room fills in, then chapter one arrives like any other. */
-      const first = panels[0]!;
-      timeline
-        .fromTo(
-          "[data-intro]",
-          { autoAlpha: 0 },
-          {
-            autoAlpha: 1,
-            duration: INTRO * 0.6,
-            ease: "power1.out",
-            stagger: 0.05,
-            immediateRender: false,
-          },
-          0,
-        )
-        .fromTo(
-          first.querySelector("[data-media]"),
-          { clipPath: "inset(100% 0% 0% 0%)" },
-          {
-            clipPath: "inset(0% 0% 0% 0%)",
-            duration: INTRO * 0.8,
-            ease: "power2.inOut",
-            immediateRender: false,
-          },
-          INTRO * 0.15,
-        )
-        .fromTo(
-          first.querySelector("[data-media-inner]"),
-          { yPercent: 8 },
-          {
-            yPercent: 0,
-            duration: INTRO * 0.8,
-            ease: "power2.inOut",
-            immediateRender: false,
-          },
-          INTRO * 0.15,
-        )
-        .fromTo(
-          rolls(first),
-          { yPercent: ROLL },
-          {
-            yPercent: 0,
-            duration: INTRO * 0.6,
-            ease: "power3.out",
-            stagger: 0.045,
-            immediateRender: false,
-          },
-          INTRO * 0.3,
-        )
-        .fromTo(
-          softs(first),
-          { autoAlpha: 0, y: 20 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: INTRO * 0.5,
-            ease: "power2.out",
-            stagger: 0.05,
-            immediateRender: false,
-          },
-          INTRO * 0.5,
-        );
-
-      /* The playhead rides the column rule for the whole pin — one continuous
-         read of how far through the three chapters you are. Travelling on
-         percentages of the rule and of itself keeps it correct at any height
-         without a single measured pixel. */
-      timeline.fromTo(
-        "[data-playhead]",
-        { top: "0%", yPercent: 0 },
-        {
-          top: "100%",
-          yPercent: -100,
-          duration: TIMELINE_LENGTH - INTRO,
-          ease: "none",
-          immediateRender: false,
-        },
-        INTRO,
-      );
-
-      panels.forEach((panel, index) => {
-        if (index === 0) return;
-
-        const previous = panels[index - 1]!;
-        const at = INTRO + index * STEP - SWAP;
-
-        /* Out: the standing chapter rolls up behind its own masks. */
-        timeline
-          .fromTo(
-            rolls(previous),
-            { yPercent: 0 },
-            {
-              yPercent: -ROLL,
-              duration: SWAP * 0.46,
-              ease: "power2.in",
-              stagger: 0.035,
-              immediateRender: false,
-            },
-            at,
-          )
-          .fromTo(
-            softs(previous),
-            { autoAlpha: 1, y: 0 },
-            {
-              autoAlpha: 0,
-              y: -16,
-              duration: SWAP * 0.42,
-              ease: "power1.in",
-              stagger: 0.03,
-              immediateRender: false,
-            },
-            at,
-          );
-
-        /* In: the new screenshot wipes up over the old one while the image
-           inside rises to meet it, so the frame never shows a seam. */
-        timeline
-          .fromTo(
-            panel.querySelector("[data-media]"),
-            { clipPath: "inset(100% 0% 0% 0%)" },
-            {
-              clipPath: "inset(0% 0% 0% 0%)",
-              duration: SWAP,
-              ease: "power2.inOut",
-              immediateRender: false,
-            },
-            at,
-          )
-          .fromTo(
-            panel.querySelector("[data-media-inner]"),
-            { yPercent: 8 },
-            {
-              yPercent: 0,
-              duration: SWAP,
-              ease: "power2.inOut",
-              immediateRender: false,
-            },
-            at,
-          )
-          .fromTo(
-            rolls(panel),
-            { yPercent: ROLL },
-            {
-              yPercent: 0,
-              duration: SWAP * 0.58,
-              ease: "power3.out",
-              stagger: 0.045,
-              immediateRender: false,
-            },
-            at + SWAP * 0.44,
-          )
-          .fromTo(
-            softs(panel),
-            { autoAlpha: 0, y: 20 },
-            {
-              autoAlpha: 1,
-              y: 0,
-              duration: SWAP * 0.55,
-              ease: "power2.out",
-              stagger: 0.05,
-              immediateRender: false,
-            },
-            at + SWAP * 0.5,
-          );
-      });
-
-      return () => {
-        triggerRef.current = null;
-      };
-    },
-    { scope: rootRef, dependencies: [pinned], revertOnUpdate: true },
-  );
-
-  /* The index doubles as navigation: jump just far enough into a chapter's
-     dwell that it has finished arriving. */
-  const goToChapter = useCallback((index: number) => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const progress = (INTRO + index * STEP + DWELL * 0.3) / TIMELINE_LENGTH;
-    window.scrollTo({
-      top: trigger.start + (trigger.end - trigger.start) * progress,
-      behavior: "smooth",
-    });
-  }, []);
-
-  const gutter = pinned ? "px-8 lg:px-12 xl:px-16" : "px-6 sm:px-10";
-
+function Booking({ step }: { step: number }) {
   return (
-    <section
-      ref={rootRef}
-      aria-labelledby="chapters-title"
-      className={cn("relative", pinned && "z-10 mt-[-100svh] h-[300vh]")}
-    >
-      <div
-        data-stage
-        className={cn(
-          pinned &&
-            "sticky top-0 flex h-svh flex-col justify-center bg-[#F7EEE2]",
-        )}
-      >
-        <div
-          className={cn(
-            "relative m-2 overflow-hidden rounded-[2.5rem] bg-[#183126] text-[#f3ecdd] sm:m-4 sm:rounded-[3.5rem]",
-            pinned &&
-              /* Capped and centred, leaving room above for the fixed site header. */
-              "flex h-[min(calc(100svh-9rem),48rem)] flex-col",
-          )}
-        >
-          <div data-intro className="absolute inset-0" aria-hidden="true">
-            <EmberField />
+    <Card className="relative w-full p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2 text-sm font-semibold tracking-tight sm:text-base">
+        <span className="flex items-center gap-2">
+          <CalendarDays size={18} />
+          {moments[step]?.label}
+        </span>
+        <span className="text-sm font-normal opacity-70">
+          {step === 2 ? "Danas" : "Sutra"}
+        </span>
+      </div>
+      {step === 0 ? (
+        <>
+          <p className="my-4 flex items-center justify-between border-t pt-4 text-lg font-semibold">
+            Gel nokti{" "}
+            <span className="flex items-center gap-1.5 text-sm font-normal">
+              <Clock3 size={15} />
+              60 min
+            </span>
+          </p>
+          <div className="grid grid-cols-3 gap-2 text-center text-sm font-semibold">
+            {["09:00", "10:30", "13:00"].map((time, i) => (
+              <span
+                key={time}
+                data-choice={i === 0 ? "" : undefined}
+                className={`flex items-center justify-center gap-1 rounded-xl py-3 ${i === 0 ? "bg-[#d86f3d] text-white" : "bg-[#f3ede4]"}`}
+              >
+                {i === 0 && <Check size={15} />} {time}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : step === 1 ? (
+        <div className="mt-4 grid grid-cols-[auto_1fr_1fr] gap-2 text-xs">
+          <span />
+          <span>Petra</span>
+          <span>Mia</span>
+          <div className="flex flex-col justify-between opacity-70">
+            <span>09:00</span>
+            <span>10:00</span>
           </div>
           <div
-            data-intro
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(to right, rgba(243,236,221,0.035) 0 1px, transparent 1px 12.5%)",
-            }}
-            aria-hidden="true"
-          />
-
-          {/* Running head */}
-          <header
-            data-intro
-            className={cn(
-              "relative flex flex-col items-start gap-3 border-b border-[#f3ecdd]/10 sm:flex-row sm:items-center sm:justify-between sm:gap-6",
-              pinned ? "py-5" : "py-6",
-              gutter,
-            )}
+            data-booked
+            className="rounded-lg border-l-4 border-[#d86f3d] bg-[#f9ddc9] p-3"
           >
-            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
-              <Eyebrow tone="dark">Tri poglavlja</Eyebrow>
-              <h2
-                id="chapters-title"
-                className="text-sm font-medium tracking-[-0.01em] text-[#f3ecdd]/60"
-              >
-                Jedan sustav, tri navike koje nestanu iz vašeg dana.
-              </h2>
-            </div>
-
-            {pinned ? (
-              <p
-                className="font-mono text-xs tracking-[0.22em] text-[#f3ecdd]/40"
-                aria-hidden="true"
-              >
-                <span className="text-[#d86f3d]">
-                  {chapters[active]?.number}
-                </span>
-                <span> / 0{chapters.length}</span>
-              </p>
-            ) : null}
-          </header>
-
-          {/* Spread */}
-          <div className={cn("relative", pinned && "min-h-0 flex-1")}>
-            {pinned ? (
-              <div
-                data-intro
-                className="pointer-events-none absolute inset-y-0 left-[45%] w-px bg-[#f3ecdd]/10"
-                aria-hidden="true"
-              >
-                <span
-                  data-playhead
-                  className="absolute inset-x-0 top-0 block h-24 bg-linear-to-b from-transparent via-[#d86f3d] to-transparent"
-                />
-              </div>
-            ) : null}
-
-            {chapters.map(
-              (
-                {
-                  number,
-                  label,
-                  title,
-                  accent,
-                  description,
-                  specs,
-                  screenshot,
-                  caption,
-                },
-                index,
-              ) => (
-                <article
-                  key={number}
-                  data-chapter
-                  style={pinned ? { zIndex: index + 1 } : undefined}
-                  className={cn(
-                    "relative grid",
-                    pinned
-                      ? "absolute inset-0 grid-cols-[9fr_11fr] items-center"
-                      : "gap-10 border-t border-[#f3ecdd]/10 px-6 py-14 first:border-t-0 sm:px-10 sm:py-16 md:grid-cols-2 md:items-center md:gap-12",
-                    pinned && active !== index && "pointer-events-none",
-                  )}
-                >
-                  <div
-                    className={cn(
-                      pinned && "pl-8 pr-8 lg:pl-12 lg:pr-10 xl:pl-16 xl:pr-14",
-                    )}
-                  >
-                    <div className="my-[-0.25em] overflow-hidden py-[0.25em]">
-                      <div data-roll className="flex items-center gap-4">
-                        <span className="font-mono text-xs tracking-[0.2em] text-[#d86f3d]">
-                          {number}
-                        </span>
-                        <span
-                          className="h-px w-8 bg-[#f3ecdd]/25"
-                          aria-hidden="true"
-                        />
-                        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#f3ecdd]/50">
-                          {label}
-                        </span>
-                      </div>
-                    </div>
-
-                    <h3 className="mt-7 text-[clamp(2.3rem,min(3.6vw,6.4svh),4.1rem)] font-semibold leading-[0.98] tracking-[-0.055em]">
-                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
-                        <span data-roll className="block">
-                          {title}
-                        </span>
-                      </span>
-                      <span className="my-[-0.14em] block overflow-hidden py-[0.14em]">
-                        <span
-                          data-roll
-                          className="block font-normal italic text-[#d86f3d]"
-                        >
-                          {accent}
-                        </span>
-                      </span>
-                    </h3>
-
-                    <p
-                      data-soft
-                      className="mt-6 max-w-[38ch] text-pretty text-[15px] leading-[1.75] text-[#f3ecdd]/70 lg:text-base lg:leading-6"
-                    >
-                      {description}
-                    </p>
-
-                    <ul
-                      data-soft
-                      className="mt-9 grid max-w-md gap-y-3 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-0"
-                    >
-                      {specs.map((spec) => (
-                        <li
-                          key={spec}
-                          className="border-t border-[#f3ecdd]/20 pt-3 font-mono text-[10px] uppercase leading-normal tracking-[0.14em] text-[#f3ecdd]/60"
-                        >
-                          {spec}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* The screenshots carry the app's own #183126 shell, so
-                      they need a light bezel to read on the dark panel. */}
-                  <div
-                    className={cn(
-                      pinned && "pl-8 pr-8 lg:pl-10 lg:pr-12 xl:pl-14 xl:pr-16",
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        pinned &&
-                          "ml-auto w-full max-w-[calc((min(100svh-9rem,48rem)-15rem)*1.74)]",
-                      )}
-                    >
-                      <div
-                        data-media
-                        className="overflow-hidden rounded-[1.25rem] border border-[#f3ecdd]/15 bg-[#f3ecdd] p-1.5 sm:rounded-[1.75rem] sm:p-2"
-                      >
-                        <div
-                          data-media-inner
-                          className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.35rem]"
-                        >
-                          <AppScreenshot
-                            src={screenshot.src}
-                            alt={screenshot.alt}
-                            sizes="(max-width: 767px) 88vw, 46vw"
-                          />
-                        </div>
-                      </div>
-                      <p
-                        data-soft
-                        className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#f3ecdd]/50"
-                      >
-                        {caption}
-                      </p>
-                    </div>
-                  </div>
-                </article>
-              ),
-            )}
+            <strong className="block text-base">Ana</strong>Gel nokti
           </div>
+          <div className="rounded-lg border-l-4 border-[#7aa596] bg-[#dbe8df] p-3">
+            <strong className="block text-base">Lea</strong>Manikura
+          </div>
+        </div>
+      ) : (
+        <div className="mt-4 flex items-center gap-4 border-t pt-4">
+          <div className="text-3xl font-semibold tracking-tighter">09:00</div>
+          <div className="border-l-4 border-[#d86f3d] pl-3">
+            <strong className="text-lg">Ana</strong>
+            <p className="text-sm">Gel nokti · 60 min</p>
+          </div>
+          <Check className="ml-auto" size={20} />
+        </div>
+      )}
+    </Card>
+  );
+}
 
-          {/* Chapter index — progress and navigation in one row */}
-          {pinned ? (
-            <nav
-              data-intro
-              aria-label="Poglavlja"
-              className={cn(
-                "relative border-t border-[#f3ecdd]/10 py-6",
-                gutter,
-              )}
-            >
-              <ol className="grid grid-cols-3 gap-6 lg:gap-10">
-                {chapters.map(({ number, label }, index) => (
-                  <li key={number}>
-                    <button
-                      type="button"
-                      onClick={() => goToChapter(index)}
-                      aria-current={active === index ? "true" : undefined}
-                      className="group block w-full rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#d86f3d]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#183126]"
-                    >
-                      <span
-                        className={cn(
-                          "block h-[2px] w-full rounded-full transition-colors duration-500",
-                          active === index
-                            ? "bg-[#d86f3d]"
-                            : "bg-[#f3ecdd]/15 group-hover:bg-[#f3ecdd]/35",
-                        )}
-                      />
-                      <span className="mt-4 flex items-baseline gap-3">
-                        <span
-                          className={cn(
-                            "font-mono text-[11px] transition-colors duration-500",
-                            active === index
-                              ? "text-[#d86f3d]"
-                              : "text-[#f3ecdd]/35",
-                          )}
-                        >
-                          {number}
-                        </span>
-                        <span
-                          className={cn(
-                            "text-sm tracking-[-0.01em] transition-colors duration-500",
-                            active === index
-                              ? "text-[#f3ecdd]"
-                              : "text-[#f3ecdd]/50 group-hover:text-[#f3ecdd]/75",
-                          )}
-                        >
-                          {label}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          ) : null}
+export function RhythmChapters() {
+  const root = useRef<HTMLElement>(null);
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(
+        "(prefers-reduced-motion: no-preference) and (min-height: 680px) and (min-width: 350px)",
+        () => {
+          const section = root.current!;
+          const scenes = section.querySelectorAll<HTMLElement>("[data-scene]");
+          const tl = gsap.timeline({
+            defaults: { ease: "power2.inOut" },
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.28,
+            },
+          });
+          // A slow upward drift continues through the reading pauses and
+          // settles exactly on the timeline seam as the sticky frame releases.
+          tl.fromTo(
+            "[data-frame]",
+            { y: "3svh" },
+            { y: "0svh", duration: 4, ease: "none" },
+            0,
+          )
+            // Both bodies follow the same direction across the sky. The
+            // responsive frame supplies the radii, independent of disc size.
+            .fromTo(
+              "[data-moon]",
+              { "--angle": "0deg" },
+              { "--angle": "180deg", duration: 2.72, ease: "none" },
+              0,
+            )
+            .to("[data-moon]", { opacity: 0, duration: 0.55 }, 2.1)
+            .to(
+              "[data-stars]",
+              { xPercent: -14, yPercent: 8, duration: 2.9, ease: "none" },
+              0,
+            )
+            .fromTo(
+              "[data-dust]",
+              { xPercent: 0, yPercent: 0 },
+              { xPercent: -23, yPercent: -22, duration: 4, ease: "none" },
+              0,
+            )
+            .fromTo(
+              "[data-sleeper]",
+              { yPercent: 4 },
+              { yPercent: -3, duration: 2.9, ease: "none" },
+              0,
+            )
+            .from(
+              "[data-choice]",
+              {
+                scale: 0.88,
+                backgroundColor: "#f3ede4",
+                color: "#183126",
+                duration: 0.36,
+              },
+              0.12,
+            );
+          scenes.forEach((scene, i) => {
+            if (!i) return;
+            const at = i * 1.35 - 0.44;
+            tl.to(
+              scenes[i - 1]!,
+              { opacity: 0, y: -34, duration: 0.4 },
+              at,
+            ).fromTo(
+              scene,
+              { opacity: 0, y: 40 },
+              { opacity: 1, y: 0, duration: 0.36 },
+              at + 0.075,
+            );
+          });
+          tl.from(
+            "[data-booked]",
+            {
+              y: -18,
+              scale: 0.8,
+              opacity: 0,
+              duration: 0.38,
+              ease: "back.out(1.6)",
+            },
+            1.18,
+          )
+            .to("#night-title", { opacity: 0, duration: 0.45 }, 2.1)
+            .to("[data-night]", { opacity: 0, duration: 0.45 }, 2.62)
+            .to("[data-dawn]", { opacity: 1, duration: 0.9 }, 2.07)
+            .to("[data-stars]", { opacity: 0, duration: 0.85 }, 2.02)
+            .to("[data-sleeper]", { xPercent: 105, duration: 0.9 }, 2.06)
+            .fromTo(
+              "[data-sun]",
+              { "--angle": "0deg" },
+              { "--angle": "94deg", duration: 1.75, ease: "none" },
+              2.25,
+            )
+            .to("[data-sun]", { opacity: 1, duration: 0.48 }, 2.36)
+            .fromTo(
+              "[data-awake]",
+              { opacity: 0, yPercent: 18 },
+              { opacity: 1, yPercent: 0, duration: 0.58 },
+              2.83,
+            )
+            .fromTo(
+              "[data-thread]",
+              { clipPath: "inset(-5% -5% 100% -5%)" },
+              { clipPath: "inset(-5% -5% -5% -5%)", duration: 0.65 },
+              3.2,
+            );
+        },
+      );
+      return () => mm.revert();
+    },
+    { scope: root },
+  );
+  return (
+    <section ref={root} className={styles.story} aria-labelledby="night-title">
+      <div className={styles.stage}>
+        <div data-frame className={styles.frame}>
+          <div data-night className={styles.night} />
+          <div data-dawn className={styles.dawn} />
+          <div data-moon className={styles.moon} />
+          <div data-sun className={styles.sun} />
+          <div aria-hidden="true" className={styles.sky}>
+            <div data-stars className={styles.stars}>
+              {Array.from({ length: 68 }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    left: `${(i * 67) % 99}%`,
+                    top: `${(i * i * 31 + 13 * i) % 97}%`,
+                    opacity: 0.28 + (i % 5) * 0.13,
+                  }}
+                >
+                  {i % 8 === 0 ? "✦" : "·"}
+                </span>
+              ))}
+            </div>
+            <div data-dust className={styles.dust}>
+              {Array.from({ length: 48 }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    left: `${(i * 41 + 5) % 101}%`,
+                    top: `${(i * 73 + 17) % 103}%`,
+                    opacity: 0.34 + (i % 4) * 0.17,
+                    width: 2 + (i % 4),
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          <h2 id="night-title" className={styles.heading}>
+            Neki rade i dok spavaju. <em>Sloth, na primjer.</em>
+          </h2>
+          <div data-sleeper className={styles.sleeper}>
+            <Image
+              src="/assets/sloth-poses/sleeping.webp"
+              width={1766}
+              height={875}
+              sizes="(max-width: 760px) 90vw, 52vw"
+              alt="Sloth mirno spava na grani."
+            />
+          </div>
+          <div data-awake className={styles.awake}>
+            <Image
+              src="/assets/sloth-motion/30.webp"
+              width={1280}
+              height={1920}
+              alt=""
+              sizes="(max-width: 849px) 40vw, 25vw"
+            />
+          </div>
+          <svg
+            aria-hidden="true"
+            data-thread
+            className={styles.thread}
+            viewBox="0 0 300 100"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M296 0 C296 62 120 40 0 100"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+              stroke="#d86f3d"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <div className={styles.scenes}>
+            {moments.map(({ time, title, accent, note, icon: Icon }, i) => (
+              <article data-scene className={styles.scene} key={time}>
+                <div className={styles.copy}>
+                  <time className="mb-3 flex items-center gap-2 font-medium tracking-wide sm:mb-5 sm:text-xl">
+                    <Icon aria-hidden="true" size={21} />
+                    {time}
+                  </time>
+                  <h3>
+                    {title}
+                    <em>{accent}</em>
+                  </h3>
+                  <p>{note}</p>
+                </div>
+                <div className={styles.preview}>
+                  <Booking step={i} />
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </div>
     </section>

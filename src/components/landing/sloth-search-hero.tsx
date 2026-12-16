@@ -75,7 +75,7 @@ export function SlothSearchHero() {
       >
         <div className="container absolute inset-x-0 bottom-0 hidden justify-end pb-8 lg:flex">
           <Link
-            href="/cijene"
+            href="#planovi"
             className="group pointer-events-auto flex flex-col items-end text-right"
           >
             <span className="text-[11px] font-semibold uppercase tracking-[0.17em] text-[#183126]/45">

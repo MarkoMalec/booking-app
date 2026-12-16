@@ -1,236 +1,246 @@
 "use client";
 
+import Image from "next/image";
 import { useRef } from "react";
-import { useGSAP } from "@gsap/react";
-import { Check } from "lucide-react";
 import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-import {
-  AppScreenshot,
-  appScreenshots,
-} from "~/components/landing/app-screenshot";
-import { Eyebrow } from "~/components/landing/eyebrow";
-import { PINNABLE } from "~/components/landing/rhythm-chapters";
-import { TitleH2 } from "~/components/ui/title-h2";
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
-
-const MOTION_OK = "(prefers-reduced-motion: no-preference)";
-
-/* ------------------------------------------------------------------ */
-/*  2. ScheduleCinema — pinned zoom reveal of the schedule             */
-/* ------------------------------------------------------------------ */
+const bookings = [
+  ["08:00", "Šišanje", "bg-[#d6e1d6]"],
+  ["08:00", "Manikura", "bg-[#f4d0b4]"],
+  ["08:30", "Masaža", "bg-[#e2dcea]"],
+  ["09:00", "Fen frizura", "bg-[#f2d6c6]"],
+  ["09:00", "Gel nokti", "bg-[#d86f3d] text-white"],
+  ["09:30", "Obrve", "bg-[#c6dbd3]"],
+  ["10:00", "Pramenovi", "bg-[#c6dbd3]"],
+  ["10:30", "Pedikura", "bg-[#e2dcea]"],
+  ["10:30", "Trepavice", "bg-[#f4d0b4]"],
+];
 
 export function ScheduleCinema() {
-  const rootRef = useRef<HTMLElement>(null);
-
+  const root = useRef<HTMLElement>(null);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add({ motion: MOTION_OK, handoff: PINNABLE }, (context) => {
-        if (!context.conditions?.motion) return;
-
-        const timeline = gsap.timeline({
-          defaults: { ease: "none" },
-          scrollTrigger: {
-            trigger: rootRef.current,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 1,
-          },
-        });
-
-        timeline
-          .fromTo(
-            "[data-cinema-frame]",
-            { scale: 0.5, yPercent: 36, rotate: -5 },
-            {
-              scale: 1,
-              yPercent: 0,
-              rotate: 0,
-              duration: 1,
-              ease: "power1.inOut",
+      mm.add(
+        "(prefers-reduced-motion: no-preference) and (min-height: 540px)",
+        () => {
+          const section = root.current!;
+          const letter = section.querySelector<HTMLElement>("[data-o]")!;
+          const slot =
+            section.querySelector<HTMLElement>("[data-slot-center]")!;
+          // The appointment itself draws the opening O. Measure its placeholder
+          // at rest, including the word's translation and the type's baseline.
+          const measure = () => {
+            const from = letter.getBoundingClientRect();
+            const to = slot.parentElement!.getBoundingClientRect();
+            return {
+              x: from.left - to.left + (from.width - to.width) / 2,
+              y: from.top - to.top + (from.height - to.height) / 2,
+              diameter: from.width,
+              stroke: getComputedStyle(letter).borderTopWidth,
+              width: to.width,
+              height: to.height,
+            };
+          };
+          gsap.set("[data-word]", { x: "0.37em" });
+          gsap.set(letter, { opacity: 0 });
+          let bounds = measure();
+          const tl = gsap.timeline({
+            defaults: { ease: "power3.inOut" },
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.38,
+              onRefresh: (self) => {
+                // Recalculate the morph after a rotation or a font load.
+                self.animation?.progress(0);
+                bounds = measure();
+                for (const tween of gsap.getTweensOf(slot)) tween.invalidate();
+                self.animation?.progress(self.progress);
+              },
             },
-            0,
+          });
+          gsap.set("[data-late], [data-friend], [data-payoff]", {
+            autoAlpha: 0,
+          });
+          gsap.set("[data-grid]", { visibility: "visible" });
+          tl.fromTo(
+            "[data-left]",
+            { x: 0, autoAlpha: 1 },
+            { x: "-0.55em", autoAlpha: 0, duration: 0.6 },
+            0.12,
           )
-          .to(
-            "[data-cinema-headline]",
-            { yPercent: -45, autoAlpha: 0, duration: 0.4, ease: "power1.in" },
-            0.16,
-          )
-          .fromTo(
-            "[data-cinema-chip]",
-            { autoAlpha: 0, y: 42 },
-            {
-              autoAlpha: 1,
-              y: 0,
-              duration: 0.2,
-              stagger: 0.1,
-              ease: "power2.out",
-            },
-            0.74,
-          );
-
-        if (!context.conditions.handoff) return;
-
-        /* Handoff: the screen dims to green, then the bezel grows into the
-           exact rect of the RhythmChapters panel, which takes over in place
-           as its own pin begins. Layout offsets ignore the zoom transform,
-           so this is the frame's resting rect. */
-        const frame = rootRef.current!.querySelector<HTMLElement>(
-          "[data-cinema-frame]",
-        )!;
-        const room =
-          rootRef.current!.querySelector<HTMLElement>("[data-cinema-room]")!;
-        /* One proxy drives the room, redrawn from its two progresses on every
-           update — so scrubbing either way, or a refresh mid-handoff, always
-           lands on exactly one state. */
-        const handoff = { dim: 0, grow: 0 };
-        const drawRoom = () => {
-          const { dim, grow } = handoff;
-          const top = frame.offsetTop - room.offsetTop;
-          const left = frame.offsetLeft - room.offsetLeft;
-          const bottom = room.offsetHeight - top - frame.offsetHeight;
-          const right = room.offsetWidth - left - frame.offsetWidth;
-          const px = (value: number) => `${Math.max(0, value) * (1 - grow)}px`;
-          room.style.clipPath = `inset(${px(top)} ${px(right)} ${px(bottom)} ${px(left)} round ${48 + 8 * grow}px)`;
-          room.style.opacity = String(dim);
-          room.style.visibility = dim > 0 ? "visible" : "hidden";
-        };
-        drawRoom();
-        /* Layout (and so the frame rect) changes on resize. */
-        ScrollTrigger.addEventListener("refresh", drawRoom);
-
-        timeline
-          .fromTo(
-            "[data-cinema-chip]",
-            { autoAlpha: 1, y: 0 },
-            {
-              autoAlpha: 0,
-              y: -16,
-              duration: 0.12,
-              stagger: 0.04,
-              immediateRender: false,
-            },
-            1.08,
-          )
-          .fromTo(
-            handoff,
-            { dim: 0 },
-            {
-              dim: 1,
-              duration: 0.18,
-              ease: "power1.inOut",
-              immediateRender: false,
-              onUpdate: drawRoom,
-            },
-            1.12,
-          )
-          .fromTo(
-            handoff,
-            { grow: 0 },
-            {
-              grow: 1,
-              duration: 0.5,
-              ease: "power3.inOut",
-              immediateRender: false,
-              onUpdate: drawRoom,
-            },
-            1.3,
-          )
-          /* Hold the handed-over room for a beat before the pin swaps. */
-          .to({}, { duration: 0.12 });
-
-        return () => {
-          ScrollTrigger.removeEventListener("refresh", drawRoom);
-          room.style.clipPath = "";
-          room.style.opacity = "";
-          room.style.visibility = "";
-        };
-      });
-
+            .fromTo(
+              "[data-right]",
+              { x: 0, autoAlpha: 1 },
+              { x: "0.37em", autoAlpha: 0, duration: 0.6 },
+              0.12,
+            )
+            .fromTo(
+              slot,
+              {
+                x: () => bounds.x,
+                y: () => bounds.y,
+                width: () => bounds.diameter,
+                height: () => bounds.diameter,
+                borderRadius: "50%",
+                borderWidth: () => bounds.stroke,
+                backgroundColor: "transparent",
+              },
+              {
+                x: 0,
+                y: 0,
+                width: () => bounds.width,
+                height: () => bounds.height,
+                borderRadius: "16px",
+                borderWidth: 0,
+                backgroundColor: "#d86f3d",
+                duration: 0.7,
+                immediateRender: true,
+              },
+              0.15,
+            )
+            .from("[data-service]", { opacity: 0, duration: 0.24 }, 0.61)
+            .from(
+              "[data-other]",
+              {
+                autoAlpha: 0,
+                scale: 0.76,
+                y: 35,
+                stagger: { each: 0.055, from: "center" },
+                duration: 0.45,
+                ease: "power3.out",
+              },
+              0.65,
+            )
+            .to(
+              "[data-grid]",
+              { scale: 0.84, autoAlpha: 0, duration: 0.48 },
+              1.76,
+            )
+            .set("[data-word]", { x: "-0.26em" }, 1.89)
+            .set("[data-left],[data-right]", { x: 0, autoAlpha: 1 }, 1.89)
+            .set(letter, { opacity: 1 }, 1.89)
+            .fromTo(
+              "[data-word]",
+              { scale: 0.72, opacity: 0 },
+              { scale: 1, opacity: 1, duration: 0.5, immediateRender: false },
+              1.89,
+            )
+            .fromTo(
+              "[data-late]",
+              { yPercent: -45 },
+              {
+                yPercent: 0,
+                autoAlpha: 1,
+                duration: 0.5,
+                ease: "back.out(1.55)",
+              },
+              2.22,
+            )
+            .fromTo(
+              "[data-friend]",
+              { yPercent: 32, rotation: -14 },
+              {
+                yPercent: 0,
+                rotation: 0,
+                autoAlpha: 1,
+                duration: 0.5,
+                ease: "power3.out",
+              },
+              2.48,
+            )
+            .to("[data-intro]", { opacity: 0, duration: 0.25 }, 1.88)
+            .to("[data-payoff]", { autoAlpha: 1, duration: 0.4 }, 2.25)
+            .to({}, { duration: 0.42 });
+        },
+      );
       return () => mm.revert();
     },
-    { scope: rootRef },
+    { scope: root },
   );
-
   return (
     <section
-      ref={rootRef}
+      ref={root}
       id="mogucnosti"
-      aria-labelledby="cinema-title"
-      className="relative h-[260vh] lg:h-[330vh]"
+      className="relative text-[#183126] motion-safe:[@media(min-height:540px)]:h-[270svh]"
     >
-      <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden">
-        {/* Masked so the blurred glows fade in, instead of being clipped into a hard band at the top. */}
-        <div className="pointer-events-none absolute inset-0 mask-[linear-gradient(to_bottom,transparent,black_12rem)]" aria-hidden="true">
-          <div
-            className="absolute -left-40 top-1/3 h-128 w-lg rounded-full bg-[#d86f3d]/10 blur-[110px]"
-          />
-          <div
-            className="absolute -right-40 top-0 h-152 w-152 rounded-full bg-[#9ab9ae]/25 blur-[130px]"
-          />
-        </div>
-
+      <div className="sticky top-0 grid h-svh min-h-[30rem] place-items-center overflow-hidden">
+        <h2 className="absolute top-[15%] text-center text-[clamp(1.65rem,min(4.4vw,6.6svh),4.2rem)] leading-none font-semibold tracking-[-0.06em]">
+          Jedan slot. Dva slota.
+          <span className="mt-1 block font-normal text-[#d86f3d] italic">
+            I odjednom, cijeli dan.
+          </span>
+        </h2>
         <div
-          data-cinema-headline
-          className="absolute inset-x-0 top-[13%] z-10 px-4 text-center"
-        >
-          <Eyebrow>Sve na jednom mjestu</Eyebrow>
-          <TitleH2
-            id="cinema-title"
-            className="mx-auto mt-7 max-w-[13ch] text-balance text-[clamp(3rem,6.6vw,6.8rem)] font-semibold leading-[0.9] tracking-[-0.07em] text-[#183126]"
-          >
-            Cijeli tjedan.
-            <span className="block font-normal italic text-[#d86f3d]">
-              Jedan miran pogled.
-            </span>
-          </TitleH2>
-        </div>
-
-        <div
-          data-cinema-frame
-          className="relative w-[min(1100px,94vw)] will-change-transform"
-        >
-          <div
-            className="pointer-events-none absolute inset-x-[8%] bottom-[-6%] h-1/3 rounded-full blur-[70px]"
-            aria-hidden="true"
-          />
-          <div className="relative overflow-hidden rounded-[1.75rem] border bg-[#183126] p-2 shadow-[0_50px_120px_rgba(24,49,38,0.2)] sm:rounded-[3rem] sm:p-3">
-            <div className="overflow-hidden rounded-[1.25rem] bg-[#f3ecdd] sm:rounded-[2.25rem]">
-              <AppScreenshot
-                src={appScreenshots.calendarWeek.src}
-                alt={appScreenshots.calendarWeek.alt}
-                sizes="(max-width: 1160px) 94vw, 1100px"
-              />
-            </div>
-          </div>
-
-          <div
-            data-cinema-chip
-            className="absolute -top-5 right-2 hidden items-center gap-3 rounded-full border border-white/60 bg-white/75 px-4 py-3 text-xs font-medium text-[#183126] shadow-[0_20px_50px_rgba(24,49,38,0.15)] backdrop-blur-xl sm:flex"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d86f3d] text-white">
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </span>
-            Novi termin je potvrđen
-          </div>
-
-          <div
-            data-cinema-chip
-            className="absolute -bottom-5 left-[7%] hidden rounded-full border border-[#183126]/10 bg-[#f3ecdd]/80 px-5 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#183126]/60 shadow-lg backdrop-blur-xl md:block"
-          >
-            Jedan pogled. Cijeli dan.
-          </div>
-        </div>
-
-        {/* Same rect and colour as the RhythmChapters panel — the handoff. */}
-        <div
-          data-cinema-room
-          className="invisible absolute inset-x-4 inset-y-0 z-20 my-auto h-[min(calc(100svh-9rem),48rem)] bg-[#183126]"
           aria-hidden="true"
-        />
+          data-word
+          className="relative right-[0.2em] flex w-full items-baseline justify-center text-[min(30vw,36svh)] leading-none font-semibold tracking-[-0.085em] motion-safe:[@media(min-height:540px)]:right-0"
+        >
+          <span data-left>sl</span>
+          <span
+            data-o
+            className="ml-[0.046em] inline-block size-[0.565em] translate-y-[0.008em] rounded-full border-[0.136em] border-[#d86f3d]"
+          />
+          <span data-right>t</span>
+          <span data-late className="relative ml-[0.03em]">
+            h<span className="text-[#d86f3d]">.</span>
+            <Image
+              data-friend
+              src="/assets/sloth-motion/30.webp"
+              width={1280}
+              height={1920}
+              alt=""
+              sizes="(max-width: 720px) 18vw, 160px"
+              className="absolute bottom-[0.12em] left-[0.75em] w-[0.61em] max-w-none"
+            />
+          </span>
+        </div>
+        <div
+          aria-hidden="true"
+          data-grid
+          className="invisible absolute grid w-[min(92vw,86svh,56rem)] auto-rows-[min(10svh,7rem)] grid-cols-3 gap-1.5 sm:gap-3"
+        >
+          {bookings.map(([time, service, tone], i) => (
+            <div key={service} className="relative grid place-items-center">
+              <div
+                data-other={i !== 4 ? "" : undefined}
+                data-slot-center={i === 4 ? "" : undefined}
+                className={`absolute flex size-full flex-col justify-center rounded-2xl border-[#d86f3d] ${tone}`}
+              >
+                <div
+                  className="px-[min(2vw,1.4rem)]"
+                  data-service={i === 4 ? "" : undefined}
+                >
+                  <span className="block text-[clamp(0.7rem,1.6svh,1rem)] opacity-80">
+                    {time}
+                    {i === 4 ? " · Ana" : ""}
+                  </span>
+                  <span className="text-[clamp(0.78rem,min(3.55vw,2.7svh),1.7rem)] font-semibold tracking-tight">
+                    {service}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-x-5 top-[75%] text-center text-[clamp(1rem,1.6vw,1.35rem)] leading-snug tracking-tight">
+          <p
+            data-intro
+            className="absolute inset-x-0 hidden motion-safe:[@media(min-height:540px)]:block"
+          >
+            Vodite salon? Svaki termin ima svoje mjesto.
+          </p>
+          <p data-payoff>
+            Sloth slaže termine dok vi radite
+            <br /> ono što volite.
+          </p>
+        </div>
       </div>
     </section>
   );

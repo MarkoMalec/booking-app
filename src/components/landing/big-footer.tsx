@@ -55,8 +55,7 @@ export function BigFooter() {
           className="flex flex-wrap gap-x-8 gap-y-3 font-medium"
         >
           {[
-            { href: "/cijene", label: "Planovi" },
-            { href: "/demo", label: "Demo" },
+            { href: "#planovi", label: "Planovi" },
             { href: "/prijava", label: "Prijava" },
             { href: "/registracija", label: "Registracija" },
           ].map(({ href, label }) => (
